@@ -1277,6 +1277,16 @@ label.field .tinput{margin-top:4px;font-size:1rem}
   #app:is([data-screen=world],[data-screen=battle],[data-screen=encounter]) .bb{min-height:46px}
 }
 .outnow{font-size:.75rem;background:#2EBF5A;color:#fff;border-radius:99px;padding:1px 8px;margin-left:4px;white-space:nowrap}
+.cupwrap{max-width:820px;margin:0 auto;padding:6px 10px}
+.cupmsg{font:800 1.4rem "Baloo 2",system-ui,sans-serif;color:#FFE066}
+.bracket{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.bslot{background:#fff;border:3px solid #1d1b3a;border-radius:14px;padding:6px;text-align:center;color:#1d1b3a;opacity:.6}
+.bslot.next{opacity:1;box-shadow:0 0 0 3px #FFD447;background:#FFF8E1}.bslot.won{opacity:1;background:#C9F7D4}
+.bslot small{font-weight:800;color:#7A4A00;display:block}.bslot b{display:block;font-size:.85rem;line-height:1.15}.bslot span{font-size:.75rem}
+.bface{width:70%;margin:0 auto}
+.stands{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;padding:8px;border-radius:14px;background:repeating-linear-gradient(#3A3D52 0 34px,#2A2D40 34px 40px)}
+.fan{text-align:center;opacity:.75}.fan.beat{opacity:1}.fan>div{width:56px;margin:0 auto}.fan small{display:block;color:#fff;font-weight:700;font-size:.7rem;line-height:1.1}
+@media (max-width:560px){.bracket{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -5409,6 +5419,7 @@ function endBattle(won) {
     if (won && BT.mine.some(f => f.hp <= 0)) setTimeout(() => toast("😴 Some of your creatures are tired. Visit Ms Shaw to heal them!"), 1500);
   }
   if (m === "spar") return sparEnd(won);
+  if (m === "cup") return cupEnd(won);
   if (m === "hsgym") return won ? winHS() : loseHS();
   if (m === "unigym") return won ? winUni() : loseUni();
   if (m === "mythic") return won ? winMythic() : loseMythic();
@@ -5915,7 +5926,7 @@ function buildWorld() {
   kid(11, 6, "Noah", { skin: "#FFDBAC", hair: "#D9A400", hairStyle: "short", outfit: "#B0263A", outfit2: "#2B2B3A" }, ["The Year 5 and 6 gyms ask tricky questions from lots of topics.", "Bring your strongest team!"]);
   kid(38, 6, "Mia", { skin: "#F1C27D", hair: "#5A3A1A", hairStyle: "long", outfit: "#8B5A2B", outfit2: "#F2D59B" }, ["Principal Mr Mac has a legendary creature on his team!", "I wonder if anyone can beat him…"]);
   for (const b of BUILDINGS.filter(b => b.kind === "gym")) NPCS.push({ x: b.x + 1, y: b.y + b.h, name: LEADERS[b.id].name, look: LEADERS[b.id].look, lines: ["gym:" + b.id], dir: "down", kind: "leader" });
-  addWing(); addPlaygrounds(); addSchoolBus(); addTrainers(); addNurses();
+  addWing(); addPlaygrounds(); addSchoolBus(); addClassCup(); addTrainers(); addNurses();
   for (const n of NPCS) { const t = MAP[n.y][n.x]; if (!WALK.has(t) || t === ",") MAP[n.y][n.x] = AREA_GROUND[REGION[n.y][n.x]] || "."; }
 }
 const regionAt = (x, y) => (REGION[y] && REGION[y][x]) || null;
@@ -6399,6 +6410,7 @@ function enterDoor(d) {
   if (d.kind === "lab") { stepBack(); if (dexCount() >= 100 && !owned("codexion")) { dialogue(["Hoo-hoo! 100 creatures in your Word Book? Remarkable!", "Then you’re ready to meet the Library’s greatest secret. It lives between the pages of the oldest book in the school…", "📚 Here it comes: Codexion!"], "prof", () => { curZone = ZONE.gate || ZONE.custom || ZONE.possums; jingle("evolve"); startEncounter(SPECIES.codexion); }); return; } W.lock = true; SFX.door(); showLab(); return; }
   if (d.kind === "room" || d.kind === "cottage" || d.kind === "shed") { stepBack(); mythicDoor(d.id); return; }
   if (d.kind === "nurse") { stepBack(); nurseHeal(); return; }
+  if (d.kind === "cup") { stepBack(); cupDoor(); return; }
   if (d.kind === "hsgym") { stepBack(); hsDoor(d.id); return; }
   if (d.kind === "hsshop") { W.lock = true; stepBack(); SFX.door(); showCanteen(); return; }
   if (d.kind === "hsoffice") { stepBack(); principalDoor(); return; }
@@ -8541,6 +8553,90 @@ function storyHTMLUni() {
       ${isCur ? `<small>${esc(fillStory(ch.quest, ch))}</small>` : done ? `<small>${ch.summary}</small>` : ""}</div></div>`; }).join("")}</div>`;
 }
 
+/* ===================== THE CLASS CUP (Emu Oval tournament) ===================== */
+// [name, hair style, catchphrase]
+const CLASS = [
+  ["Tanner Tornado", "spiky", "I spin so fast my creatures get dizzy. Let’s go!"],
+  ["Zayn Zoomington", "short", "Ready, set… ZOOM! You won’t even see me coming."],
+  ["Enzo Engine-Noodle", "curly", "Vroom vroom! My brain runs on noodles and nouns!"],
+  ["Seth Spaghetti", "short", "Prepare to get tangled up in my battle skills!"],
+  ["Archer Arrowsmith-Wobble", "spiky", "I never miss. Well, almost never. Battle!"],
+  ["Oscar Octopants", "curly", "Eight legs, eight pockets, eight times the power!"],
+  ["Ziggy Zigzag", "spiky", "Zig left, zag right, I’m winning tonight! Well, today."],
+  ["Jonny Jellybean", "short", "I’ve had three jellybeans. I’m UNSTOPPABLE!"],
+  ["Ryan Rocketboots", "short", "3… 2… 1… liftoff! My creatures are flying today!"],
+  ["Cynthia Sparkleton", "long", "Get ready for a sparkly, spectacular, superb battle!"],
+  ["Sophia “Sassy” Saucepan", "bun", "Oh, you think you can beat me? Cute. Let’s see you try."],
+  ["Astrid Asteroid", "long", "My creatures are out of this world. Literally."],
+  ["Bobbi Bananabounce", "curly", "Boing boing! Let’s bounce into battle!"],
+  ["Ula Ukulele", "long", "Every good battle needs a soundtrack. Strum strum… go!"],
+  ["Abhirami Amazing-Brain", "bun", "I’ve already worked out all your answers. Ready?"],
+  ["Luna-Sage Moonbeam", "long", "Once upon a time, someone challenged Luna-Sage… and lost!"],
+  ["Yamen Yo-Yo", "short", "Up, down, round and round, I’m the champion of the playground!"],
+  ["Iris Rainbowcloud", "long", "After the rain comes a rainbow… and a victory for me!"],
+  ["Ariarne Aardvark-Smith", "curly", "From A for Aardvark to Z for Zero chance, you’re going down!"]
+];
+const CUP_ROUNDS = ["Quarter-final", "Semi-final", "Preliminary Final", "Grand Final"];
+const HOST_LOOK = { skin: "#F1C27D", hair: "#2B2B2B", hairStyle: "short", outfit: "#FFD447", outfit2: "#E63946", hat: "beanie",
+  prop: `<g transform="translate(148 136) rotate(20)"><rect x="-4" y="0" width="8" height="26" rx="3" fill="#3A3D52" stroke="#1d1b3a" stroke-width="2.5"/><circle cx="0" cy="-6" r="9" fill="#B5BAC6" stroke="#1d1b3a" stroke-width="2.5"/></g>` };
+const hostWho = () => ({ name: "Cup Host Casey", svg: personSVG(HOST_LOOK) });
+function pupilLook(i) {
+  const r = seeded(i * 97 + 13), o = LOOK_OUT[Math.floor(r() * LOOK_OUT.length)];
+  return { skin: LOOK_SKIN[Math.floor(r() * LOOK_SKIN.length)], hair: LOOK_HAIR[Math.floor(r() * LOOK_HAIR.length)], hairStyle: CLASS[i][1], outfit: o[0], outfit2: o[1], hat: "none" };
+}
+const pupilWho = i => ({ name: CLASS[i][0], svg: personSVG(pupilLook(i)) });
+function pupilTeam(i, lv, final) {
+  const r = seeded(i * 31 + 7), pool = SPECIES_LIST.filter(s => !s.habitat && s.rarity < 4 && s.type !== "muddle" && (final ? s.stage === 2 : true));
+  const out = []; while (out.length < 3) { const s = pool[Math.floor(r() * pool.length)]; if (!out.includes(s.id)) out.push(s.id); }
+  return out.map((id, k) => [id, Math.max(3, lv - 1 + k)]);
+}
+function addClassCup() {
+  const ok = []; for (let y = 51; y <= 53; y++) for (let x = 36; x <= 40; x++) ok.push(MAP[y] && MAP[y][x] === ".");
+  if (!ok.every(Boolean)) return;
+  BUILDINGS.push({ x: 36, y: 51, w: 5, h: 3, kind: "cup", id: "classcup", label: "CLASS CUP", roof: "#E9A800", doorOff: 2 });
+  for (let y = 51; y <= 53; y++) for (let x = 36; x <= 40; x++) MAP[y][x] = "H";
+  MAP[53][38] = "D"; DOORS["38,53"] = { kind: "cup", id: "classcup" };
+  if (MAP[54][38] !== "=") MAP[54][38] = ".";
+  SIGNS["41,52"] = "🏆 The Class Cup! Battle your classmates on Emu Oval. Four rounds, one champion."; MAP[52][41] = "S";
+}
+let CUP = null;
+function cupDoor() {
+  if (!party().length) return dialogue(["You’ll need a creature to enter the Class Cup!"], hostWho());
+  dialogue(["Welcome to the CLASS CUP, live from Emu Oval! I’m your host, Casey!", "Four rounds against your classmates. Lose once and you’re out. Win all four and you lift the trophy!", "Don’t worry: everyone’s creatures are matched to yours, and I’ll heal your team between rounds."], hostWho(), cupDraw);
+}
+function cupDraw() {
+  const lv = Math.max(3, ...party().map(lvOf));
+  CUP = { round: 0, lv, draw: shuffle(CLASS.map((_, i) => i)).slice(0, 4) };
+  healTeam(); showCup();
+}
+function showCup(msg) {
+  app.dataset.screen = "cup";
+  const beat = save.cupBeat || {}, nBeat = CLASS.filter(c => beat[c[0]]).length;
+  app.innerHTML = topbar("explore") + `<section class="cupwrap"><h2 class="center">🏆 The Class Cup</h2>
+    ${msg ? `<p class="center cupmsg">${msg}</p>` : ""}
+    <div class="bracket">${CUP.draw.map((i, k) => `<div class="bslot ${k < CUP.round ? "won" : k === CUP.round ? "next" : ""}"><small>${CUP_ROUNDS[k]}</small><div class="bface">${personSVG(pupilLook(i))}</div><b>${esc(CLASS[i][0])}</b><span>${k < CUP.round ? "✅ Beaten" : k === CUP.round ? "⚔️ Up next" : "🔒"}</span></div>`).join("")}</div>
+    <div class="row" style="justify-content:center">${CUP.round < 4 ? `<button class="btn" data-act="cupFight">⚔️ ${CUP_ROUNDS[CUP.round]}: battle ${esc(CLASS[CUP.draw[CUP.round]][0].split(" ")[0])}!</button>` : `<button class="btn" data-act="cupLeave">Back to Emu Oval</button>`}<button class="btn ghost" data-act="cupLeave">${CUP.round < 4 ? "Leave the Cup" : "Close"}</button></div>
+    <h3 class="dexh">📣 In the stands (${nBeat}/${CLASS.length} beaten)</h3>
+    <div class="stands">${CLASS.map((c, i) => `<div class="fan ${beat[c[0]] ? "beat" : ""}" title="${esc(c[0])}"><div>${personSVG(pupilLook(i))}</div><small>${esc(c[0].split(" ")[0])}${beat[c[0]] ? " ✅" : ""}</small></div>`).join("")}</div>
+    <p class="hint center">Cups won: ${save.cups || 0}${nBeat === CLASS.length ? " · 🌟 You’ve beaten the whole class!" : " · Beat every classmate to complete the stands!"}</p></section>${navbar("explore")}`;
+}
+function cupFight() {
+  const i = CUP.draw[CUP.round], final = CUP.round === 3, lv = CUP.lv + CUP.round;
+  startBattle({ mode: "cup", z: "emus", mine: myFighters(party()), foes: pupilTeam(i, lv, final).map(([s, l]) => mkFighter(s, l, false, true)),
+    leaderName: CLASS[i][0].split(" ")[0], portrait: personSVG(pupilLook(i)), scene: ZONE.emus, topics: enabledCats(), hard: final,
+    intro: [CLASS[i][2]], introWho: pupilWho(i) });
+}
+function cupEnd(won) {
+  const i = CUP.draw[CUP.round], name = CLASS[i][0];
+  healTeam();
+  if (!won) { const r = CUP_ROUNDS[CUP.round]; CUP = null; return dialogue([`${name.split(" ")[0]} wins the ${r}! What a battle!`, "That’s the end of your Cup run this time. Come back to Emu Oval and try again!"], hostWho(), () => afterBattle(showWorld)); }
+  save.cupBeat = save.cupBeat || {}; save.cupBeat[name] = true; save.coins += 30; partyBonus(10, 15);
+  CUP.round++;
+  if (CUP.round < 4) { persist(); return dialogue([`${name.split(" ")[0]} is out! You’re through to the ${CUP_ROUNDS[CUP.round]}!`, "🪙 +30 Word Coins. Your team is healed and ready."], hostWho(), () => afterBattle(() => showCup())); }
+  save.cups = (save.cups || 0) + 1; save.coins += 150; save.items = save.items || {}; persist(); jingle("victory");
+  dialogue(["AND THAT’S IT! We have a CLASS CUP CHAMPION!", `🏆 ${esc(save.name || "You")} lifts the trophy! 🪙 +150 Word Coins.`], hostWho(), () => afterBattle(() => showCup("🏆 CLASS CUP CHAMPION! 🏆")));
+}
+
 /* ===================== PLAY WITH FRIENDS (Supabase Realtime) ===================== */
 /* Rooms use Supabase Realtime “broadcast” and “presence”, so no database tables are needed.
    Add the project URL and anon key in ONLINE_CONFIG at the top of this script, or in Teacher settings. */
@@ -9249,6 +9345,7 @@ Object.assign(ACT, {
   online: () => showOnline(), netCreate: () => joinRoom(newCode()), netJoin: () => joinRoom((document.getElementById("joincode") || {}).value),
   netLeave: () => leaveRoom(false), netTrade: pid => netAsk(pid, "trade"), netBattle: pid => netAsk(pid, "battle"), netYes, netNo,
   tradePick, tradeReady, tradeCancel, tradeAfter: id => tradeAfter(id), pvpDone,
+  cupFight, cupLeave: () => { CUP = null; showWorld(); },
   busGo: to => busGo(to), trainGo: to => trainGo(to), uniRematch: id => { closeModal(); startUni(id); }, uniAfterBadge,
   uniLocked: id => toast(`🔒 You need ${UNI_REQ[id]} faculty badges to go there.`),
   uniGradDone: () => dialogue(["Dr Nought has asked to teach a new class next term: “Zero: The Most Underrated Number”. I said yes!", "Thank you for everything, Doctor. Infinity University will always be your home."], misspWho(), showWorld), hsTitleClose: () => document.querySelectorAll(".hstitle").forEach(x => x.remove()), hsRematch: a => { closeModal(); const [id, hi] = a.split("|"); startHS(id, true, hi === "hi"); },
