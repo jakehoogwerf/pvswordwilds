@@ -1276,6 +1276,7 @@ label.field .tinput{margin-top:4px;font-size:1rem}
   #app[data-screen=world] .dsl-ctrl{transform:scale(.85);transform-origin:center bottom}
   #app:is([data-screen=world],[data-screen=battle],[data-screen=encounter]) .bb{min-height:46px}
 }
+.outnow{font-size:.75rem;background:#2EBF5A;color:#fff;border-radius:99px;padding:1px 8px;margin-left:4px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1586,6 +1587,10 @@ function pickQuestion(pool, target) {
 }
 /* opts.cat asks for a topic (spell cards, weak spots); it falls back to adaptive choice if the teacher switched that topic off */
 function nextQ(opts = {}) {
+  if (typeof MATH_CATS !== "undefined" && (MATH_CATS[opts.cat] || (!opts.cat && !opts.custom && CUR_MAP === "uni"))) {
+    const mc = MATH_CATS[opts.cat] && mathOn(opts.cat) ? opts.cat : pick(mathCats()), lvl = settings.adaptive ? topicState(mc).lvl : 2;
+    return mathQ(mc, Math.round(lvl + (Math.random() - 0.5) * 0.8 + (opts.harder ? 1 : 0)));
+  }
   const custom = parseCustom(settings.custom);
   if (opts.custom && custom.length) return pickQuestion(custom, 2);
   if (settings.onlyCustom && custom.length) return pickQuestion(custom, 2);
@@ -2073,16 +2078,16 @@ function specialSpeech(q) {
 }
 
 /* ===================== QUICK TRAVEL ===================== */
-const TRAVEL_NAMES = () => Object.assign(Object.fromEntries(Object.keys(HS_RECTS).map(id => [id, hsPlace(id)])), { gate: "School Gate", office: "Principal’s Office", wing: "Specialist Wing", adventure: "Adventure Playground", nature: "Nature Playground" }, Object.fromEntries(AREA_LIST.map(a => [a.id, ZONE[a.id].name])));
+const TRAVEL_NAMES = () => Object.assign(Object.fromEntries(Object.keys(HS_RECTS).map(id => [id, hsPlace(id)]).concat(Object.keys(UNI_RECTS).map(id => [id, uniPlace(id)]))), { gate: "School Gate", office: "Principal’s Office", wing: "Specialist Wing", adventure: "Adventure Playground", nature: "Nature Playground" }, Object.fromEntries(AREA_LIST.map(a => [a.id, ZONE[a.id].name])));
 const travelKey = r => r && r.startsWith("hab_") ? "wing" : r;
 function markVisited(r) { const k = travelKey(r); if (!k || !save) return; save.visited = save.visited || {}; if (!save.visited[k]) { save.visited[k] = true; persist(); } }
 function travelSpot(id) {
   let p = null;
-  if (HS_RECTS[id]) { const b = BUILDINGS.find(b => b.id === id); p = id === "hs_quad" ? [34, 62] : b ? [b.x + (b.doorOff != null ? b.doorOff : 2), b.y + b.h] : null; }
+  if (HS_RECTS[id] || UNI_RECTS[id]) { const b = BUILDINGS.find(b => b.id === id); p = id === "hs_quad" || id === "uni_plaza" ? [34, 62] : b ? [b.x + (b.doorOff != null ? b.doorOff : 2), b.y + b.h] : null; }
   if (!p && AREA[id]) { const b = BUILDINGS.find(b => b.kind === "gym" && b.id === id); if (b) p = [b.x + 2, b.y + b.h]; }
   if (id === "office") { const d = Object.entries(DOORS).find(([k, v]) => v.kind === "fortress"); if (d) { const [x, y] = d[0].split(",").map(Number); p = [x, y + 1]; } }
   if (!p) p = { gate: [26, 57], wing: [21, 69], adventure: [57, 50], nature: [58, 37] }[id];
-  if (!p) { const r = HS_RECTS[id] || AREA_RECTS[id]; if (!r) return null; p = [r[0] + (r[2] >> 1), r[1] + (r[3] >> 1)]; }
+  if (!p) { const r = HS_RECTS[id] || UNI_RECTS[id] || AREA_RECTS[id]; if (!r) return null; p = [r[0] + (r[2] >> 1), r[1] + (r[3] >> 1)]; }
   for (let rad = 0; rad < 6; rad++) for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
     const x = p[0] + dx, y = p[1] + dy;
     if (Math.max(Math.abs(dx), Math.abs(dy)) === rad && walkable(x, y) && MAP[y][x] !== "D") return [x, y];
@@ -2091,7 +2096,7 @@ function travelSpot(id) {
 }
 function travelInfo(id) {
   const names = TRAVEL_NAMES(), name = names[id] || id;
-  const info = id === "gate" ? "📚 Professor Quill’s Library and the Teacher’s Garden." : id === "office" ? "🏛️ Principal Mr Mac’s office, at the top of the school." : id === "wing" ? "🎵 🇮🇹 ⚙️ 🏅 🐱 The specialist rooms, their gardens and Ms Shaw’s Front Office." : id === "adventure" ? "🛝 Coach Jordan, playground workouts and training sessions." : id === "nature" ? "🌳 Ranger Mel and all your resting creatures." : AREA[id] ? `${ZONE[id].icon} ${LEADERS[id].name}’s ${AREA[id].cls} (${AREA[id].year}).` : HS_HEADS[id] ? `${ZONE[id].icon} ${HS_HEADS[id].title}: ${HS_HEADS[id].name}.` : HS_RECTS[id] ? `${ZONE[id].icon} ${hsPlace(id)}.` : "";
+  const info = id === "gate" ? "📚 Professor Quill’s Library and the Teacher’s Garden." : id === "office" ? "🏛️ Principal Mr Mac’s office, at the top of the school." : id === "wing" ? "🎵 🇮🇹 ⚙️ 🏅 🐱 The specialist rooms, their gardens and Ms Shaw’s Front Office." : id === "adventure" ? "🛝 Coach Jordan, playground workouts and training sessions." : id === "nature" ? "🌳 Ranger Mel and all your resting creatures." : AREA[id] ? `${ZONE[id].icon} ${LEADERS[id].name}’s ${AREA[id].cls} (${AREA[id].year}).` : HS_HEADS[id] ? `${ZONE[id].icon} ${HS_HEADS[id].title}: ${HS_HEADS[id].name}.` : HS_RECTS[id] ? `${ZONE[id].icon} ${hsPlace(id)}.` : UNI_FAC[id] ? `${ZONE[id].icon} ${uniPlace(id)}: ${MATH_CATS[UNI_FAC[id][2]]}. Professor: ${UNI_PROFS[id].name}.` : UNI_RECTS[id] ? `${ZONE[id].icon} ${uniPlace(id)}.` : "";
   const here = W && travelKey(regionAt(W.x, W.y)) === id, been = save.visited && save.visited[id];
   showModal(`<div class="qcard center" role="dialog" aria-modal="true"><h2>${esc(name)}</h2><p>${info}</p>
     ${here ? `<p class="hint">📍 You’re here right now.</p>` : been ? `<button class="btn" data-act="travelGo" data-arg="${id}">🛴 Scoot there</button>` : `<p class="hint">🛴 Walk there once and you can scoot back any time.</p>`}
@@ -2388,6 +2393,55 @@ const SPECIES_LIST = [
   { id: "bugzilla", name: "Bugzilla", type: "muddle", arch: "dino", stage: 2, rarity: 3, hs: true, habitat: "hs", desc: "Found at Wordsworth High. ERROR 404: spelling not found. A giant glitchy bug from the Server Room." },
   { id: "autocorrex", name: "Autocorrex", type: "legend", arch: "blob", stage: 2, rarity: 4, hs: true, habitat: "hs", fLv: 60, desc: "The rebooted Autowrong. Now it only fixes words that are actually wrong. A legendary of Wordsworth High." },
   { id: "alphabetaurus", name: "Alphabetaurus", type: "mega", arch: "dino", stage: 2, rarity: 5, hs: true, habitat: "hs", fLv: 70, desc: "The second MEGA LEGENDARY. A colossal dragon made of every letter from A to Z. Only true graduates can befriend it." },
+  { id: "plusling", name: "Plusling", type: "mfacts", arch: "blob", stage: 1, evo: "calculatortoise", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A little plus sign that loves adding things up." },
+  { id: "calculatortoise", name: "Calculatortoise", type: "mfacts", arch: "dino", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. Its shell is a calculator, but it prefers to work things out in its head." },
+  { id: "digitot", name: "Digitot", type: "mplace", arch: "pup", stage: 1, evo: "placeosaurus", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A digit that changes value depending on where it stands." },
+  { id: "placeosaurus", name: "Placeosaurus", type: "mplace", arch: "dino", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. The plates on its back are Hundreds, Tens and Ones." },
+  { id: "slicelet", name: "Slicelet", type: "mfrac", arch: "blob", stage: 1, evo: "fractopus", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. One slice of a pizza. It’s 1/8 of a whole!" },
+  { id: "fractopus", name: "Fractopus", type: "mfrac", arch: "blob", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. It shares its pizza fairly between all eight arms." },
+  { id: "inchling", name: "Inchling", type: "mmeasure", arch: "blob", stage: 1, evo: "measurex", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A tiny worm exactly 1 cm long. It measures everything it crawls past." },
+  { id: "measurex", name: "Measurex", type: "mmeasure", arch: "dino", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. It carries a tape measure everywhere. Is it 2 m tall? It checked." },
+  { id: "cubby", name: "Cubby", type: "mshape", arch: "pup", stage: 1, evo: "hexagoat", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A bear cub shaped like a cube: 6 faces, 8 corners, 12 edges." },
+  { id: "hexagoat", name: "Hexagoat", type: "mshape", arch: "pup", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. A goat made of hexagons. Count its sides: 6!" },
+  { id: "countadpole", name: "Countadpole", type: "mpattern", arch: "blob", stage: 1, evo: "skiptoad", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. It swims in patterns: 2, 4, 6, 8…" },
+  { id: "skiptoad", name: "Skiptoad", type: "mpattern", arch: "blob", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. It jumps in fives: 5, 10, 15, 20…" },
+  { id: "pithon", name: "Pithon", type: "mshape", arch: "blob", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. A rare snake whose pattern is 3.14159… It loves circles." },
+  { id: "zeroling", name: "Zeroling", type: "muddle", arch: "blob", stage: 1, evo: "nullossus", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. Dr Nought’s little helper. It turns every number it touches into 0." },
+  { id: "nullossus", name: "Nullossus", type: "muddle", arch: "blob", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. A giant zero. Anything multiplied by it becomes nothing!" },
+  { id: "lemniscat", name: "Lemniscat", type: "legend", arch: "pup", stage: 2, rarity: 4, uni: true, habitat: "uni", fLv: 80, desc: "The legendary cat of Infinity University. Its body is the symbol for infinity (∞), and it can count forever." },
+  { id: "dividuck", name: "Dividuck", type: "mfacts", arch: "bird", stage: 1, evo: "dividodo", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A duckling that shares everything equally. 12 ÷ 3 = 4 crumbs each!" },
+  { id: "dividodo", name: "Dividodo", type: "mfacts", arch: "bird", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. Its body is a giant ÷ sign. It can divide any number in its head." },
+  { id: "abacub", name: "Abacub", type: "mplace", arch: "pup", stage: 1, evo: "abacadabra", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A bear cub that counts on its little abacus." },
+  { id: "abacadabra", name: "Abacadabra", type: "mplace", arch: "pup", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. A magic rabbit with an abacus. It makes tens appear like magic!" },
+  { id: "dotmouse", name: "Dotmouse", type: "mfrac", arch: "pup", stage: 1, evo: "decimole", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A tiny mouse with a decimal point for a tail. It loves 0.5." },
+  { id: "decimole", name: "Decimole", type: "mfrac", arch: "pup", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. A mole that digs up decimals: 0.1, 0.25 and even 3.14." },
+  { id: "tickling", name: "Tickling", type: "mmeasure", arch: "blob", stage: 1, evo: "chronosaur", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A little alarm clock. It always knows what time it is." },
+  { id: "chronosaur", name: "Chronosaur", type: "mmeasure", arch: "dino", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. A dinosaur with a clock in its tummy. It never, ever runs late." },
+  { id: "centling", name: "Centling", type: "mmeasure", arch: "blob", stage: 1, evo: "centipede", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A caterpillar made of 5 cent coins. Count them up!" },
+  { id: "centipede", name: "Centipede", type: "mmeasure", arch: "blob", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. Its body is made of coins: 50c, $1, 50c, $1… How much is it worth?" },
+  { id: "trianglet", name: "Trianglet", type: "mshape", arch: "blob", stage: 1, evo: "prismoth", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A little triangle with 3 sides and 3 corners." },
+  { id: "prismoth", name: "Prismoth", type: "mshape", arch: "bird", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. A moth with prism wings that split light into a rainbow." },
+  { id: "spiralsnail", name: "Spiralsnail", type: "mpattern", arch: "blob", stage: 1, evo: "fibonautilus", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. Its shell spirals out in a perfect pattern." },
+  { id: "fibonautilus", name: "Fibonautilus", type: "mpattern", arch: "blob", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. Its shell follows the pattern 1, 1, 2, 3, 5, 8… Each number is the sum of the two before it!" },
+  { id: "pythagoryx", name: "Pythagoryx", type: "legend", arch: "pup", stage: 2, rarity: 4, uni: true, habitat: "uni", fLv: 85, desc: "A legendary oryx whose horns are perfect right-angled triangles. It knows that 3² + 4² = 5²." },
+  { id: "googolem", name: "Googolem", type: "legend", arch: "dino", stage: 2, rarity: 4, uni: true, habitat: "uni", fLv: 85, desc: "A legendary golem made of a googol: a 1 followed by one hundred zeros!" },
+  { id: "megahedron", name: "Megahedron", type: "mega", arch: "dino", stage: 2, rarity: 5, uni: true, habitat: "uni", fLv: 90, desc: "The third MEGA LEGENDARY. A crystal dragon built from every 3D shape. Only Doctors of Mathematics can befriend it." },
+  { id: "possumoon", name: "Possumoon", type: "spelling", arch: "pup", stage: 2, rarity: 3, habitat: "rare", home: "possums", desc: "A rare possum that only comes out under a crescent moon. It spells by moonlight." },
+  { id: "emuse", name: "Emuse", type: "wordclass", arch: "pup", stage: 2, rarity: 3, habitat: "rare", home: "emus", desc: "A rare emu that runs through Emu Oval shouting nouns." },
+  { id: "bilbrella", name: "Bilbrella", type: "punctuation", arch: "pup", stage: 2, rarity: 3, habitat: "rare", home: "bilbies", desc: "A rare bilby that shelters apostrophes under its umbrella." },
+  { id: "joeyphone", name: "Joeyphone", type: "homophones", arch: "pup", stage: 2, rarity: 3, habitat: "rare", home: "kangaroos", desc: "A rare joey with a microphone. Is it ‘hear’ or ‘here’? It knows!" },
+  { id: "swanderful", name: "Swanderful", type: "vocab", arch: "pup", stage: 2, rarity: 3, habitat: "rare", home: "swans", desc: "A rare swan that never says ‘good’ when it can say ‘superb’." },
+  { id: "numbard", name: "Numbard", type: "grammar", arch: "pup", stage: 2, rarity: 3, habitat: "rare", home: "numbats", desc: "A rare numbat bard who sings perfectly punctuated sentences." },
+  { id: "bobtailor", name: "Bobtailor", type: "affixes", arch: "pup", stage: 2, rarity: 3, habitat: "rare", home: "bobtails", desc: "A rare lizard that stitches prefixes and suffixes onto words." },
+  { id: "karaoke", name: "Karaoke", type: "spelling", arch: "pup", stage: 2, rarity: 3, habitat: "rare", home: "karaks", desc: "A rare black cockatoo that sings spelling words at the top of its voice." },
+  { id: "wombassador", name: "Wombassador", type: "grammar", arch: "pup", stage: 2, rarity: 3, habitat: "rare", home: "wombats", desc: "The rarest wombat of all, ambassador of Wombat Warren." },
+  { id: "solarion", name: "Solarion", type: "legend", arch: "pup", stage: 2, rarity: 4, bonus: true, fLv: 50, desc: "A legendary sun lion. It only appears in the primary school’s tall grass in the morning, before 12 pm." },
+  { id: "lunacorn", name: "Lunacorn", type: "legend", arch: "pup", stage: 2, rarity: 4, bonus: true, fLv: 50, desc: "A legendary moon unicorn. It appears in the primary school’s tall grass in the afternoon, when the moon can sometimes be seen in the day sky." },
+  { id: "weekendragon", name: "Weekendragon", type: "legend", arch: "dino", stage: 2, rarity: 4, bonus: true, hs: true, fLv: 70, desc: "A legendary dragon in sunglasses. It only visits Wordsworth High on Fridays, because the weekend is nearly here!" },
+  { id: "codexion", name: "Codexion", type: "legend", arch: "pup", stage: 2, rarity: 4, bonus: true, fLv: 75, desc: "A legendary lion made of books. Professor Quill only shows it to explorers with 100 creatures in their Word Book." },
+  { id: "prefectiger", name: "Prefectiger", type: "legend", arch: "pup", stage: 2, rarity: 4, bonus: true, hs: true, fLv: 70, desc: "A legendary tiger with a prefect badge. It only shows itself to students who have beaten every Wordsworth High trainer." },
+  { id: "equalizard", name: "Equalizard", type: "legend", arch: "dino", stage: 2, rarity: 4, bonus: true, uni: true, fLv: 82, desc: "A legendary lizard shaped like an equals sign. It visits Infinity University on Wednesdays, the perfectly balanced middle of the week." },
+  { id: "everwyrm", name: "Everwyrm", type: "mega", arch: "dino", stage: 2, rarity: 5, bonus: true, fLv: 100, desc: "The fourth and greatest MEGA LEGENDARY. A rainbow dragon that only appears to explorers who have befriended every legendary creature." },
   // ---- even more creatures ----
   { id: "syllapup", name: "Syllapup", type: "spelling", arch: "pup", stage: 1, evo: "syllaseal", rarity: 1, desc: "It claps out the syllables of every word it hears. Ba-na-na: three claps!" },
   { id: "syllaseal", name: "Syllaseal", type: "spelling", arch: "pup", stage: 2, rarity: 3, desc: "It balances a ball with three parts on its head: syl-la-ble." },
@@ -4375,6 +4429,296 @@ Object.assign(HAND, {
     <text x="100" y="26" text-anchor="middle" font-family="monospace" font-weight="800" font-size="12" fill="#FF4F4F">404</text></g>`
 });
 
+const mtxt = (x, y, t, s = 14, c = "#1d1b3a") => `<text x="${x}" y="${y}" text-anchor="middle" font-family="${CF}" font-weight="800" font-size="${s}" fill="${c}">${t}</text>`;
+Object.assign(HAND, {
+  plusling: () => `${hs(36)}<g class="hop"><path d="M82 70 H118 V104 H152 V140 H118 V174 H82 V140 H48 V104 H82Z" fill="#FF7A3A" ${HO}/>
+    ${eyes2(88, 112, 116, 7)}${smile(100, 130, 6)}${blush(74, 126, 4)}${blush(126, 126, 4)}</g>`,
+  calculatortoise: () => `${hs(64)}<g class="idle"><ellipse cx="60" cy="176" rx="16" ry="9" fill="#6CC66B" ${HO}/><ellipse cx="140" cy="176" rx="16" ry="9" fill="#6CC66B" ${HO}/>
+    <path d="M30 150 Q36 70 104 66 Q166 70 170 150Z" fill="#3A3D52" ${HO}/><rect x="58" y="80" width="88" height="22" rx="4" fill="#BDF2C0" stroke="#1d1b3a" stroke-width="3"/>${mtxt(102, 97, "42", 16)}
+    ${[0, 1, 2].map(r => [0, 1, 2, 3].map(c => `<rect x="${56 + c * 23}" y="${108 + r * 13}" width="19" height="10" rx="3" fill="${c === 3 ? "#FF7A3A" : "#E9ECF5"}" stroke="#1d1b3a" stroke-width="2"/>`).join("")).join("")}
+    <path d="M168 132 Q194 126 192 104 Q186 92 172 98" fill="#6CC66B" ${HO}/><circle cx="178" cy="102" r="18" fill="#6CC66B" ${HO}/>${cEye(184, 98, 5, true)}<path d="M176 112 q6 4 12 0" fill="none" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/>
+    <path d="M30 150 H170" stroke="#1d1b3a" stroke-width="4"/></g>`,
+  digitot: () => `${hs(36)}<g class="hop"><rect x="64" y="84" width="72" height="88" rx="16" fill="#4CC9F0" ${HO}/>
+    ${mtxt(100, 150, "7", 46, "#fff")}${eyes2(88, 112, 108, 7)}<path d="M84 186 v-14 M116 186 v-14" stroke="#1d1b3a" stroke-width="6" stroke-linecap="round"/>
+    <path d="M70 84 L64 64 L84 78Z M130 84 L136 64 L116 78Z" fill="#4CC9F0" ${HO}/></g>`,
+  placeosaurus: () => `${hs(64)}<g class="idle"><path d="M140 162 Q184 168 190 132" fill="none" stroke="#1d1b3a" stroke-width="16" stroke-linecap="round"/><path d="M140 162 Q184 168 190 132" fill="none" stroke="#3F6FD8" stroke-width="10" stroke-linecap="round"/>
+    <ellipse cx="76" cy="184" rx="16" ry="7" fill="#2B4FA8" ${HO}/><ellipse cx="124" cy="184" rx="16" ry="7" fill="#2B4FA8" ${HO}/>
+    <ellipse cx="104" cy="144" rx="58" ry="38" fill="#3F6FD8" ${HO}/>
+    ${[["H", 70, "#FF7A3A"], ["T", 104, "#FFD447"], ["O", 138, "#7CF59A"]].map(([t, x, c]) => `<path d="M${x - 16} 112 L${x} 82 L${x + 16} 112Z" fill="${c}" ${HO}/>${mtxt(x, 106, t, 15)}`).join("")}
+    <path d="M58 132 Q30 120 34 90 Q40 70 62 74 Q74 82 70 104" fill="#3F6FD8" ${HO}/>${cEye(46, 86, 7, true)}<path d="M36 100 q10 6 20 2" fill="none" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/></g>`,
+  slicelet: () => `${hs(36)}<g class="hop"><path d="M100 176 L52 80 Q100 60 148 80Z" fill="#FFD98A" ${HO}/><path d="M52 80 Q100 60 148 80 L144 92 Q100 74 56 92Z" fill="#E0A86A" ${HO}/>
+    ${[[84, 104], [114, 118], [96, 140]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#E63946" stroke="#1d1b3a" stroke-width="2.5"/>`).join("")}
+    ${eyes2(90, 112, 118, 5.5)}${smile(101, 130, 4)}</g>`,
+  fractopus: () => `${hs(64)}<g class="idle">${[-3, -2, -1, 0, 1, 2, 3].map(i => `<path d="M${100 + i * 14} 140 Q${100 + i * 26} 170 ${100 + i * 30} 186" fill="none" stroke="#1d1b3a" stroke-width="13" stroke-linecap="round"/><path d="M${100 + i * 14} 140 Q${100 + i * 26} 170 ${100 + i * 30} 186" fill="none" stroke="#FF8FA3" stroke-width="8" stroke-linecap="round"/>`).join("")}
+    <ellipse cx="100" cy="96" rx="58" ry="54" fill="#FF8FA3" ${HO}/>${eyes2(80, 120, 96, 10, true)}<path d="M88 122 Q100 130 112 122" fill="none" stroke="#1d1b3a" stroke-width="3.5" stroke-linecap="round"/>
+    <g transform="translate(100 46)"><circle r="22" fill="#FFD98A" ${HO}/><path d="M0 0 V-22 M0 0 L19 11 M0 0 L-19 11" stroke="#1d1b3a" stroke-width="3"/><path d="M0 0 L0 -22 A22 22 0 0 1 19 11Z" fill="#E63946" opacity=".75"/></g>
+    ${mtxt(36, 60, "½", 22, "#7E4BBD")}${mtxt(166, 56, "¾", 22, "#7E4BBD")}</g>`,
+  inchling: () => `${hs(34)}<g class="hop">${[0, 1, 2, 3, 4].map(i => `<circle cx="${56 + i * 20}" cy="${164 - (i === 2 ? 14 : 0)}" r="14" fill="${i % 2 ? "#FFD447" : "#F7B731"}" ${HO}/>`).join("")}
+    ${[0, 1, 2, 3, 4].map(i => `<path d="M${56 + i * 20} ${152 - (i === 2 ? 14 : 0)} v6" stroke="#1d1b3a" stroke-width="2"/>`).join("")}
+    <circle cx="150" cy="150" r="20" fill="#FFD447" ${HO}/>${cEye(146, 146, 5)}${cEye(158, 146, 5)}<path d="M146 158 q6 4 12 0" fill="none" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/>
+    ${mtxt(100, 118, "1 cm", 13, "#9C6200")}</g>`,
+  measurex: () => `${hs(64)}<g class="idle"><path d="M132 160 Q176 168 186 134" fill="none" stroke="#1d1b3a" stroke-width="16" stroke-linecap="round"/><path d="M132 160 Q176 168 186 134" fill="none" stroke="#FFD447" stroke-width="10" stroke-linecap="round"/>
+    <ellipse cx="78" cy="184" rx="15" ry="7" fill="#C9962B" ${HO}/><ellipse cx="122" cy="184" rx="15" ry="7" fill="#C9962B" ${HO}/>
+    <path d="M60 182 Q52 112 100 104 Q148 112 140 182Z" fill="#FFD447" ${HO}/>
+    <rect x="70" y="126" width="60" height="16" rx="3" fill="#fff" stroke="#1d1b3a" stroke-width="3" transform="rotate(-8 100 134)"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M${74 + i * 8} ${130 - i * 1.1} v${i % 2 ? 5 : 9}" stroke="#1d1b3a" stroke-width="2" transform="rotate(-8 100 134)"/>`).join("")}
+    <path d="M60 80 Q58 44 100 42 Q142 44 140 80 Q142 102 120 106 L80 106 Q58 102 60 80Z" fill="#FFD447" ${HO}/><path d="M74 92 Q100 112 126 92" fill="#8a2433" ${HO}/><path d="M80 94 l4 6 4 -5 M112 95 l4 5 4 -6" fill="#fff" stroke="#1d1b3a" stroke-width="1.5"/>
+    ${eyes2(84, 116, 72, 8, true)}<path d="M60 136 q-16 4 -18 16 M140 136 q16 4 18 16" stroke="#1d1b3a" stroke-width="9" stroke-linecap="round"/><path d="M60 136 q-16 4 -18 16 M140 136 q16 4 18 16" stroke="#FFD447" stroke-width="4" stroke-linecap="round"/></g>`,
+  cubby: () => `${hs(36)}<g class="hop"><path d="M60 96 L100 76 L140 96 L100 116Z" fill="#9EC0FF" ${HO}/><path d="M60 96 V150 L100 172 V116Z" fill="#5B8FF0" ${HO}/><path d="M140 96 V150 L100 172 V116Z" fill="#3F6FD8" ${HO}/>
+    <circle cx="66" cy="82" r="10" fill="#5B8FF0" ${HO}/><circle cx="134" cy="82" r="10" fill="#3F6FD8" ${HO}/>${eyes2(72, 88, 134, 5)}<path d="M74 150 q6 4 12 0" fill="none" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/></g>`,
+  hexagoat: () => `${hs(62)}<g class="idle"><path d="M72 184 V150 M128 184 V150" stroke="#1d1b3a" stroke-width="12" stroke-linecap="round"/><path d="M72 184 V150 M128 184 V150" stroke="#E9ECF5" stroke-width="7" stroke-linecap="round"/>
+    <path d="M60 150 L46 120 L60 90 L140 90 L154 120 L140 150Z" fill="#E9ECF5" ${HO}/>${mtxt(100, 128, "6 sides", 13, "#7E4BBD")}
+    <path d="M64 70 Q40 40 56 26 M136 70 Q160 40 144 26" fill="none" stroke="#1d1b3a" stroke-width="9" stroke-linecap="round"/><path d="M64 70 Q40 40 56 26 M136 70 Q160 40 144 26" fill="none" stroke="#C9962B" stroke-width="5" stroke-linecap="round"/>
+    <path d="M70 60 L80 40 L120 40 L130 60 L120 80 L80 80Z" fill="#E9ECF5" ${HO}/>${eyes2(88, 112, 60, 6, true)}<path d="M94 86 Q100 104 106 86" fill="#E9ECF5" ${HO}/><path d="M96 90 v12 M104 90 v12" stroke="#B5BAC6" stroke-width="2"/></g>`,
+  countadpole: () => `${hs(32)}<g class="hop"><path d="M120 140 Q160 120 176 150 Q160 140 150 158Z" fill="#2E9C93" ${HO}/><circle cx="96" cy="140" r="30" fill="#2EC4B6" ${HO}/>
+    ${eyes2(86, 108, 132, 7)}${smile(97, 150, 5)}${mtxt(52, 96, "2", 16, "#2E9C93")}${mtxt(78, 80, "4", 16, "#2E9C93")}${mtxt(104, 72, "6", 16, "#2E9C93")}${mtxt(130, 80, "8", 16, "#2E9C93")}</g>`,
+  skiptoad: () => `${hs(64)}<g class="idle"><path d="M40 182 Q28 150 52 140 M160 182 Q172 150 148 140" fill="none" stroke="#1d1b3a" stroke-width="14" stroke-linecap="round"/><path d="M40 182 Q28 150 52 140 M160 182 Q172 150 148 140" fill="none" stroke="#2EC4B6" stroke-width="9" stroke-linecap="round"/>
+    <ellipse cx="100" cy="132" rx="64" ry="46" fill="#2EC4B6" ${HO}/><ellipse cx="100" cy="146" rx="38" ry="26" fill="#C9F7EF"/>
+    <circle cx="70" cy="86" r="20" fill="#2EC4B6" ${HO}/><circle cx="130" cy="86" r="20" fill="#2EC4B6" ${HO}/>${cEye(70, 86, 9, true)}${cEye(130, 86, 9, true)}
+    <path d="M70 124 Q100 140 130 124" fill="none" stroke="#1d1b3a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M20 60 Q50 20 80 50 Q110 20 140 50 Q170 20 196 50" fill="none" stroke="#FFD447" stroke-width="4" stroke-dasharray="6 6"/>${mtxt(50, 28, "+5", 13, "#E07A3A")}${mtxt(110, 28, "+5", 13, "#E07A3A")}${mtxt(170, 28, "+5", 13, "#E07A3A")}</g>`,
+  pithon: () => `${hs(60)}<g class="idle"><path d="M40 170 Q20 130 60 124 Q120 118 120 150 Q120 182 160 176 Q190 170 180 140" fill="none" stroke="#1d1b3a" stroke-width="26" stroke-linecap="round"/><path d="M40 170 Q20 130 60 124 Q120 118 120 150 Q120 182 160 176 Q190 170 180 140" fill="none" stroke="#9B5DE5" stroke-width="19" stroke-linecap="round"/>
+    ${["3", ".", "1", "4", "1", "5", "9"].map((d, i) => { const t = i / 6; const x = 46 + t * 130, y = 150 + Math.sin(t * 6) * 18; return mtxt(x, y + 5, d, 12, "#FFE066"); }).join("")}
+    <path d="M40 170 Q30 110 56 70" fill="none" stroke="#1d1b3a" stroke-width="26" stroke-linecap="round"/><path d="M40 170 Q30 110 56 70" fill="none" stroke="#9B5DE5" stroke-width="19" stroke-linecap="round"/>
+    <ellipse cx="64" cy="58" rx="30" ry="24" fill="#9B5DE5" ${HO}/>${eyes2(54, 76, 52, 6, true)}<path d="M84 66 l12 2 M96 68 l4 -4 M96 68 l4 4" stroke="#E63946" stroke-width="3" stroke-linecap="round"/>
+    ${mtxt(64, 34, "π", 30, "#FFD447")}</g>`
+});
+
+function noughtSVG() {
+  const O = `stroke="${OL}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"`;
+  return `<svg viewBox="0 0 200 200" class="sprite" aria-hidden="true"><ellipse cx="100" cy="190" rx="54" ry="8" fill="rgba(0,0,0,.25)"/>
+  <g class="idle">
+    <path d="M40 190 Q46 110 100 100 Q154 110 160 190Z" fill="#2A1640" ${O}/><path d="M40 190 L30 120 Q60 110 72 124Z M160 190 L170 120 Q140 110 128 124Z" fill="#7E1F3A" ${O}/>
+    <ellipse cx="100" cy="150" rx="22" ry="28" fill="none" stroke="#FFD447" stroke-width="7"/>
+    <ellipse cx="100" cy="64" rx="40" ry="50" fill="#B5BAC6" ${O}/><ellipse cx="100" cy="64" rx="22" ry="32" fill="#2A1640" ${O}/>
+    <circle cx="88" cy="58" r="6" fill="#FF4F4F"/><circle cx="112" cy="58" r="6" fill="#FF4F4F"/><circle cx="112" cy="58" r="11" fill="none" stroke="#FFD447" stroke-width="3"/>
+    <path d="M88 80 Q100 74 112 80" fill="none" stroke="#FF4F4F" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M148 120 Q174 100 178 70" fill="none" stroke="${OL}" stroke-width="12" stroke-linecap="round"/><path d="M148 120 Q174 100 178 70" fill="none" stroke="#2A1640" stroke-width="7" stroke-linecap="round"/>
+    <g transform="translate(180 56) rotate(20)"><rect x="-6" y="-20" width="12" height="34" rx="3" fill="#3A3D52" ${O}/><circle cx="0" cy="-24" r="9" fill="#FF4F4F" ${O} class="blink"/></g>
+  </g></svg>`;
+}
+Object.assign(HAND, {
+  zeroling: () => `${hs(36)}<g class="hop"><ellipse cx="100" cy="128" rx="40" ry="50" fill="#3A1F5C" ${HO}/><ellipse cx="100" cy="128" rx="18" ry="28" fill="#E9ECF5" ${HO}/>
+    <circle cx="82" cy="96" r="6" fill="#FF4F4F"/><circle cx="118" cy="96" r="6" fill="#FF4F4F"/><path d="M86 112 h28" stroke="#FF4F4F" stroke-width="3" stroke-linecap="round"/>
+    <path d="M78 176 v8 M122 176 v8" stroke="${OL}" stroke-width="6" stroke-linecap="round"/>${mtxt(40, 60, "0", 18, "#9B5DE5")}${mtxt(160, 70, "0", 14, "#9B5DE5")}</g>`,
+  nullossus: () => `${hs(66)}<g class="idle"><path d="M56 186 V150 M144 186 V150" stroke="${OL}" stroke-width="22" stroke-linecap="round"/><path d="M56 186 V150 M144 186 V150" stroke="#2A1640" stroke-width="15" stroke-linecap="round"/>
+    <ellipse cx="100" cy="104" rx="70" ry="84" fill="#2A1640" ${HO}/><ellipse cx="100" cy="104" rx="36" ry="52" fill="#9B5DE5" ${HO}/><ellipse cx="100" cy="104" rx="20" ry="32" fill="#2A1640" ${HO}/>
+    <path d="M60 60 L80 70 M140 60 L120 70" stroke="#FF4F4F" stroke-width="6" stroke-linecap="round"/><circle cx="74" cy="78" r="8" fill="#FF4F4F"/><circle cx="126" cy="78" r="8" fill="#FF4F4F"/>
+    <path d="M36 120 Q10 110 14 80 M164 120 Q190 110 186 80" fill="none" stroke="${OL}" stroke-width="14" stroke-linecap="round"/><path d="M36 120 Q10 110 14 80 M164 120 Q190 110 186 80" fill="none" stroke="#2A1640" stroke-width="9" stroke-linecap="round"/>
+    ${mtxt(14, 70, "0", 20, "#FFD447")}${mtxt(186, 70, "0", 20, "#FFD447")}</g>`,
+  lemniscat: () => `<defs><radialGradient id="lAura" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF6C2" stop-opacity=".9"/><stop offset=".6" stop-color="#7FE0D4" stop-opacity=".4"/><stop offset="1" stop-color="#3F6FD8" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="100" cy="104" r="94" fill="url(#lAura)"/>
+    <g class="shinesparks">${[[24, 40], [176, 36], [184, 160], [16, 150]].map(([x, y]) => `<path d="M${x} ${y - 7} l2.4 5 5 2.4 -5 2.4 -2.4 5 -2.4 -5 -5 -2.4 5 -2.4z" fill="#fff"/>`).join("")}</g>
+    <g class="hover2">
+    <path d="M100 132 C70 96 26 104 28 132 C30 160 72 168 100 132 C128 96 172 104 172 132 C170 160 128 168 100 132Z" fill="none" stroke="${OL}" stroke-width="26" stroke-linejoin="round"/>
+    <path d="M100 132 C70 96 26 104 28 132 C30 160 72 168 100 132 C128 96 172 104 172 132 C170 160 128 168 100 132Z" fill="none" stroke="#7FE0D4" stroke-width="18" stroke-linejoin="round"/>
+    <path d="M100 132 C70 96 26 104 28 132 C30 160 72 168 100 132 C128 96 172 104 172 132 C170 160 128 168 100 132Z" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="4 10" opacity=".8"/>
+    <path d="M162 116 L176 92 L186 110" fill="#7FE0D4" ${HO}/>
+    <path d="M70 62 L62 30 L86 50Z M130 62 L138 30 L114 50Z" fill="#7FE0D4" ${HO}/><path d="M72 56 L68 40 L80 50Z M128 56 L132 40 L120 50Z" fill="#FFB3C7"/>
+    <ellipse cx="100" cy="74" rx="40" ry="34" fill="#7FE0D4" ${HO}/>
+    ${eyes2(84, 116, 70, 9, true)}<path d="M96 84 L104 84 L100 89Z" fill="#FF8FA3" stroke="${OL}" stroke-width="2"/>${smile(100, 92, 6)}
+    <path d="M62 82 L42 78 M62 88 L44 92 M138 82 L158 78 M138 88 L156 92" stroke="${OL}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M100 30 C92 20 80 22 80 30 C80 38 92 40 100 30 C108 20 120 22 120 30 C120 38 108 40 100 30Z" fill="none" stroke="#FFD447" stroke-width="5" stroke-linejoin="round"/></g>`
+});
+
+Object.assign(HAND, {
+  dividuck: () => `${hs(36)}<g class="hop"><ellipse cx="100" cy="142" rx="38" ry="30" fill="#FFE066" ${HO}/><circle cx="100" cy="98" r="26" fill="#FFE066" ${HO}/>
+    <path d="M118 102 L142 98 L120 112Z" fill="#FF9A3C" ${HO}/>${eyes2(92, 110, 94, 6)}<path d="M80 136 Q64 130 70 118" fill="none" stroke="#1d1b3a" stroke-width="3"/>
+    <path d="M84 170 l-6 12 M116 170 l6 12" stroke="#FF9A3C" stroke-width="5" stroke-linecap="round"/>${mtxt(100, 56, "÷", 28, "#FF7A3A")}</g>`,
+  dividodo: () => `${hs(62)}<g class="idle"><path d="M84 176 l-8 12 M116 176 l8 12" stroke="#1d1b3a" stroke-width="8" stroke-linecap="round"/><path d="M84 176 l-8 12 M116 176 l8 12" stroke="#FF9A3C" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="100" cy="134" rx="56" ry="46" fill="#9AA0B5" ${HO}/><path d="M146 120 Q176 110 172 140 Q160 132 150 140Z" fill="#7E8499" ${HO}/>
+    <path d="M60 132 h80" stroke="#1d1b3a" stroke-width="5" stroke-linecap="round"/><circle cx="100" cy="114" r="7" fill="#1d1b3a"/><circle cx="100" cy="150" r="7" fill="#1d1b3a"/>
+    <circle cx="86" cy="70" r="28" fill="#9AA0B5" ${HO}/><path d="M62 76 Q36 82 40 100 Q54 98 64 88Z" fill="#FFB020" ${HO}/>${cEye(84, 62, 7, true)}</g>`,
+  abacub: () => `${hs(36)}<g class="hop"><circle cx="70" cy="86" r="11" fill="#A0522D" ${HO}/><circle cx="130" cy="86" r="11" fill="#A0522D" ${HO}/><circle cx="100" cy="112" r="34" fill="#A0522D" ${HO}/>
+    <ellipse cx="100" cy="124" rx="14" ry="10" fill="#E8C28E"/><ellipse cx="100" cy="118" rx="5" ry="4" fill="#1d1b3a"/>${eyes2(88, 112, 104, 6)}
+    <rect x="62" y="146" width="76" height="38" rx="4" fill="none" stroke="#7A4A22" stroke-width="5"/>${[0, 1, 2].map(r => `<path d="M64 ${156 + r * 10} H136" stroke="#7A4A22" stroke-width="2"/>${[0, 1, 2].map(c => `<circle cx="${74 + c * 10 + r * 6}" cy="${156 + r * 10}" r="4" fill="${["#E63946", "#FFD447", "#3F6FD8"][r]}" stroke="#1d1b3a" stroke-width="1.5"/>`).join("")}`).join("")}</g>`,
+  abacadabra: () => `${hs(62)}<g class="idle"><path d="M80 68 Q70 20 82 10 Q94 26 92 68Z M120 68 Q130 20 118 10 Q106 26 108 68Z" fill="#E9ECF5" ${HO}/>
+    <ellipse cx="100" cy="146" rx="46" ry="40" fill="#E9ECF5" ${HO}/><circle cx="100" cy="86" r="30" fill="#E9ECF5" ${HO}/>${eyes2(88, 112, 82, 7, true)}<ellipse cx="100" cy="96" rx="4" ry="3" fill="#FF8FA3" stroke="#1d1b3a" stroke-width="2"/>
+    <path d="M70 60 L100 30 L130 60Z" fill="#5C3487" ${HO}/>${mtxt(100, 54, "★", 14, "#FFD447")}
+    <rect x="64" y="128" width="72" height="46" rx="4" fill="#C9962B" ${HO}/><rect x="70" y="134" width="60" height="34" fill="#FFF3D6"/>${[0, 1, 2, 3].map(r => `<path d="M70 ${140 + r * 8} H130" stroke="#7A4A22" stroke-width="2"/>${[0, 1, 2, 3].map(c => `<circle cx="${78 + c * 9 + (r % 2) * 18}" cy="${140 + r * 8}" r="3.5" fill="${["#E63946", "#FFD447", "#3F6FD8", "#3FD16A"][r]}" stroke="#1d1b3a" stroke-width="1.2"/>`).join("")}`).join("")}
+    <path d="M150 120 L172 98" stroke="#1d1b3a" stroke-width="6" stroke-linecap="round"/><path d="M150 120 L172 98" stroke="#5C3487" stroke-width="3" stroke-linecap="round"/>${mtxt(178, 96, "✨", 16, "#FFD447")}</g>`,
+  dotmouse: () => `${hs(32)}<g class="hop"><path d="M128 156 Q160 160 162 136" fill="none" stroke="#1d1b3a" stroke-width="5" stroke-linecap="round"/><ellipse cx="100" cy="148" rx="32" ry="24" fill="#B5BAC6" ${HO}/>
+    <circle cx="78" cy="104" r="13" fill="#B5BAC6" ${HO}/><circle cx="122" cy="104" r="13" fill="#B5BAC6" ${HO}/><circle cx="100" cy="122" r="24" fill="#B5BAC6" ${HO}/>${eyes2(91, 109, 118, 5)}<circle cx="100" cy="130" r="3.5" fill="#FF8FA3"/>
+    ${mtxt(100, 64, "0.5", 18, "#E8577A")}<circle cx="100" cy="172" r="5" fill="#E8577A" stroke="#1d1b3a" stroke-width="2"/></g>`,
+  decimole: () => `${hs(62)}<g class="idle"><path d="M30 186 Q100 160 170 186Z" fill="#9C6B3A" ${HO}/><ellipse cx="100" cy="134" rx="56" ry="50" fill="#5A3A2A" ${HO}/>
+    <ellipse cx="100" cy="146" rx="20" ry="14" fill="#FF8FA3" ${HO}/>${[0, 1].map(i => `<circle cx="${82 + i * 36}" cy="120" r="10" fill="#1d1b3a"/><circle cx="${84 + i * 36}" cy="117" r="3" fill="#fff"/>`).join("")}
+    <circle cx="82" cy="120" r="15" fill="none" stroke="#FFD447" stroke-width="3"/><circle cx="118" cy="120" r="15" fill="none" stroke="#FFD447" stroke-width="3"/><path d="M97 120 h6" stroke="#FFD447" stroke-width="3"/>
+    <path d="M52 160 l-14 8 M52 168 l-12 12 M148 160 l14 8 M148 168 l12 12" stroke="#E8C28E" stroke-width="5" stroke-linecap="round"/>${mtxt(100, 70, "3.14", 22, "#E8577A")}${mtxt(30, 90, "0.1", 14, "#7E4BBD")}${mtxt(170, 86, "0.25", 14, "#7E4BBD")}</g>`,
+  tickling: () => `${hs(34)}<g class="hop"><circle cx="100" cy="124" r="40" fill="#FFF3D6" stroke="#1d1b3a" stroke-width="5"/><circle cx="100" cy="124" r="40" fill="none" stroke="#C9962B" stroke-width="3" stroke-dasharray="3 18"/>
+    <path d="M100 124 V96 M100 124 L118 132" stroke="#1d1b3a" stroke-width="4" stroke-linecap="round"/><circle cx="100" cy="124" r="4" fill="#E63946"/>${eyes2(86, 114, 112, 4.5)}
+    <circle cx="70" cy="84" r="10" fill="#E63946" ${HO}/><circle cx="130" cy="84" r="10" fill="#E63946" ${HO}/><path d="M80 172 l-6 12 M120 172 l6 12" stroke="#1d1b3a" stroke-width="5" stroke-linecap="round"/></g>`,
+  chronosaur: () => `${hs(64)}<g class="idle"><path d="M136 160 Q182 166 188 130" fill="none" stroke="#1d1b3a" stroke-width="16" stroke-linecap="round"/><path d="M136 160 Q182 166 188 130" fill="none" stroke="#E07A3A" stroke-width="10" stroke-linecap="round"/>
+    <ellipse cx="76" cy="184" rx="15" ry="7" fill="#B0522D" ${HO}/><ellipse cx="124" cy="184" rx="15" ry="7" fill="#B0522D" ${HO}/><ellipse cx="100" cy="142" rx="50" ry="40" fill="#E07A3A" ${HO}/>
+    <circle cx="100" cy="142" r="26" fill="#FFF3D6" ${HO}/>${[0, 1, 2, 3].map(i => mtxt(100 + Math.sin(i * Math.PI / 2) * 18, 147 - Math.cos(i * Math.PI / 2) * 18, ["12", "3", "6", "9"][i], 9)).join("")}<path d="M100 142 V128 M100 142 L110 148" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/>
+    <path d="M62 82 Q60 46 100 44 Q140 46 138 82 Q140 104 118 108 L82 108 Q60 104 62 82Z" fill="#E07A3A" ${HO}/>${[-20, 0, 20].map(dx => `<path d="M${92 + dx} 46 l8 -16 l8 16Z" fill="#FFD447" ${HO}/>`).join("")}${eyes2(86, 114, 76, 8, true)}${grin(100, 94, 7)}</g>`,
+  centling: () => `${hs(32)}<g class="hop">${[0, 1, 2, 3].map(i => `<circle cx="${58 + i * 22}" cy="152" r="13" fill="#C9962B" ${HO}/>${mtxt(58 + i * 22, 157, "5c", 9, "#7A4A00")}`).join("")}
+    ${[0, 1, 2, 3].map(i => `<path d="M${54 + i * 22} 164 l-3 10 M${62 + i * 22} 164 l3 10" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/>`).join("")}
+    <circle cx="150" cy="140" r="20" fill="#FFD447" ${HO}/>${cEye(144, 136, 4.5)}${cEye(156, 136, 4.5)}<path d="M144 148 q6 4 12 0" fill="none" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/><path d="M144 122 l-6 -12 M156 122 l6 -12" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/></g>`,
+  centipede: () => `${hs(62)}<g class="idle">${[0, 1, 2, 3, 4, 5].map(i => { const x = 30 + i * 24, y = 150 - Math.sin(i * .8) * 16; return `<path d="M${x - 6} ${y + 10} l-4 18 M${x + 6} ${y + 10} l4 18" stroke="#1d1b3a" stroke-width="4" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="16" fill="${i % 2 ? "#FFD447" : "#C9962B"}" ${HO}/>${mtxt(x, y + 5, i % 2 ? "$1" : "50c", 9, "#7A4A00")}`; }).join("")}
+    <circle cx="170" cy="112" r="24" fill="#FFD447" ${HO}/>${eyes2(162, 180, 106, 5.5, true)}<path d="M160 122 q10 6 20 0" fill="none" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/><path d="M160 92 l-10 -18 M180 92 l10 -18" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/>${mtxt(152, 64, "$", 18, "#3E9B4E")}</g>`,
+  trianglet: () => `${hs(32)}<g class="hop"><path d="M100 76 L146 166 H54Z" fill="#7FE0D4" ${HO}/>${eyes2(90, 110, 130, 6)}${smile(100, 146, 5)}
+    <path d="M84 166 v14 M116 166 v14" stroke="#1d1b3a" stroke-width="5" stroke-linecap="round"/>${mtxt(46, 100, "3", 16, "#1FA89A")}</g>`,
+  prismoth: () => `${hs(60)}<g class="hover2"><g class="flapBL" style="transform-origin:90px 110px"><path d="M90 110 L30 60 L20 120 Z" fill="#FF8FA3" opacity=".9" ${HO}/><path d="M90 116 L28 150 L54 168Z" fill="#FFD447" opacity=".9" ${HO}/></g>
+    <g class="flapBR" style="transform-origin:110px 110px"><path d="M110 110 L170 60 L180 120 Z" fill="#7FB0FF" opacity=".9" ${HO}/><path d="M110 116 L172 150 L146 168Z" fill="#3FD16A" opacity=".9" ${HO}/></g>
+    <path d="M100 70 L118 100 L112 160 L88 160 L82 100Z" fill="#E3D4FF" ${HO}/><path d="M100 70 L100 160 M82 100 L118 100" stroke="#1d1b3a" stroke-width="2.5"/>${eyes2(93, 107, 88, 4.5)}
+    <path d="M94 70 L86 50 M106 70 L114 50" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/><circle cx="86" cy="48" r="4" fill="#9B5DE5"/><circle cx="114" cy="48" r="4" fill="#9B5DE5"/></g>`,
+  spiralsnail: () => `${hs(36)}<g class="hop"><path d="M34 174 Q34 154 60 154 H150 Q164 156 162 174Z" fill="#7FE0D4" ${HO}/>
+    <circle cx="110" cy="128" r="32" fill="#FFB3C7" ${HO}/><path d="M110 128 m0 -4 a4 4 0 1 1 -4 4 a8 8 0 0 1 8 -8 a14 14 0 0 1 14 14 a22 22 0 0 1 -22 22 a30 30 0 0 1 -30 -30" fill="none" stroke="#C94A7E" stroke-width="3"/>
+    <path d="M58 156 Q50 120 62 112" fill="none" stroke="#1d1b3a" stroke-width="16" stroke-linecap="round"/><path d="M58 156 Q50 120 62 112" fill="none" stroke="#7FE0D4" stroke-width="11" stroke-linecap="round"/>
+    <path d="M58 106 L52 88 M66 106 L72 88" stroke="#1d1b3a" stroke-width="3"/><circle cx="52" cy="86" r="5" fill="#1d1b3a"/><circle cx="72" cy="86" r="5" fill="#1d1b3a"/>${smile(62, 124, 4)}</g>`,
+  fibonautilus: () => `${hs(64)}<g class="idle"><path d="M30 186 Q20 140 54 130 L80 140" fill="#FFB020" ${HO}/>${[0, 1, 2, 3].map(i => `<path d="M${40 + i * 10} 176 l-6 12" stroke="#1d1b3a" stroke-width="5" stroke-linecap="round"/>`).join("")}
+    <circle cx="116" cy="112" r="64" fill="#FFF3D6" ${HO}/>
+    <path d="M116 112 m0 -2 a2 2 0 1 1 -2 2 a4 4 0 0 1 4 -4 a6 6 0 0 1 6 6 a10 10 0 0 1 -10 10 a16 16 0 0 1 -16 -16 a26 26 0 0 1 26 -26 a42 42 0 0 1 42 42 a60 60 0 0 1 -60 60" fill="none" stroke="#E07A3A" stroke-width="5"/>
+    ${[[1, 150, 60], [1, 170, 82], [2, 176, 116], [3, 160, 150], [5, 120, 170], [8, 72, 158]].map(([n, x, y]) => mtxt(x, y, n, 13, "#9C4A2A")).join("")}
+    <circle cx="46" cy="140" r="20" fill="#FFB020" ${HO}/>${cEye(40, 134, 5, true)}${cEye(54, 134, 5, true)}<path d="M40 150 q6 4 12 0" fill="none" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/></g>`
+});
+
+Object.assign(HAND, {
+  pythagoryx: () => `<defs><radialGradient id="pyA" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#E3D4FF" stop-opacity=".9"/><stop offset="1" stop-color="#5B6BD8" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="100" cy="104" r="94" fill="url(#pyA)"/><g class="idle">
+    <path d="M68 186 V146 M84 188 V148 M124 188 V148 M140 186 V146" stroke="#1d1b3a" stroke-width="12" stroke-linecap="round"/><path d="M68 186 V146 M84 188 V148 M124 188 V148 M140 186 V146" stroke="#F2E3C6" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="104" cy="136" rx="52" ry="30" fill="#F2E3C6" ${HO}/><path d="M60 136 Q104 150 148 136" fill="none" stroke="#5B6BD8" stroke-width="6"/>
+    <path d="M150 128 q20 4 18 24" fill="none" stroke="#1d1b3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M58 84 L58 30 L104 84Z" fill="#E3D4FF" ${HO}/><rect x="58" y="72" width="12" height="12" fill="none" stroke="#1d1b3a" stroke-width="2.5"/>${mtxt(52, 60, "3", 13, "#5B6BD8")}${mtxt(80, 94, "4", 13, "#5B6BD8")}${mtxt(90, 52, "5", 13, "#5B6BD8")}
+    <path d="M142 84 L142 30 L96 84Z" fill="#E3D4FF" ${HO}/><rect x="130" y="72" width="12" height="12" fill="none" stroke="#1d1b3a" stroke-width="2.5"/>
+    <path d="M74 120 Q70 84 100 80 Q130 84 126 120 Q120 132 100 132 Q80 132 74 120Z" fill="#F2E3C6" ${HO}/><path d="M88 124 Q100 132 112 124" fill="none" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/>
+    ${eyes2(88, 112, 102, 7, true)}<path d="M84 90 L98 96 M116 90 L102 96" stroke="#1d1b3a" stroke-width="4" stroke-linecap="round"/>
+    ${mtxt(100, 18, "a²+b²=c²", 14, "#5B6BD8")}</g>`,
+  googolem: () => `<defs><radialGradient id="ggA" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF6C2" stop-opacity=".9"/><stop offset="1" stop-color="#FF7A3A" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="100" cy="104" r="94" fill="url(#ggA)"/><g class="idle">
+    <rect x="56" y="160" width="32" height="28" rx="6" fill="#8A8F9E" ${HO}/><rect x="112" y="160" width="32" height="28" rx="6" fill="#8A8F9E" ${HO}/>
+    <rect x="46" y="88" width="108" height="80" rx="14" fill="#B5BAC6" ${HO}/>
+    ${Array.from({ length: 4 }, (_, r) => Array.from({ length: 6 }, (_, c) => mtxt(60 + c * 16, 108 + r * 17, "0", 15, "#5A5F72")).join("")).join("")}${mtxt(60, 108, "1", 15, "#FF7A3A")}
+    <rect x="14" y="96" width="34" height="60" rx="12" fill="#9AA0B5" ${HO}/><rect x="152" y="96" width="34" height="60" rx="12" fill="#9AA0B5" ${HO}/>
+    <rect x="64" y="30" width="72" height="62" rx="14" fill="#B5BAC6" ${HO}/><rect x="76" y="50" width="16" height="12" rx="3" fill="#FF7A3A"/><rect x="108" y="50" width="16" height="12" rx="3" fill="#FF7A3A"/>
+    <path d="M82 78 H118" stroke="#1d1b3a" stroke-width="4" stroke-linecap="round"/>${mtxt(100, 22, "10¹⁰⁰", 16, "#FF7A3A")}</g>`,
+  megahedron: () => `<defs><radialGradient id="mhA" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".95"/><stop offset=".5" stop-color="#7FE0D4" stop-opacity=".5"/><stop offset="1" stop-color="#5B6BD8" stop-opacity="0"/></radialGradient>
+      <linearGradient id="mhC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E3F6FF"/><stop offset=".5" stop-color="#7FB0FF"/><stop offset="1" stop-color="#5B6BD8"/></linearGradient>
+      <linearGradient id="mhW" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#C9B6FF"/><stop offset="1" stop-color="#7FE0D4"/></linearGradient></defs>
+    <circle cx="100" cy="100" r="96" fill="url(#mhA)"/>
+    <g class="tick" style="transform-origin:100px 100px" opacity=".85">${["▲", "■", "◆", "⬟", "⬢", "●"].map((t, i) => { const a = i / 6 * Math.PI * 2; return mtxt((100 + Math.cos(a) * 86).toFixed(1), (106 + Math.sin(a) * 86).toFixed(1), t, 18, "#fff"); }).join("")}</g>
+    <g class="hover2">
+    <g class="flapBL" style="transform-origin:74px 100px"><path d="M78 96 L10 40 L30 96 L4 120 L60 124Z" fill="url(#mhW)" ${HO}/><path d="M78 96 L30 96 M60 124 L30 96 L10 40" fill="none" stroke="#1d1b3a" stroke-width="2"/></g>
+    <g class="flapBR" style="transform-origin:126px 100px"><path d="M122 96 L190 40 L170 96 L196 120 L140 124Z" fill="url(#mhW)" ${HO}/><path d="M122 96 L170 96 M140 124 L170 96 L190 40" fill="none" stroke="#1d1b3a" stroke-width="2"/></g>
+    <path d="M136 160 L180 168 L170 140 L188 120" fill="none" stroke="#1d1b3a" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/><path d="M136 160 L180 168 L170 140 L188 120" fill="none" stroke="#7FB0FF" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M60 186 L66 150 L82 186Z M118 186 L134 150 L140 186Z" fill="url(#mhC)" ${HO}/>
+    <path d="M100 96 L148 124 L134 178 L66 178 L52 124Z" fill="url(#mhC)" ${HO}/><path d="M100 96 L100 178 M52 124 L100 140 L148 124 M66 178 L100 140 L134 178" fill="none" stroke="#1d1b3a" stroke-width="2.5"/>
+    <path d="M100 20 L138 44 L138 86 L100 108 L62 86 L62 44Z" fill="url(#mhC)" ${HO}/><path d="M100 20 V64 M62 44 L100 64 L138 44 M100 64 L100 108" fill="none" stroke="#1d1b3a" stroke-width="2.5"/>
+    <path d="M70 28 L60 6 L84 22Z M130 28 L140 6 L116 22Z" fill="#FFD447" ${HO}/>
+    <path d="M74 64 L90 70 M126 64 L110 70" stroke="#1d1b3a" stroke-width="4" stroke-linecap="round"/><path d="M80 74 L92 70 L88 80Z M120 74 L108 70 L112 80Z" fill="#FFE066" stroke="#1d1b3a" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M86 94 L100 100 L114 94" fill="none" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/></g>
+    <g class="shinesparks" fill="#fff">${[[22, 26], [178, 24], [186, 170], [14, 170]].map(([x, y]) => `<path d="M${x} ${y - 8} l2.6 5.4 5.4 2.6 -5.4 2.6 -2.6 5.4 -2.6 -5.4 -5.4 -2.6 5.4 -2.6z"/>`).join("")}</g>`
+});
+
+Object.assign(HAND, {
+  possumoon: () => `${hs(52)}<g class="idle"><path d="M150 22 A40 40 0 1 0 186 82 A30 30 0 1 1 150 22Z" fill="#FFE066" ${HO}/>
+    <path d="M112 56 Q140 40 150 70" fill="none" stroke="#1d1b3a" stroke-width="10" stroke-linecap="round"/><path d="M112 56 Q140 40 150 70" fill="none" stroke="#9AA0B5" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="96" cy="120" rx="30" ry="40" fill="#9AA0B5" ${HO}/><ellipse cx="96" cy="132" rx="16" ry="22" fill="#E6E6EE"/>
+    <circle cx="96" cy="76" r="22" fill="#9AA0B5" ${HO}/><circle cx="80" cy="60" r="8" fill="#FFB3C7" ${HO}/><circle cx="112" cy="60" r="8" fill="#FFB3C7" ${HO}/>${eyes2(88, 104, 76, 6, true)}<ellipse cx="96" cy="88" rx="4" ry="3" fill="#FF8FA3"/>
+    ${[["A", 30, 40], ["B", 40, 170], ["C", 170, 176]].map(([t, x, y]) => mtxt(x, y, t, 16, "#7E4BBD")).join("")}</g>`,
+  emuse: () => `${hs(52)}<g class="idle"><path d="M88 186 V146 M112 186 V146" stroke="#1d1b3a" stroke-width="8" stroke-linecap="round"/><path d="M88 186 V146 M112 186 V146" stroke="#9C7B5A" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="100" cy="126" rx="46" ry="34" fill="#5A4636" ${HO}/>${[0, 1, 2, 3].map(i => `<path d="M${66 + i * 16} 112 q6 10 0 22" fill="none" stroke="#8A6A4A" stroke-width="3"/>`).join("")}
+    <path d="M110 98 Q114 60 106 40" fill="none" stroke="#1d1b3a" stroke-width="14" stroke-linecap="round"/><path d="M110 98 Q114 60 106 40" fill="none" stroke="#7FB0FF" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="104" cy="36" r="16" fill="#5A4636" ${HO}/><path d="M116 36 L134 40 L116 44Z" fill="#3A3D52" ${HO}/>${cEye(104, 32, 5, true)}
+    <path d="M58 118 Q30 110 34 84 Q48 90 56 102" fill="#fff" ${HO}/>${signBoard(152, 80, 56, "noun!", "#fff", 11)}</g>`,
+  bilbrella: () => `${hs(48)}<g class="hop"><path d="M40 70 Q100 10 160 70Z" fill="#E07A3A" ${HO}/><path d="M100 20 V40" stroke="#1d1b3a" stroke-width="3"/>${[60, 80, 100, 120, 140].map(x => `<path d="M${x} 70 q10 6 20 0" fill="#C2552A" stroke="#1d1b3a" stroke-width="2"/>`).join("")}
+    <path d="M100 70 V96" stroke="#1d1b3a" stroke-width="4"/><path d="M82 100 Q72 60 84 52 Q94 66 92 100Z M118 100 Q128 60 116 52 Q106 66 108 100Z" fill="#B5BAC6" ${HO}/>
+    <ellipse cx="100" cy="150" rx="30" ry="32" fill="#B5BAC6" ${HO}/><circle cx="100" cy="116" r="22" fill="#B5BAC6" ${HO}/>${eyes2(92, 108, 112, 5.5)}<path d="M100 132 L96 124 L104 124Z" fill="#FF8FA3"/>
+    <path d="M150 96 q8 0 8 10 q0 12 -10 18" fill="none" stroke="#E07A3A" stroke-width="7" stroke-linecap="round"/><circle cx="152" cy="98" r="7" fill="#E07A3A"/></g>`,
+  joeyphone: () => `${hs(52)}<g class="idle"><path d="M62 160 Q40 172 32 150" fill="none" stroke="#1d1b3a" stroke-width="12" stroke-linecap="round"/><path d="M62 160 Q40 172 32 150" fill="none" stroke="#C9962B" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="96" cy="140" rx="36" ry="42" fill="#C9962B" ${HO}/><ellipse cx="96" cy="150" rx="22" ry="24" fill="#FFF3D6"/>
+    <path d="M78 74 L70 40 L88 64Z M110 74 L120 40 L104 64Z" fill="#C9962B" ${HO}/><circle cx="94" cy="88" r="24" fill="#C9962B" ${HO}/>${eyes2(86, 102, 84, 5.5, true)}<ellipse cx="94" cy="98" rx="4" ry="3" fill="#1d1b3a"/>
+    <g transform="translate(140 110) rotate(20)"><rect x="-4" y="0" width="8" height="30" rx="3" fill="#3A3D52" ${HO}/><circle cx="0" cy="-6" r="10" fill="#B5BAC6" ${HO}/></g>
+    ${bubble(156, 56, 64, "hear/here")}</g>`,
+  swanderful: () => `${hs(52)}<g class="idle"><path d="M30 176 q30 -10 60 0 t60 0 t40 -4" fill="none" stroke="#4FA8E8" stroke-width="5" stroke-linecap="round"/>
+    <path d="M40 150 Q50 110 110 116 Q160 120 166 150 Q150 172 100 172 Q54 172 40 150Z" fill="#fff" ${HO}/><path d="M60 140 Q90 120 140 134" fill="none" stroke="#E3EDFF" stroke-width="10" stroke-linecap="round"/>
+    <path d="M60 138 Q48 90 66 60" fill="none" stroke="#1d1b3a" stroke-width="16" stroke-linecap="round"/><path d="M60 138 Q48 90 66 60" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="72" cy="52" r="16" fill="#fff" ${HO}/><path d="M86 54 L104 60 L86 64Z" fill="#E07A3A" ${HO}/>${cEye(74, 48, 5, true)}
+    <path d="M60 36 L68 28 L76 36 L84 26 L88 38" fill="#FFD447" ${HO}/>${mtxt(150, 70, "superb!", 15, "#5B8FF0")}</g>`,
+  numbard: () => `${hs(52)}<g class="idle"><path d="M130 160 Q170 150 166 120" fill="none" stroke="#1d1b3a" stroke-width="12" stroke-linecap="round"/><path d="M130 160 Q170 150 166 120" fill="none" stroke="#C2552A" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="96" cy="144" rx="38" ry="34" fill="#C2552A" ${HO}/>${[0, 1, 2].map(i => `<path d="M${70 + i * 18} 128 v24" stroke="#fff" stroke-width="5"/>`).join("")}
+    <ellipse cx="96" cy="94" rx="26" ry="22" fill="#C2552A" ${HO}/><path d="M118 98 L134 102 L118 106Z" fill="#C2552A" ${HO}/>${eyes2(88, 104, 90, 5, true)}
+    <path d="M70 76 Q80 60 100 70 L120 64 L110 80Z" fill="#7E4BBD" ${HO}/><path d="M118 66 L132 50" stroke="#E63946" stroke-width="3"/>
+    <g transform="translate(60 150) rotate(-30)"><ellipse rx="14" ry="18" fill="#E9B43B" ${HO}/><rect x="-3" y="-44" width="6" height="28" fill="#7A4A22" ${HO}/><circle r="5" fill="#1d1b3a"/></g>${mtxt(40, 90, "♪", 20, "#7E4BBD")}</g>`,
+  bobtailor: () => `${hs(52)}<g class="idle"><path d="M130 154 Q166 158 170 132 Q160 142 140 140Z" fill="#6B8E4E" ${HO}/><ellipse cx="96" cy="146" rx="46" ry="30" fill="#6B8E4E" ${HO}/>
+    ${[0, 1, 2, 3, 4].map(i => `<path d="M${62 + i * 16} 136 l8 -6 8 6" fill="none" stroke="#3E5B2E" stroke-width="3"/>`).join("")}
+    <ellipse cx="60" cy="112" rx="28" ry="22" fill="#4A6B38" ${HO}/>${cEye(52, 106, 6, true)}<path d="M36 116 q12 6 22 0" fill="none" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/><path d="M38 118 l-8 4" stroke="#FF8FA3" stroke-width="4" stroke-linecap="round"/>
+    <path d="M40 92 Q60 78 82 92" fill="none" stroke="#FFD447" stroke-width="5"/>
+    ${[["un-", 116, 120], ["-ful", 150, 100]].map(([t, x, y]) => `<g transform="translate(${x} ${y}) rotate(-8)"><rect x="-20" y="-11" width="40" height="22" rx="4" fill="#fff" stroke="#1d1b3a" stroke-width="2.5" stroke-dasharray="4 3"/>${mtxt(0, 5, t, 12, "#6B8E4E")}</g>`).join("")}
+    <path d="M150 140 L180 170" stroke="#B5BAC6" stroke-width="3"/><circle cx="182" cy="172" r="3" fill="#1d1b3a"/></g>`,
+  karaoke: () => `${hs(52)}<g class="idle"><path d="M64 120 Q30 140 34 176 Q60 160 74 144Z" fill="#1d1b3a" ${HO}/><path d="M50 160 Q44 150 52 140" fill="none" stroke="#E63946" stroke-width="7"/>
+    <ellipse cx="100" cy="132" rx="38" ry="44" fill="#2B2B3A" ${HO}/><circle cx="104" cy="80" r="28" fill="#2B2B3A" ${HO}/>
+    <path d="M84 56 L74 26 L92 50 L96 22 L104 50 L114 26 L112 56Z" fill="#2B2B3A" ${HO}/><path d="M124 86 Q144 82 140 100 Q130 102 124 96Z" fill="#B5BAC6" ${HO}/>${cEye(112, 76, 6, true)}
+    <g transform="translate(150 130) rotate(-20)"><rect x="-5" y="0" width="10" height="36" rx="4" fill="#E63946" ${HO}/><circle cx="0" cy="-8" r="13" fill="#B5BAC6" ${HO}/></g>${mtxt(40, 70, "♪", 22, "#E63946")}${mtxt(170, 70, "♫", 22, "#FFD447")}</g>`,
+  wombassador: () => `${hs(56)}<g class="idle"><ellipse cx="66" cy="184" rx="18" ry="8" fill="#5A3A2A" ${HO}/><ellipse cx="134" cy="184" rx="18" ry="8" fill="#5A3A2A" ${HO}/>
+    <ellipse cx="100" cy="134" rx="62" ry="50" fill="#8B6A4E" ${HO}/><path d="M50 110 L150 168" stroke="#1d1b3a" stroke-width="20" stroke-linecap="round"/><path d="M50 110 L150 168" stroke="#3F6FD8" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="112" cy="146" r="11" fill="#FFD447" ${HO}/>${mtxt(112, 151, "★", 12, "#C9962B")}
+    <ellipse cx="100" cy="80" rx="40" ry="30" fill="#8B6A4E" ${HO}/><circle cx="70" cy="58" r="10" fill="#8B6A4E" ${HO}/><circle cx="130" cy="58" r="10" fill="#8B6A4E" ${HO}/>
+    <ellipse cx="100" cy="92" rx="16" ry="11" fill="#3A2A1A" ${HO}/>${eyes2(84, 116, 74, 6, true)}<path d="M76 46 L124 46 L118 30 L82 30Z" fill="#1d1b3a" ${HO}/></g>`
+});
+
+const auraDef = (id, a, b) => `<defs><radialGradient id="${id}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${a}" stop-opacity=".95"/><stop offset=".6" stop-color="${b}" stop-opacity=".4"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="104" r="96" fill="url(#${id})"/>`;
+const sparkles = pts => `<g class="shinesparks" fill="#fff">${pts.map(([x, y]) => `<path d="M${x} ${y - 7} l2.4 5 5 2.4 -5 2.4 -2.4 5 -2.4 -5 -5 -2.4 5 -2.4z"/>`).join("")}</g>`;
+Object.assign(HAND, {
+  solarion: () => `${auraDef("solA", "#FFF6C2", "#FFB020")}<g class="tick" style="transform-origin:100px 86px">${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<path d="M${100 + Math.cos(a) * 52} ${86 + Math.sin(a) * 52} L${100 + Math.cos(a + .13) * 78} ${86 + Math.sin(a + .13) * 78} L${100 + Math.cos(a + .26) * 52} ${86 + Math.sin(a + .26) * 52}Z" fill="#FFB020" stroke="#1d1b3a" stroke-width="2.5" stroke-linejoin="round"/>`; }).join("")}</g>
+    <g class="idle"><path d="M140 160 Q180 166 184 132" fill="none" stroke="#1d1b3a" stroke-width="12" stroke-linecap="round"/><path d="M140 160 Q180 166 184 132" fill="none" stroke="#FFE066" stroke-width="7" stroke-linecap="round"/><circle cx="184" cy="128" r="9" fill="#FF7A3A" ${HO}/>
+    <ellipse cx="76" cy="184" rx="15" ry="7" fill="#E9A800" ${HO}/><ellipse cx="124" cy="184" rx="15" ry="7" fill="#E9A800" ${HO}/><path d="M58 182 Q52 124 100 116 Q148 124 142 182Z" fill="#FFE066" ${HO}/>
+    ${fluff(100, 86, 46, 16, "#FF7A3A")}<circle cx="100" cy="86" r="32" fill="#FFE066" ${HO}/>${eyes2(88, 112, 80, 7, true)}<ellipse cx="100" cy="96" rx="6" ry="4.5" fill="#1d1b3a"/>${grin(100, 104, 7)}</g>${sparkles([[24, 30], [176, 26], [20, 170]])}`,
+  lunacorn: () => `${auraDef("lunA", "#E3EDFF", "#3F4FB8")}<path d="M150 18 A30 30 0 1 0 180 56 A22 22 0 1 1 150 18Z" fill="#FFF3B0" ${HO}/>
+    <g class="idle"><path d="M64 186 V146 M80 188 V148 M124 188 V148 M140 186 V146" stroke="#1d1b3a" stroke-width="12" stroke-linecap="round"/><path d="M64 186 V146 M80 188 V148 M124 188 V148 M140 186 V146" stroke="#E3EDFF" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="102" cy="136" rx="52" ry="30" fill="#E3EDFF" ${HO}/><path d="M152 128 Q182 132 176 170 Q166 150 150 146Z" fill="#7E4BBD" ${HO}/>
+    <path d="M74 126 Q60 80 82 64" fill="none" stroke="#1d1b3a" stroke-width="22" stroke-linecap="round"/><path d="M74 126 Q60 80 82 64" fill="none" stroke="#E3EDFF" stroke-width="15" stroke-linecap="round"/>
+    <path d="M70 70 Q92 40 116 66 Q122 86 100 92 Q76 94 70 70Z" fill="#E3EDFF" ${HO}/><path d="M92 48 L96 12 L104 46Z" fill="#FFE066" ${HO}/><path d="M86 70 Q80 50 98 46 Q72 60 80 96" fill="#7E4BBD" ${HO}/>
+    ${cEye(102, 66, 6, true)}${[[40, 60], [30, 110], [170, 96]].map(([x, y]) => mtxt(x, y, "★", 13, "#FFE066")).join("")}</g>${sparkles([[20, 30], [180, 160], [24, 168]])}`,
+  weekendragon: () => `${auraDef("wkA", "#E3FFE9", "#22A565")}<g class="idle">
+    <path d="M60 104 Q10 70 8 120 Q30 112 28 134 Q46 118 56 136Z M140 104 Q190 70 192 120 Q170 112 172 134 Q154 118 144 136Z" fill="#7FE0D4" ${HO}/>
+    <path d="M44 186 Q38 110 100 100 Q162 110 156 186Z" fill="#3FD16A" ${HO}/><path d="M74 186 Q74 140 100 134 Q126 140 126 186Z" fill="#FFF3D6" ${HO}/>
+    <path d="M58 80 Q56 40 100 38 Q144 40 142 80 Q144 104 120 108 L80 108 Q56 104 58 80Z" fill="#3FD16A" ${HO}/><path d="M68 48 L58 20 L84 40Z M132 48 L142 20 L116 40Z" fill="#FFD447" ${HO}/>
+    <rect x="66" y="64" width="68" height="18" rx="9" fill="#1d1b3a"/><circle cx="84" cy="73" r="7" fill="#FF7A3A"/><circle cx="116" cy="73" r="7" fill="#FF7A3A"/>${grin(100, 96, 8)}
+    <path d="M60 140 Q40 150 44 170 M140 140 Q160 150 156 170" stroke="#1d1b3a" stroke-width="10" stroke-linecap="round" fill="none"/>
+    <g transform="translate(150 156)"><rect x="-10" y="-14" width="20" height="26" rx="4" fill="#E63946" ${HO}/><path d="M10 -6 q8 0 8 8 q0 8 -8 8" fill="none" stroke="#1d1b3a" stroke-width="3"/></g>
+    ${mtxt(40, 40, "Sat", 13, "#22A565")}${mtxt(160, 42, "Sun", 13, "#22A565")}</g>${sparkles([[20, 170], [180, 170]])}`,
+  codexion: () => `${auraDef("cdA", "#FFF6C2", "#9B5DE5")}<g class="idle">
+    <g class="flapBL" style="transform-origin:74px 104px">${[0, 1, 2].map(i => `<path d="M76 ${100 + i * 6} L${10 + i * 6} ${50 + i * 26} L${30 + i * 4} ${70 + i * 26} L76 ${116 + i * 6}Z" fill="#FFF3D6" ${HO}/><path d="M${30 + i * 4} ${66 + i * 26} L70 ${108 + i * 6}" stroke="#9C7B5A" stroke-width="2"/>`).join("")}</g>
+    <g class="flapBR" style="transform-origin:126px 104px">${[0, 1, 2].map(i => `<path d="M124 ${100 + i * 6} L${190 - i * 6} ${50 + i * 26} L${170 - i * 4} ${70 + i * 26} L124 ${116 + i * 6}Z" fill="#FFF3D6" ${HO}/><path d="M${170 - i * 4} ${66 + i * 26} L130 ${108 + i * 6}" stroke="#9C7B5A" stroke-width="2"/>`).join("")}</g>
+    <ellipse cx="78" cy="184" rx="15" ry="7" fill="#5C3487" ${HO}/><ellipse cx="122" cy="184" rx="15" ry="7" fill="#5C3487" ${HO}/>
+    <rect x="62" y="104" width="76" height="80" rx="8" fill="#7E4BBD" ${HO}/><rect x="70" y="112" width="60" height="64" rx="4" fill="#C9962B" ${HO}/>${mtxt(100, 150, "📖", 26)}
+    ${fluff(100, 72, 40, 14, "#C9962B")}<circle cx="100" cy="72" r="28" fill="#E9B43B" ${HO}/>${eyes2(88, 112, 68, 6.5, true)}<circle cx="112" cy="68" r="11" fill="none" stroke="#5C3487" stroke-width="3"/>${smile(100, 84, 6)}</g>${sparkles([[22, 30], [178, 30], [100, 14]])}`,
+  everwyrm: () => `<defs><radialGradient id="evA" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".95"/><stop offset=".5" stop-color="#FFB3C7" stop-opacity=".5"/><stop offset="1" stop-color="#7FB0FF" stop-opacity="0"/></radialGradient>
+      <linearGradient id="evR" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E63946"/><stop offset=".2" stop-color="#FF9A3C"/><stop offset=".4" stop-color="#FFD447"/><stop offset=".6" stop-color="#3FD16A"/><stop offset=".8" stop-color="#3F8FF0"/><stop offset="1" stop-color="#9B5DE5"/></linearGradient>
+      <linearGradient id="evW" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9B6FF"/></linearGradient></defs>
+    <circle cx="100" cy="100" r="98" fill="url(#evA)"/>
+    <g class="tick" style="transform-origin:100px 100px" opacity=".7">${["A", "+", "½", "!", "∞", "▲", "?", "7"].map((t, i) => { const a = i / 8 * Math.PI * 2; return mtxt((100 + Math.cos(a) * 88).toFixed(1), (106 + Math.sin(a) * 88).toFixed(1), t, 16, "#fff"); }).join("")}</g>
+    <g class="hover2">
+    <g class="flapBL" style="transform-origin:72px 92px">${[[-90, 26], [-96, 62], [-86, 98]].map(([dx, y], i) => `<path d="M74 ${88 + i * 8} Q${58 + dx * .3} ${y - 16} ${100 + dx} ${y} Q${92 + dx * .9} ${y + 16} ${100 + dx * .6} ${y + 22} Q${84 + dx * .3} ${y + 18} 70 ${104 + i * 8}Z" fill="url(#evW)" ${HO}/>`).join("")}</g>
+    <g class="flapBR" style="transform-origin:128px 92px">${[[90, 26], [96, 62], [86, 98]].map(([dx, y], i) => `<path d="M126 ${88 + i * 8} Q${142 + dx * .3} ${y - 16} ${100 + dx} ${y} Q${108 + dx * .9} ${y + 16} ${100 + dx * .6} ${y + 22} Q${116 + dx * .3} ${y + 18} 130 ${104 + i * 8}Z" fill="url(#evW)" ${HO}/>`).join("")}</g>
+    <path d="M100 120 Q150 130 160 160 Q166 186 130 186 Q96 184 100 160 Q104 146 128 150" fill="none" stroke="#1d1b3a" stroke-width="30" stroke-linecap="round"/>
+    <path d="M100 120 Q150 130 160 160 Q166 186 130 186 Q96 184 100 160 Q104 146 128 150" fill="none" stroke="url(#evR)" stroke-width="22" stroke-linecap="round"/>
+    <path d="M100 136 Q60 120 70 80" fill="none" stroke="#1d1b3a" stroke-width="30" stroke-linecap="round"/><path d="M100 136 Q60 120 70 80" fill="none" stroke="url(#evR)" stroke-width="22" stroke-linecap="round"/>
+    <path d="M44 72 Q44 36 80 34 Q114 36 112 70 Q112 92 92 96 L64 96 Q44 92 44 72Z" fill="#FFF3D6" ${HO}/>
+    <path d="M54 42 L42 10 L68 32Z M100 40 L114 10 L90 30Z" fill="#FFD447" ${HO}/><path d="M62 38 L70 20 L78 38" fill="#E63946" ${HO}/>
+    <path d="M58 60 L72 66 M100 60 L86 66" stroke="#1d1b3a" stroke-width="4" stroke-linecap="round"/><ellipse cx="66" cy="70" rx="5" ry="6" fill="#9B5DE5" stroke="#1d1b3a" stroke-width="2.5"/><ellipse cx="92" cy="70" rx="5" ry="6" fill="#3F8FF0" stroke="#1d1b3a" stroke-width="2.5"/>
+    <path d="M64 84 Q78 92 94 84" fill="none" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/></g>${sparkles([[20, 26], [180, 24], [186, 110], [14, 150], [100, 194]])}`
+});
+
+Object.assign(HAND, {
+  prefectiger: () => `${auraDef("pfA", "#FFF6C2", "#E07A3A")}<g class="idle">
+    <path d="M140 160 Q182 160 182 122" fill="none" stroke="#1d1b3a" stroke-width="14" stroke-linecap="round"/><path d="M140 160 Q182 160 182 122" fill="none" stroke="#FF9A3C" stroke-width="9" stroke-linecap="round"/>
+    <ellipse cx="74" cy="184" rx="15" ry="7" fill="#E07A3A" ${HO}/><ellipse cx="126" cy="184" rx="15" ry="7" fill="#E07A3A" ${HO}/>
+    <path d="M56 182 Q50 116 100 108 Q150 116 144 182Z" fill="#FF9A3C" ${HO}/><path d="M78 182 Q78 140 100 134 Q122 140 122 182Z" fill="#FFF3D6"/>
+    ${[66, 134].map(x => `<path d="M${x} 130 l${x < 100 ? 12 : -12} 4 M${x - (x < 100 ? 2 : -2)} 150 l${x < 100 ? 12 : -12} 4" stroke="#1d1b3a" stroke-width="4" stroke-linecap="round"/>`).join("")}
+    <path d="M76 112 L100 136 L124 112" fill="#14306E" ${HO}/><g transform="translate(112 150)"><path d="M-10 -12 H10 V4 L0 12 L-10 4Z" fill="#FFD447" ${HO}/>${mtxt(0, 4, "P", 11, "#14306E")}</g>
+    <path d="M66 62 L58 34 L82 52Z M134 62 L142 34 L118 52Z" fill="#FF9A3C" ${HO}/><ellipse cx="100" cy="80" rx="42" ry="36" fill="#FF9A3C" ${HO}/>
+    <path d="M100 46 v12 M86 48 l4 10 M114 48 l-4 10 M60 80 h12 M128 80 h12" stroke="#1d1b3a" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="100" cy="96" rx="20" ry="14" fill="#FFF3D6"/>${eyes2(86, 114, 76, 7, true)}<ellipse cx="100" cy="90" rx="5" ry="4" fill="#1d1b3a"/>${smile(100, 100, 5)}</g>${sparkles([[22, 30], [178, 30], [20, 170]])}`,
+  equalizard: () => `${auraDef("eqA", "#E3FFE9", "#1FA89A")}<g class="idle">
+    <path d="M40 150 L160 150" stroke="#1d1b3a" stroke-width="8" stroke-linecap="round"/><path d="M100 150 V184" stroke="#1d1b3a" stroke-width="8"/><path d="M80 186 H120" stroke="#1d1b3a" stroke-width="8" stroke-linecap="round"/>
+    <path d="M30 150 Q50 176 70 150 M130 150 Q150 176 170 150" fill="#FFD447" stroke="#1d1b3a" stroke-width="4"/>${mtxt(50, 166, "6+4", 11)}${mtxt(150, 166, "10", 11)}
+    <path d="M124 120 Q170 114 176 86 Q160 104 132 108" fill="#3FD16A" ${HO}/>
+    <ellipse cx="100" cy="116" rx="42" ry="26" fill="#3FD16A" ${HO}/><rect x="74" y="106" width="52" height="7" rx="3" fill="#fff" stroke="#1d1b3a" stroke-width="2.5"/><rect x="74" y="120" width="52" height="7" rx="3" fill="#fff" stroke="#1d1b3a" stroke-width="2.5"/>
+    <path d="M66 98 Q48 70 70 54 Q96 46 102 70 Q100 90 82 96Z" fill="#3FD16A" ${HO}/>${cEye(78, 66, 7, true)}<path d="M54 82 q10 6 20 2" fill="none" stroke="#1d1b3a" stroke-width="3" stroke-linecap="round"/>
+    <path d="M70 140 l-6 10 M130 140 l6 10" stroke="#1d1b3a" stroke-width="5" stroke-linecap="round"/></g>${sparkles([[24, 30], [176, 34], [180, 120]])}`
+});
+
 /* ---------- people, badges and eggs ---------- */
 function professorSVG() {
   return `<svg viewBox="0 0 200 200" class="sprite" aria-hidden="true"><ellipse cx="100" cy="188" rx="46" ry="8" fill="rgba(0,0,0,.22)"/>
@@ -4670,7 +5014,8 @@ function dialogue(lines, who, done) {
 }
 function drawDialogue() {
   document.querySelectorAll(".chapcard").forEach(x => x.remove());
-  const { lines, i, who } = DLG;
+  const { lines, i } = DLG;
+  const who = typeof DLG.who === "string" && DLG.who !== "prof" && DLG.who !== "mac" && !LEADERS[DLG.who] ? (DLG.who === "missp" ? misspWho() : { name: DLG.who, svg: SIGN_SVG }) : DLG.who;
   const obj = typeof who === "object" && who;
   const portrait = obj ? obj.svg : who === "prof" ? professorSVG() : who === "mac" ? personSVG(PRINCIPAL.look) : personSVG(LEADERS[who].look);
   const name = obj ? obj.name : who === "prof" ? "Professor Quill" : who === "mac" ? PRINCIPAL.name : LEADERS[who].name;
@@ -4696,6 +5041,7 @@ function introStory(done) {
     "First, every explorer needs a buddy. Choose one!"], "prof", () => { save.story.intro = true; persist(); done(); });
 }
 function nextGoalText() {
+  if (CUR_MAP === "uni") return uniGoalText();
   if (CUR_MAP === "high") return hsGoalText();
   const sc = typeof currentChapter === "function" && currentChapter();
   if (sc) return `📖 ${fillStory(sc.quest, sc)}`;
@@ -5064,6 +5410,7 @@ function endBattle(won) {
   }
   if (m === "spar") return sparEnd(won);
   if (m === "hsgym") return won ? winHS() : loseHS();
+  if (m === "unigym") return won ? winUni() : loseUni();
   if (m === "mythic") return won ? winMythic() : loseMythic();
   if (m === "gym" || m === "champion") return won ? winGym() : loseGym();
   if (m === "trainer") return won ? winTrainer() : loseTrainer();
@@ -5465,7 +5812,7 @@ function updateHud() {
   const nb = Object.values(save.badges).filter(Boolean).length;
   h.querySelector(".h-dex").textContent = `📖 ${dexCount()}/${SPECIES_LIST.length}`;
   h.querySelector(".h-coins").textContent = `🪙 ${save.coins}`;
-  h.querySelector(".h-badges").textContent = CUR_MAP === "high" ? `🎓 ${hsBadgeCount()}/6` : `🏅 ${nb}/${route().length}`;
+  h.querySelector(".h-badges").textContent = CUR_MAP === "uni" ? `🧮 ${uniBadgeCount()}/6` : CUR_MAP === "high" ? `🎓 ${hsBadgeCount()}/6` : `🏅 ${nb}/${route().length}`;
 }
 
 /* ===================== OVERWORLD (top-down, tile-based): THE SCHOOL ===================== */
@@ -5866,7 +6213,7 @@ function svgSprite(key, svg, size = 24, shiny) {
 /* ---------- state, loop & input ---------- */
 let W = null;
 function worldState() {
-  if (!save.pos || (save.pos.map !== "school" && save.pos.map !== "high")) save.pos = { x: 26, y: 57, dir: "down", map: "school" };
+  if (!save.pos || (save.pos.map !== "school" && save.pos.map !== "high" && save.pos.map !== "uni")) save.pos = { x: 26, y: 57, dir: "down", map: "school" };
   return { x: save.pos.x, y: save.pos.y, dir: save.pos.dir, moving: false, t: 0, fx: save.pos.x, fy: save.pos.y, held: null, buddy: { x: save.pos.x, y: save.pos.y - 1, fx: save.pos.x, fy: save.pos.y - 1 }, steps: 0, raf: 0, last: 0, frame: 0, lock: false, region: null };
 }
 function walkable(x, y) {
@@ -5877,6 +6224,7 @@ function walkable(x, y) {
   return WALK.has(t) || t === "l0";
 }
 function isOpen(z) {
+  if (typeof z === "string" && z.startsWith("uni:")) return settings.story === false || uniBadgeCount() >= +z.slice(4);
   if (typeof z === "string" && z.startsWith("hs:")) return settings.story === false || hsBadgeCount() >= +z.slice(3);
   if (z === "office") return allBadges();
   if (settings.story === false) return true;
@@ -5884,7 +6232,7 @@ function isOpen(z) {
   return unlockedZones().includes(z);
 }
 function showWorld() {
-  { const want = save.pos && save.pos.map === "high" ? "high" : "school"; if (!MAP.length || CUR_MAP !== want) loadMap(want); }
+  { const want = save.pos && (save.pos.map === "high" || save.pos.map === "uni") ? save.pos.map : "school"; if (!MAP.length || CUR_MAP !== want) loadMap(want); }
   migrateSave(); syncStory(); natureFill();
   if (!save.visited) { save.visited = { gate: true }; Object.keys(save.badges || {}).forEach(z => { if (save.badges[z]) save.visited[z] = true; }); }
   if (!W) W = worldState();
@@ -5899,7 +6247,7 @@ function showWorld() {
     <div class="dsl-hinge" aria-hidden="true"><i></i></div>
     <div class="dsl-bot">
       <div class="scr scr-bot touch">
-        <div class="tbar"><span class="h-name">${esc(save.name || "Explorer")}</span><span class="h-dex">📖 ${dexCount()}/${SPECIES_LIST.length}</span><span class="h-coins">🪙 ${save.coins}</span><span class="h-badges">${CUR_MAP === "high" ? `🎓 ${hsBadgeCount()}/6` : `🏅 ${nb}/${route().length}`}</span>
+        <div class="tbar"><span class="h-name">${esc(save.name || "Explorer")}</span><span class="h-dex">📖 ${dexCount()}/${SPECIES_LIST.length}</span><span class="h-coins">🪙 ${save.coins}</span><span class="h-badges">${CUR_MAP === "uni" ? `🧮 ${uniBadgeCount()}/6` : CUR_MAP === "high" ? `🎓 ${hsBadgeCount()}/6` : `🏅 ${nb}/${route().length}`}</span>
           <span class="h-time" title="Time of day">${settings.daynight === false ? "☀️" : PHASE_ICON[phase()]}</span><button class="sndbtn" data-act="sound" aria-label="${AUDIO.on ? "Sound on. Tap to mute." : "Sound off. Tap to turn on."}">${AUDIO.on ? "🔊" : "🔇"}</button></div>
         <div class="tmenu">
           <button class="tt t-red" data-act="dex"><b>📖</b>Word Book</button>
@@ -6026,6 +6374,7 @@ function interact() {
 }
 const SIGN_SVG = `<svg viewBox="0 0 200 200" aria-hidden="true"><rect x="92" y="110" width="16" height="70" fill="#7A4A22" stroke="#1d1b3a" stroke-width="4"/><rect x="30" y="40" width="140" height="80" rx="8" fill="#E8B87A" stroke="#1d1b3a" stroke-width="5"/><path d="M50 66 H150 M50 86 H130" stroke="#7A4A22" stroke-width="6" stroke-linecap="round"/></svg>`;
 function barrierMsg(z) {
+  if (typeof z === "string" && z.startsWith("uni:")) return dialogue([`🔒 A shimmering number gate blocks the path. It says: “Students with ${z.slice(4)} faculty badges only.”`, `You have ${uniBadgeCount()}.`], { name: "Number gate", svg: SIGN_SVG });
   if (typeof z === "string" && z.startsWith("hs:")) return dialogue([`🔒 A row of lockers blocks this corridor. A sign says: “Students with ${z.slice(3)} department badges only.”`, `You have ${hsBadgeCount()}.`], { name: "Corridor", svg: SIGN_SVG });
   if (z === "office") return dialogue(["A wall of jumbled letter blocks blocks the way to the Principal’s Office.", "Only an explorer with a badge from every class can clear it!"], { name: "Letter blocks", svg: MUDDLE_BLOCK_SVG });
   const r = route(), prev = r[r.indexOf(z) - 1];
@@ -6041,18 +6390,21 @@ function talkTo(n) {
   if (n.kind === "nurse") return nurseHeal();
   if (n.kind === "coach") return coachTalk();
   if (n.kind === "bus") return busTalk();
+  if (n.kind === "train") return trainTalk();
   if (n.kind === "ranger") return rangerTalk();
   dialogue(n.lines, { name: n.name, svg: personSVG(n.look) });
 }
 function enterDoor(d) {
   if (!d) return;
-  if (d.kind === "lab") { W.lock = true; stepBack(); SFX.door(); showLab(); return; }
+  if (d.kind === "lab") { stepBack(); if (dexCount() >= 100 && !owned("codexion")) { dialogue(["Hoo-hoo! 100 creatures in your Word Book? Remarkable!", "Then you’re ready to meet the Library’s greatest secret. It lives between the pages of the oldest book in the school…", "📚 Here it comes: Codexion!"], "prof", () => { curZone = ZONE.gate || ZONE.custom || ZONE.possums; jingle("evolve"); startEncounter(SPECIES.codexion); }); return; } W.lock = true; SFX.door(); showLab(); return; }
   if (d.kind === "room" || d.kind === "cottage" || d.kind === "shed") { stepBack(); mythicDoor(d.id); return; }
   if (d.kind === "nurse") { stepBack(); nurseHeal(); return; }
   if (d.kind === "hsgym") { stepBack(); hsDoor(d.id); return; }
   if (d.kind === "hsshop") { W.lock = true; stepBack(); SFX.door(); showCanteen(); return; }
   if (d.kind === "hsoffice") { stepBack(); principalDoor(); return; }
   if (d.kind === "hsserver") { stepBack(); serverDoor(); return; }
+  if (d.kind === "unifac") { stepBack(); facultyDoor(d.id); return; }
+  if (d.kind === "unitower") { stepBack(); towerDoor(); return; }
   if (d.kind === "house") { stepBack(); dialogue(["The canteen is closed. It opens at lunchtime!"], { name: "Canteen", svg: SIGN_SVG }); return; }
   if (d.kind === "fortress") { stepBack(); if (allBadges() && !(save.chapters || {}).c7) { runChapter(CH.c7); return; } if (allBadges()) dialogue(["Come in, come in! I’ve been expecting you."], "mac", () => prepareGym("champion")); else barrierMsg("office"); return; }
   if (d.kind === "gym") { stepBack(); gymDoor(d.id); }
@@ -6296,6 +6648,7 @@ function islandSVG() {
     ${box("gate", "#D9D2C3")}${box("office", "#C9C4E8")}${AREA_RECTS.wing ? box("wing", "#E3D4FF") : ""}${AREA_RECTS.adventure ? box("adventure", "#F2D59B") + box("nature", "#86C77A") : ""}${AREA_LIST.map(a => box(a.id, a.g1)).join("")}</svg>`;
 }
 function showMap() {
+  if (CUR_MAP === "uni") return showUniMap();
   if (CUR_MAP === "high") return showHSMap();
   document.querySelectorAll(".chapcard").forEach(x => x.remove());
   app.dataset.screen = "map";
@@ -6411,11 +6764,26 @@ function tapGrass(i, el) {
 }
 
 /* ---------- encounters ---------- */
+let HS_TR_COUNT = 0;
+const HUNT_NOW = {
+  solarion: () => hourNow() < 12, lunacorn: () => hourNow() >= 12, weekendragon: () => dayNow() === 5, equalizard: () => dayNow() === 3,
+  prefectiger: () => !!save && HS_TR_COUNT > 0 && Object.keys(save.beat || {}).filter(k => k.startsWith("hstr-")).length >= HS_TR_COUNT
+};
+function dayNow() { return W && W.forceDay !== undefined ? W.forceDay : new Date().getDay(); }
 function rollSpecies(z) {
+  if (HS_POOL[z.id] && HUNT_NOW.weekendragon() && Math.random() < 0.05) return SPECIES.weekendragon;
+  if (HS_POOL[z.id] && HUNT_NOW.prefectiger() && Math.random() < 0.05) return SPECIES.prefectiger;
+  if (UNI_POOL[z.id] && HUNT_NOW.equalizard() && Math.random() < 0.05) return SPECIES.equalizard;
+  if (AREA[z.id]) {
+    if (HUNT_NOW.solarion() && Math.random() < 0.04) return SPECIES.solarion;
+    if (HUNT_NOW.lunacorn() && Math.random() < 0.04) return SPECIES.lunacorn;
+    if (Math.random() < 0.05) { const r = SPECIES_LIST.find(s => s.home === z.id); if (r) return r; }
+  }
+  if (UNI_POOL[z.id]) return SPECIES[pick(UNI_POOL[z.id])];
   if (HS_POOL[z.id]) { if (Math.random() < 0.15) { const extra = SPECIES_LIST.filter(s => s.stage === 2 && s.type !== "legend" && s.type !== "mega" && !s.habitat); return pick(extra); } return SPECIES[pick(HS_POOL[z.id])]; }
   if (HABITATS[z.id]) { const hp = SPECIES_LIST.filter(s => s.habitat === HABITATS[z.id]); const s1 = hp.filter(s => s.stage === 1), s2 = hp.filter(s => s.stage === 2); return Math.random() < 0.85 || !s2.length ? pick(s1) : pick(s2); }
   const caughtKinds = dexCount();
-  if (save.chapters && save.chapters.c8 && Math.random() < 0.08) { const mu = SPECIES_LIST.filter(s => s.type === "muddle" && (s.stage === 1 || Math.random() < 0.3)); return pick(mu); }
+  if (save.chapters && save.chapters.c8 && Math.random() < 0.08) { const mu = SPECIES_LIST.filter(s => s.type === "muddle" && !s.habitat && (s.stage === 1 || Math.random() < 0.3)); return pick(mu); }
   if (caughtKinds >= 10 && Math.random() < 0.025) return caughtKinds >= 25 && Math.random() < 0.5 ? SPECIES.inktopus : SPECIES.thesaurex;
   let pool = areaSpecies(z.id);
   if (z.id !== "custom") { const t = areaTopics(z.id); const p2 = pool.filter(s => t.includes(s.type)); if (p2.length) pool = p2; }
@@ -6432,8 +6800,8 @@ function startEncounter(forceSp) {
   clearInterval(zoneTimer); setTimeout(() => netPos(true), 600);
   const forced = !!(forceSp && forceSp.id), sp = forced ? forceSp : rollSpecies(curZone);
   const [need, tries] = HEARTS[sp.rarity];
-  const baseLv = curZone.id === "custom" ? 3 : HS_LV[curZone.id] || HAB_LV[curZone.id] || areaLv(curZone.id);
-  E = { sp, shiny: Math.random() < (save.charm ? 4 : 1) / 40, need, tries, hearts: 0, used: 0, zone: curZone, busy: false, isNew: !inDex(sp.id), lv: forced ? (sp.fLv || (sp.rarity === 5 ? 45 : 30)) : sp.rarity === 4 ? 25 : baseLv + (sp.stage === 2 ? 2 : 0) + rnd(2) };
+  const baseLv = curZone.id === "custom" ? 3 : UNI_LV[curZone.id] || HS_LV[curZone.id] || HAB_LV[curZone.id] || areaLv(curZone.id);
+  E = { sp, shiny: Math.random() < (save.charm ? 4 : 1) / 40, need, tries, hearts: 0, used: 0, zone: curZone, busy: false, isNew: !inDex(sp.id), lv: forced || sp.fLv ? (sp.fLv || (sp.rarity === 5 ? 45 : 30)) : sp.rarity === 4 ? 25 : baseLv + (sp.stage === 2 ? 2 : 0) + rnd(2) };
   save.seen[sp.id] = true; persist();
   const wipe = document.createElement("div"); wipe.className = "wipe"; document.body.appendChild(wipe);
   setTimeout(renderEncounter, reduced ? 0 : 520);
@@ -6477,7 +6845,7 @@ function drawEncButtons(done) {
 function befriend() {
   if (E.busy || E.done) return; E.busy = true;
   const at = E.zone.id === "custom" ? [] : areaTopics(E.zone.id), hard = !!(AREA[E.zone.id] && AREA[E.zone.id].hard);
-  const opts = E.zone.id === "custom" ? { custom: true } : { cat: at.includes(E.sp.type) ? E.sp.type : (at.length ? pick(at) : settings.cats[E.sp.type] ? E.sp.type : null), harder: hard };
+  const opts = E.zone.id === "custom" ? { custom: true } : { cat: MATH_CATS[E.sp.type] ? E.sp.type : at.includes(E.sp.type) ? E.sp.type : (at.length ? pick(at) : settings.cats[E.sp.type] ? E.sp.type : null), harder: hard };
   askQuestion(`Make friends with ${E.sp.name}`, "Get it right to fill a heart!", (ok) => {
     E.used++;
     setTimeout(() => { const cc = document.getElementById("coinCount"); if (cc) cc.textContent = `🪙 ${save.coins}`; }, 0);
@@ -6639,6 +7007,7 @@ function showSettings() {
       <p class="hint">One per line: question | right answer | wrong answer | wrong answer. They appear in the 🍎 Teacher’s Garden.</p>
       <textarea id="custom" placeholder="Which word is a noun? | table | quickly | jump">${esc(settings.custom)}</textarea>
       <label class="opt"><input type="checkbox" id="onlyCustom" ${settings.onlyCustom ? "checked" : ""}> Only show the Teacher’s Garden</label></div>
+    ${mathSettingsPanel()}
     ${onlinePanel()}
     ${dashboardPanel()}
     ${progressPanel()}
@@ -6651,6 +7020,7 @@ function saveSettings() {
   app.querySelectorAll('input[name="cat"]').forEach(i => cats[i.value] = i.checked);
   settings.cats = cats;
   settings.autoRead = app.querySelector("#autoRead").checked;
+  { const boxes = app.querySelectorAll("[data-mcat]"); if (boxes.length) { settings.mcats = {}; boxes.forEach(b => { settings.mcats[b.dataset.mcat] = b.checked; }); } }
   { const mt = app.querySelector("#mixTypes"); if (mt) settings.mixTypes = mt.checked; }
   settings.adaptive = app.querySelector("#adaptive").checked;
   settings.custom = app.querySelector("#custom").value;
@@ -6775,7 +7145,7 @@ MYTHIC.staffroom = { id: "staffroom", name: "Staffroom", short: "Staff", icon: "
 const mythicFace = m => m.svg ? m.svg() : personSVG(m.look);
 AREA_RECTS.wing = [3, 62, 46, 12]; AREA_GROUND.wing = "p"; REGION_NAME.wing = "Specialist Wing"; REGION_TRACK.wing = "town";
 Object.values(MYTHIC).forEach(m => { ZONE[m.id] = Object.assign({ id: m.id, name: m.name, icon: m.icon }, m.zone); });
-const mythicNeedOK = m => m.need === "valedictorian" ? !!(save.chapters && save.chapters.h6) : m.need === "champ" ? !!save.story.champion : m.need === "all" ? allBadges() : route().filter(z => save.badges[z]).length >= m.need;
+const mythicNeedOK = m => m.need === "doctor" ? !!(save.chapters && save.chapters.u6) : m.need === "valedictorian" ? !!(save.chapters && save.chapters.h6) : m.need === "champ" ? !!save.story.champion : m.need === "all" ? allBadges() : route().filter(z => save.badges[z]).length >= m.need;
 const mythicOpen = id => !!MYTHIC[id] && !!save && mythicNeedOK(MYTHIC[id]);
 
 function addWing() {
@@ -6827,9 +7197,9 @@ function hpOf(id) {
 }
 function healTeam() { Object.values(save.team).forEach(e => { delete e.hp; }); persist(); }
 function nurseHeal() {
-  if (W) { if (CUR_MAP === "high") save.healAtHS = { x: W.x, y: W.y }; else save.healAt = { x: W.x, y: W.y }; }
+  if (W) { if (CUR_MAP === "uni") save.healAtUni = { x: W.x, y: W.y }; else if (CUR_MAP === "high") save.healAtHS = { x: W.x, y: W.y }; else save.healAt = { x: W.x, y: W.y }; }
   const hurt = Object.values(save.team).some(e => e.hp != null);
-  dialogue([CUR_MAP === "high" ? "Ms Shaw?! Yes, it’s me again. I work at the high school too. I get around!" : "Hello! I’m Ms Shaw. Welcome to the healing station!", hurt ? "Oh, your creatures look tired. Let me look after them for you…" : "Your creatures look happy and healthy! I’ll give them a quick check-up anyway…"], nurseWho(), healAnim);
+  dialogue([CUR_MAP === "uni" ? "Ms Shaw?! Yes, me again! I’m studying to be a professor of nursing here. Busy, busy!" : CUR_MAP === "high" ? "Ms Shaw?! Yes, it’s me again. I work at the high school too. I get around!" : "Hello! I’m Ms Shaw. Welcome to the healing station!", hurt ? "Oh, your creatures look tired. Let me look after them for you…" : "Your creatures look happy and healthy! I’ll give them a quick check-up anyway…"], nurseWho(), healAnim);
 }
 function healAnim() {
   healTeam(); jingle("levelup"); setTimeout(() => jingle("item"), 700);
@@ -6841,7 +7211,7 @@ function healAnim() {
 }
 function whiteout() {
   healTeam();
-  const h = CUR_MAP === "high" ? (save.healAtHS || { x: 39, y: 58 }) : (save.healAt || { x: 21, y: 69 });
+  const h = CUR_MAP === "uni" ? (save.healAtUni || { x: 39, y: 58 }) : CUR_MAP === "high" ? (save.healAtHS || { x: 39, y: 58 }) : (save.healAt || { x: 21, y: 69 });
   save.pos = { x: h.x, y: h.y, dir: "down", map: CUR_MAP };
   if (W) { W.x = h.x; W.y = h.y; W.fx = h.x; W.fy = h.y; W.buddy.x = h.x; W.buddy.y = h.y - 1; W.buddy.fx = h.x; W.buddy.fy = h.y - 1; W.dir = "down"; W.region = null; W.moving = false; }
   persist();
@@ -6862,7 +7232,7 @@ function mythicDoor(id) {
     <div class="row" style="justify-content:center"><button class="btn" data-act="mythicRematch" data-arg="${id}">⚔️ Battle</button><button class="btn ghost" data-act="close">Not now</button></div></div>`));
 }
 function startMythic(id, rematch) {
-  const m = MYTHIC[id], topics = m.topics.filter(t => settings.cats[t]);
+  const m = MYTHIC[id], topics = m.topics.filter(t => settings.cats[t] || (MATH_CATS[t] && mathOn(t)));
   const cfg = { mode: "mythic", mythic: id, rematch: !!rematch, z: id, mine: myFighters(party()), leaderName: m.teacher, portrait: mythicFace(m), scene: ZONE[id], topics: topics.length ? topics : enabledCats(), hard: true };
   if (m.twin) {
     const A = m.teamA.map(([s, lv]) => Object.assign(mkFighter(s, lv, false, true), { owner: "A" })), B = m.teamB.map(([s, lv]) => Object.assign(mkFighter(s, lv, false, true), { owner: "B" }));
@@ -7129,7 +7499,9 @@ function natureSwap(arg) {
   NATURE.key = Object.keys(save.team).filter(k => SPECIES[k] && !save.party.includes(k)).sort().join();
   SFX.coin(); toast(`${SPECIES[id].name} joined your team!${old ? ` ${SPECIES[old].name} is relaxing in the Nature Playground.` : ""}`);
 }
+const ALL_LEGENDS = () => SPECIES_LIST.filter(s => s.rarity === 4).map(s => s.id);
 function rangerTalk() {
+  if (!owned("everwyrm") && ALL_LEGENDS().every(owned)) return dialogue(["Quick, look up! Something enormous is circling over the Nature Playground!", "I’ve only read about it in legends. It only appears to someone who has befriended every legendary creature…", "🌈 The MEGA LEGENDARY Everwyrm is landing!"], rangerWho(), () => { curZone = ZONE.nature; jingle("evolve"); startEncounter(SPECIES.everwyrm); });
   dialogue(["Hello! I’m Ranger Mel. Welcome to the Nature Playground!", "Every creature that isn’t in your team rests here, safe and sound. Walk up to one and press A to give it a pat or swap it into your team.", "I’ve also given your team some fresh water and a nice rest. They’re all healed!"], rangerWho(), () => { healTeam(); if (W) save.healAt = { x: W.x, y: W.y }; persist(); jingle("item"); });
 }
 function playPins() {
@@ -7211,6 +7583,7 @@ const CH = Object.fromEntries(CHAPTERS.map(c => [c.id, c]));
 const fillStory = (t, ch) => t.replace(/\{place\}/g, regionName(ch.area()));
 function chapterReady(ch) {
   if (typeof ch.need === "string" && ch.need.startsWith("chap:")) return !!(save.chapters || {})[ch.need.slice(5)];
+  if (ch.map === "uni") return uniBadgeCount() >= ch.need;
   if (ch.map === "high") return hsBadgeCount() >= ch.need;
   if (ch.need === "all") return allBadges();
   if (ch.need === "champ") return !!save.story.champion;
@@ -7224,6 +7597,10 @@ function currentChapter(map) {
   return null;
 }
 function whoOf(ch) {
+  if (ch.who === "missp") return { name: "Professor P", look: MISSP_LOOK, svg: personSVG(MISSP_LOOK) };
+  if (ch.who === "missp0") return { name: "Professor P (zeroed)", look: MISSP0_LOOK, svg: personSVG(MISSP0_LOOK) };
+  if (ch.who === "nought") return { name: "Dr Nought", look: null, svg: noughtSVG() };
+  if (ch.who === "zgrunt") return { name: ch.grunt, look: ZGRUNT_LOOK, svg: personSVG(ZGRUNT_LOOK) };
   if (ch.who === "mrh") return { name: "Mr H ULTRA", look: null, svg: mrHUltraSVG() };
   if (ch.who === "auto") return { name: "Autowrong", look: null, svg: autowrongSVG() };
   if (ch.who === "sterling") return { name: "Dr Sterling", look: STERLING_LOOK, svg: personSVG(STERLING_LOOK) };
@@ -7235,7 +7612,7 @@ function whoOf(ch) {
 }
 const sayWho = w => w === "prof" || w === "mac" ? w : w === "rival" ? { name: "Sunny", svg: personSVG(RIVAL_LOOK) } : w;
 function storySpot(area) {
-  const [x0, y0, w, h] = HS_RECTS[area] || AREA_RECTS[area], ground = HS_GROUND[area] || AREA_GROUND[area], cx = x0 + w / 2, cy = y0 + h / 2, cands = [];
+  const [x0, y0, w, h] = HS_RECTS[area] || UNI_RECTS[area] || AREA_RECTS[area], ground = HS_GROUND[area] || UNI_GROUND[area] || AREA_GROUND[area], cx = x0 + w / 2, cy = y0 + h / 2, cands = [];
   const bad = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const t = MAP[y + j] && MAP[y + j][x + i]; if (t === "D" || t === "H" || t === "S" || t === "B") return true; } return false; };
   for (let y = y0 + 1; y < y0 + h - 1; y++) for (let x = x0 + 1; x < x0 + w - 1; x++) {
     const t = MAP[y][x]; if ((t !== ground && t !== "F") || REGION[y][x] !== area || bad(x, y)) continue;
@@ -7285,7 +7662,7 @@ function runChapter(ch) {
   dialogue(lines, { name: who.name, svg: who.svg }, () => startBattle({
     mode: "story", chapter: ch.id, z: area, mine: myFighters(party()), foes: ch.team().map(([id, lv]) => mkFighter(id, lv, false, true)),
     leaderName: who.name, portrait: who.svg, scene: area === "office" ? officeScene() : ZONE[area] || ZONE.custom,
-    topics: ch.who === "grunt" || ch.who === "typo" ? (areaTopics(area).length ? areaTopics(area) : enabledCats()) : enabledCats(), hard: ch.n >= 5 || ch.map === "high"
+    topics: ch.who === "grunt" || ch.who === "typo" ? (areaTopics(area).length ? areaTopics(area) : enabledCats()) : enabledCats(), hard: ch.n >= 5 || !!ch.map
   }));
 }
 function giveReward(r) {
@@ -7317,12 +7694,23 @@ function storyAnnounce() {
   save.chapSeen = ch.id; persist();
   document.querySelectorAll(".chapcard").forEach(x => x.remove());
   const c = document.createElement("div"); c.className = "chapcard"; c.setAttribute("role", "status");
-  c.innerHTML = `<small>📖 ${ch.map === "high" ? "Wordsworth High · " : ""}Chapter ${ch.n}</small><b>${ch.title}</b><span>${esc(fillStory(ch.quest, ch))}</span>`;
+  c.innerHTML = `<small>📖 ${ch.map === "high" ? "Wordsworth High · " : ch.map === "uni" ? "Infinity University · " : ""}Chapter ${ch.n}</small><b>${ch.title}</b><span>${esc(fillStory(ch.quest, ch))}</span>`;
   document.body.appendChild(c); jingle("levelup");
   setTimeout(() => c.remove(), reduced ? 2500 : 3600);
   if (ch.call) setTimeout(() => { if (app.dataset.screen === "world" && !DLG && ov.hidden) dialogue(ch.call.map(l => fillStory(l, ch)), sayWho(ch.callWho)); }, reduced ? 300 : 3000);
 }
-function storyHTML() { return storyHTMLSchool() + (save.hs ? storyHTMLHigh() : ""); }
+function legendHuntHTML() {
+  const hints = { thesaurex: "Tall grass at the primary school, once you have 10 creatures.", inktopus: "Tall grass at the primary school, once you have 25 creatures.",
+    symphonix: "Beat Mrs Rosario in the Music Room.", parolupo: "Beat Signora Susannah in the Italian Room.", gearagon: "Beat Miss P in the STEAM Room.", catalogue: "Beat the deputy principals in Fat Cat’s Cottage.", goaliath: "Beat Mr P in the Sports Shed.",
+    solarion: "Primary school tall grass, in the morning (before 12 pm).", lunacorn: "Primary school tall grass, in the afternoon (12 pm onwards).", codexion: "Visit the Library with 100 creatures in your Word Book.",
+    autocorrex: "Wordsworth High story, Chapter 5.", weekendragon: "Wordsworth High tall grass, but only on Fridays.", prefectiger: "Wordsworth High tall grass, after you beat every high school trainer.", equalizard: "Infinity University tall grass, but only on Wednesdays.", alphabetaurus: "Beat Mr H ULTRA and Mr P in the Staffroom.",
+    lemniscat: "Infinity University story, Chapter 5.", pythagoryx: "After graduating, visit Prof. Squires.", googolem: "After graduating, visit Prof. Addison.", megahedron: "After graduating, beat the P Team on top of Infinity Tower.",
+    everwyrm: "Befriend every legendary, then talk to Ranger Mel in the Nature Playground." };
+  const list = SPECIES_LIST.filter(s => s.rarity >= 4), got = list.filter(s => owned(s.id)).length;
+  return `<h3 class="dexh">🔍 Legend Hunt (${got}/${list.length})</h3><div class="storylist">${list.map(s => { const o = owned(s.id);
+    return `<div class="schap ${o ? "done" : "cur"}"><i>${o ? "✅" : s.rarity === 5 ? "🏆" : "🌟"}</i><div><b>${inDex(s.id) || o ? s.name : "???"}${s.rarity === 5 ? " (Mega)" : ""}${!o && HUNT_NOW[s.id] && HUNT_NOW[s.id]() ? ` <span class="outnow">🟢 Out now!</span>` : ""}</b><small>${hints[s.id] || "A mystery…"}</small></div></div>`; }).join("")}</div>`;
+}
+function storyHTML() { return legendHuntHTML() + storyHTMLSchool() + (save.hs ? storyHTMLHigh() : "") + (save.uni ? storyHTMLUni() : ""); }
 function storyHTMLHigh() {
   const cur = currentChapter("high");
   return `<h3 class="dexh">🎓 Wordsworth High: The Autowrong Uprising</h3><div class="storylist">${HS_CHAPTERS.map(ch => {
@@ -7346,6 +7734,7 @@ function jumbleText(s) {
 }
 function signLines(x, y) {
   const txt = SIGNS[x + "," + y], ch = currentChapter(), reg = regionAt(x, y);
+  if (ch && ch.autozero && reg === ch.area()) return [zeroText(txt), "0️⃣ The Zerolings have zeroed this sign! Every number on it is now 0."];
   if (ch && ch.autowrong && reg === ch.area()) return [autoWrongText(txt), "🤖 Autowrong has “corrected” this sign! Can you spot the wrong words?"];
   if (ch && ch.scramble && (reg === ch.area() || reg === "gate")) return [jumbleText(txt), "🌀 Someone has scrambled this sign! Can you still read it?"];
   return [txt];
@@ -7401,7 +7790,7 @@ const STERLING_LOOK = { skin: "#8D5524", hair: "#1E1E1E", hairStyle: "bun", outf
 const GLITCH_LOOK = { skin: "#FFDBAC", hair: "#2EE6D6", hairStyle: "spiky", outfit: "#2A1640", outfit2: "#FF4F97" };
 const busWho = () => ({ name: "Bus Driver Bev", svg: personSVG(BUS_LOOK) });
 const hsBadgeCount = () => Object.values((save && save.hsBadges) || {}).filter(Boolean).length;
-const PRIMARY_LEGENDS = () => SPECIES_LIST.filter(s => s.rarity >= 4 && !s.hs).map(s => s.id);
+const PRIMARY_LEGENDS = () => SPECIES_LIST.filter(s => s.rarity >= 4 && !s.hs && !s.uni && !s.bonus).map(s => s.id);
 const hsReady = () => !!(save && save.story && save.story.champion) && PRIMARY_LEGENDS().every(id => owned(id));
 
 const HS_HEADS = {
@@ -7507,6 +7896,8 @@ function buildHigh() {
   sign(51, 20, "🏟️ Sports Stadium. Head of PE: Mr P. No walking on the track. Running only.");
   sign(30, 20, "🏛️ Admin Block. Principal Dr Sterling. Staff only beyond this point.");
   NPCS.push({ kind: "bus", x: 31, y: 63, dir: "down", name: "Bus Driver Bev", look: BUS_LOOK, lines: [] });
+  { const t = { x: 37, y: 64, w: 5, h: 2, kind: "bus", id: "hs_train", train: true }; BUILDINGS.push(t); for (let j = 64; j < 66; j++) for (let i = 37; i < 42; i++) set(i, j, "H"); }
+  NPCS.push({ kind: "train", x: 36, y: 64, dir: "down", name: "Conductor Cal", look: CONDUCTOR_LOOK, lines: [] });
   addHSTrainers();
   for (const n of NPCS) if (!WALK.has(MAP[n.y][n.x])) MAP[n.y][n.x] = HS_GROUND[REGION[n.y][n.x]] || "p";
 }
@@ -7514,6 +7905,7 @@ const HS_TRAINERS = [["Ava", "Debate Captain"], ["Noah", "Spelling Bee Champ"], 
   ["Lucia", "Language Learner"], ["Kai", "School Captain"], ["Ruby", "Footy Captain"], ["Hugo", "Yearbook Editor"], ["Zara", "Essay Ace"], ["Felix", "Exchange Student"], ["Sienna", "Robotics Rookie"], ["Archie", "Library Monitor"]];
 const HS_TR_INTRO = ["Year 7, huh? Let’s see what you’ve got!", "I’ve got an essay due, but I’ve always got time for a battle.", "Senior students don’t lose to newbies. Battle!", "My creatures have been studying all term. Ready?"];
 function addHSTrainers() {
+  setTimeout(() => { HS_TR_COUNT = NPCS.filter(n => n.id && n.id.startsWith("hstr-")).length || HS_TR_COUNT; }, 0);
   const r = seeded(4242), ri = a => a[Math.floor(r() * a.length)]; let k = 0;
   const nearBad = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const t = MAP[y + j] && MAP[y + j][x + i]; if (t === "D" || t === "H" || t === "S" || t === "B" || t === "L") return true; } return false; };
   for (const id of ["hs_english", "hs_science", "hs_yard", "hs_drama", "hs_history", "hs_languages", "hs_stadium"]) {
@@ -7537,8 +7929,8 @@ function addHSTrainers() {
   }
 }
 function loadMap(id) {
-  CUR_MAP = id === "high" ? "high" : "school";
-  if (CUR_MAP === "high") buildHigh(); else { buildWorld(); placeTreasures(); }
+  CUR_MAP = id === "high" ? "high" : id === "uni" ? "uni" : "school";
+  if (CUR_MAP === "high") buildHigh(); else if (CUR_MAP === "uni") buildUni(); else { buildWorld(); placeTreasures(); }
   NATURE.mons = []; NATURE.key = "";
 }
 function hsPlace(z) { return HS_ZONES[z] ? HS_ZONES[z][0] : z; }
@@ -7590,11 +7982,11 @@ function addSchoolBus() {
 function drawBus(g, b) {
   const X = b.x * TS, Y = b.y * TS, Wd = b.w * TS, H = b.h * TS;
   g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(X + Wd / 2, Y + H + 1, Wd / 2, 4, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#FFC93C"; g.strokeStyle = "#1d1b3a"; g.lineWidth = 1.2;
+  g.fillStyle = b.train ? "#5B8FF0" : "#FFC93C"; g.strokeStyle = "#1d1b3a"; g.lineWidth = 1.2;
   g.beginPath(); g.roundRect ? g.roundRect(X + 1, Y - 10, Wd - 2, H + 8, 4) : g.rect(X + 1, Y - 10, Wd - 2, H + 8); g.fill(); g.stroke();
   g.fillStyle = "#BDE8FF"; for (let i = 0; i < 6; i++) { g.fillRect(X + 6 + i * 12, Y - 6, 9, 7); g.strokeRect(X + 6 + i * 12, Y - 6, 9, 7); }
   g.fillStyle = "#1d1b3a"; g.fillRect(X + 2, Y + 4, Wd - 4, 3);
-  g.fillStyle = "#1d1b3a"; g.font = "bold 5px sans-serif"; g.textAlign = "center"; g.fillText("SCHOOL BUS", X + Wd / 2, Y + 14);
+  g.fillStyle = "#1d1b3a"; g.font = "bold 5px sans-serif"; g.textAlign = "center"; g.fillText(b.train ? "INFINITY EXPRESS" : "SCHOOL BUS", X + Wd / 2, Y + 14);
   for (const wx of [X + 14, X + Wd - 14]) { g.fillStyle = "#1d1b3a"; g.beginPath(); g.arc(wx, Y + H - 2, 5, 0, Math.PI * 2); g.fill(); g.fillStyle = "#B5BAC6"; g.beginPath(); g.arc(wx, Y + H - 2, 2, 0, Math.PI * 2); g.fill(); }
   g.fillStyle = "#FFF6C2"; g.fillRect(X + Wd - 5, Y + 6, 3, 3);
 }
@@ -7644,7 +8036,7 @@ function serverDoor() {
 }
 function showCanteen() {
   app.dataset.screen = "lab";
-  app.innerHTML = topbar("map") + `<h2 class="center">🍕 Wordsworth High Canteen</h2>
+  app.innerHTML = topbar("map") + `<h2 class="center">${CUR_MAP === "uni" ? "☕ Infinity Café" : "🍕 Wordsworth High Canteen"}</h2>
     <div class="goalcard big"><div class="gp">${personSVG({ skin: "#F7D6BF", hair: "#5A3A1A", hairStyle: "bun", outfit: "#F28B30", outfit2: "#fff" })}</div><div><b>The canteen manager says:</b><p>“Berries, Golden Books and Mystery Eggs! Same prices as the primary school. Don’t tell anyone.”</p><p class="hint">${esc(nextGoalText())}</p></div></div>
     <div class="coins">🪙 <b>${save.coins}</b> Word Coins</div>${shopHTML()}${navbar("map")}`;
 }
@@ -7712,7 +8104,7 @@ function hsGoalText() {
   const next = HS_ORDER.find(id => !(save.hsBadges || {})[id]);
   if (next) return `Earn the ${HS_HEADS[next].badge} from ${HS_HEADS[next].name} at the ${hsPlace(next)}.`;
   if (save.chapters && save.chapters.h6 && !owned("alphabetaurus")) return "🎓 Mr H and Mr P are waiting for you in the Staffroom!";
-  return "🎓 You’re the Valedictorian of Wordsworth High! Keep filling your Word Book.";
+  return save.uni ? "🚆 Catch the train in the Main Quad to visit Infinity University." : "🚆 You’re ready for university! Catch the train in the Main Quad to Infinity University.";
 }
 
 /* ---------- map screen ---------- */
@@ -7734,6 +8126,419 @@ function showHSMap() {
         <span class="zicon" aria-hidden="true">${locked ? "🔒" : ZONE[id].icon}${got ? `<i class="pinbadge hsmini">${head.icon}</i>` : ""}</span><b>${hsPlace(id).replace(" Department", "").replace("Year 7 ", "")}</b>${head ? `<small>${got ? "✅ badge" : head.name}</small>` : ""}</button>`; }).join("")}
     ${friendPins()}</div>
     <div class="goalstrip" data-act="quests" role="button" tabindex="0">📜 ${nextGoalText()}</div>${navbar("map")}`;
+}
+
+/* ===================== EXPANSION 3: INFINITY UNIVERSITY (maths) ===================== */
+const MATH_CATS = { mfacts: "Number facts", mplace: "Place value", mfrac: "Fractions", mmeasure: "Measurement", mshape: "Shapes and angles", mpattern: "Patterns" };
+Object.assign(TOPIC_SHORT, { mfacts: "Number facts", mplace: "Place value", mfrac: "Fractions", mmeasure: "Measurement", mshape: "Shapes", mpattern: "Patterns" });
+const mathOn = c => !settings.mcats || settings.mcats[c] !== false;
+const mathCats = () => { const l = Object.keys(MATH_CATS).filter(mathOn); return l.length ? l : Object.keys(MATH_CATS); };
+const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+function mWrongs(ans, cands) {
+  const a = String(ans), out = [];
+  for (const c of shuffle(cands.map(String))) if (c !== a && !out.includes(c) && c !== "NaN" && !c.startsWith("-")) out.push(c);
+  for (let k = 1; out.length < 3; k++) { const v = typeof ans === "number" ? String(ans + (k % 2 ? k : -k)) : a + "?".repeat(k); if (v !== a && !out.includes(v) && !v.startsWith("-")) out.push(v); }
+  return out.slice(0, 3);
+}
+const mQ = (cat, d, q, a, wrong, why) => ({ cat, d, q, a: String(a), w: mWrongs(a, wrong), why, id: "m|" + cat + "|" + q, math: true });
+const SHAPES2D = [["triangle", 3], ["square", 4], ["pentagon", 5], ["hexagon", 6], ["octagon", 8]];
+const MATH_GEN = {
+  mfacts(d) {
+    if (d === 1) { if (Math.random() < .5) { const a = ri(3, 12), b = ri(2, 9); return mQ("mfacts", 1, `${a} + ${b} = ___`, a + b, [a + b + 1, a + b - 1, a + b + 10, a + b - 2], `${a} + ${b} = ${a + b}. Try counting on from ${a}.`); }
+      const a = ri(8, 20), b = ri(2, Math.min(9, a - 1)); return mQ("mfacts", 1, `${a} − ${b} = ___`, a - b, [a - b + 1, a - b - 1, a + b, a - b + 2], `${a} − ${b} = ${a - b}. Count back ${b} from ${a}.`); }
+    if (d === 2) { const a = ri(2, 10), b = ri(2, 10);
+      if (Math.random() < .6) return mQ("mfacts", 2, `${a} × ${b} = ___`, a * b, [a * b + a, a * b - b, (a + 1) * b, a + b, a * b + 2], `${a} × ${b} = ${a * b}. That’s ${a} lots of ${b}.`);
+      return mQ("mfacts", 2, `${a * b} ÷ ${a} = ___`, b, [b + 1, b - 1, a, b + 2], `${a * b} ÷ ${a} = ${b}, because ${a} × ${b} = ${a * b}.`); }
+    const r = Math.random();
+    if (r < .35) { const a = ri(12, 49), b = ri(3, 9); return mQ("mfacts", 3, `${a} × ${b} = ___`, a * b, [a * b + 10, a * b - b, a * (b + 1), a * b + 1], `${a} × ${b}: ${Math.floor(a / 10) * 10} × ${b} = ${Math.floor(a / 10) * 10 * b}, plus ${a % 10} × ${b} = ${(a % 10) * b}. Total ${a * b}.`); }
+    if (r < .7) { const a = ri(3, 12), b = ri(3, 12); return mQ("mfacts", 3, `___ × ${a} = ${a * b}`, b, [b + 1, b - 1, a, a * b - a], `${b} × ${a} = ${a * b}. Use the inverse: ${a * b} ÷ ${a} = ${b}.`); }
+    const a = ri(120, 480), b = ri(115, 399); return mQ("mfacts", 3, `${a} + ${b} = ___`, a + b, [a + b + 10, a + b - 10, a + b + 100, a + b + 1], `${a} + ${b} = ${a + b}. Add the hundreds, tens and ones, then regroup.`);
+  },
+  mplace(d) {
+    if (d === 1) { if (Math.random() < .5) { const t = ri(1, 9), o = ri(1, 9), n = t * 10 + o; return mQ("mplace", 1, `What is the value of the ${t} in ${n}?`, t * 10, [t, t * 100, n], `The ${t} is in the tens place, so it is worth ${t * 10}.`); }
+      const n = ri(11, 98); const r = Math.round(n / 10) * 10; return mQ("mplace", 1, `Round ${n} to the nearest 10.`, r, [r - 10, r + 10, n], `${n} is closest to ${r}. If the ones digit is 5 or more, round up.`); }
+    if (d === 2) { const r0 = Math.random();
+      if (r0 < .4) { const h = ri(1, 9), t = ri(1, 9), o = ri(0, 9), n = h * 100 + t * 10 + o; return mQ("mplace", 2, `What is the value of the ${t} in ${n}?`, t * 10, [t, t * 100, h * 100], `The ${t} is in the tens place: ${h} hundreds, ${t} tens and ${o} ones.`); }
+      if (r0 < .7) { const n = ri(110, 990); const r = Math.round(n / 100) * 100; return mQ("mplace", 2, `Round ${n} to the nearest 100.`, r, [r - 100, r + 100, Math.round(n / 10) * 10], `Look at the tens digit. ${n} rounds to ${r}.`); }
+      const n = ri(201, 989); return mQ("mplace", 2, `What is 10 more than ${n}?`, n + 10, [n + 1, n + 100, n - 10], `Add 1 to the tens digit: ${n} + 10 = ${n + 10}.`); }
+    const r0 = Math.random();
+    if (r0 < .35) { const a = ri(1, 9), t = ri(1, 9), h = ri(1, 9), n = `${a}.${t}${h}`; return mQ("mplace", 3, `What is the value of the ${t} in ${n}?`, `${t} tenths`, [`${t} hundredths`, `${t} ones`, `${t} tens`], `The first digit after the decimal point is tenths. The ${t} is worth ${t} tenths (0.${t}).`); }
+    if (r0 < .65) { const n = ri(1100, 9800); const r = Math.round(n / 1000) * 1000; return mQ("mplace", 3, `Round ${n} to the nearest 1000.`, r, [r - 1000, r + 1000, Math.round(n / 100) * 100], `Look at the hundreds digit. ${n} rounds to ${r}.`); }
+    const x = ri(2, 8); const opts = [`0.${x}`, `0.${x - 1}${ri(5, 9)}`, `0.0${x + 1}`, `0.${x - 1}`]; return mQ("mplace", 3, `Which number is the biggest?`, opts[0], opts.slice(1), `Compare the tenths first. 0.${x} has the most tenths.`);
+  },
+  mfrac(d) {
+    if (d === 1) { if (Math.random() < .5) { const n = ri(2, 10) * 2; return mQ("mfrac", 1, `What is half of ${n}?`, n / 2, [n, n / 2 + 1, n * 2, n / 2 - 1], `Half means 2 equal parts. ${n} ÷ 2 = ${n / 2}.`); }
+      const n = ri(1, 6) * 4; return mQ("mfrac", 1, `What is a quarter of ${n}?`, n / 4, [n / 2, n / 4 + 1, n, 4], `A quarter means 4 equal parts. ${n} ÷ 4 = ${n / 4}.`); }
+    if (d === 2) { const r0 = Math.random();
+      if (r0 < .45) { const den = ri(3, 6), k = ri(2, 6), n = den * k; return mQ("mfrac", 2, `What is 1/${den} of ${n}?`, k, [k + 1, n - den, den, k * 2], `Divide by the bottom number: ${n} ÷ ${den} = ${k}.`); }
+      if (r0 < .75) { const den = [2, 3, 4, 5][ri(0, 3)], m = ri(2, 4); return mQ("mfrac", 2, `1/${den} = ___/${den * m}`, m, [m + 1, den, den * m - 1], `Multiply the top and bottom by the same number: 1 × ${m} = ${m}, ${den} × ${m} = ${den * m}.`); }
+      const a = ri(2, 5), b = a + ri(1, 3); return mQ("mfrac", 2, `Which is bigger: 1/${a} or 1/${b}?`, `1/${a}`, [`1/${b}`, "They’re the same", `1/${a + b}`], `Sharing into fewer parts makes bigger pieces, so 1/${a} is bigger.`); }
+    const r0 = Math.random();
+    if (r0 < .3) { const den = ri(5, 9), a = ri(1, 3), b = ri(1, den - a - 1); return mQ("mfrac", 3, `${a}/${den} + ${b}/${den} = ___`, `${a + b}/${den}`, [`${a + b}/${den * 2}`, `${a + b + 1}/${den}`, `${a * b}/${den}`, `${a + b - 1}/${den}`, `${a + b}/${den + 1}`], `When the bottom numbers match, add the tops: ${a} + ${b} = ${a + b}.`); }
+    if (r0 < .55) { const pairs = [["0.5", "1/2"], ["0.25", "1/4"], ["0.75", "3/4"], ["0.1", "1/10"], ["0.2", "1/5"]], [dec, fr] = pairs[ri(0, 4)]; return mQ("mfrac", 3, `Write ${dec} as a fraction.`, fr, pairs.map(p => p[1]).filter(f => f !== fr), `${dec} is the same as ${fr}.`); }
+    if (r0 < .8) { const p = [10, 20, 25, 50][ri(0, 3)], n = ri(1, 8) * (100 / p) * (p === 25 ? 1 : 1) * 4; return mQ("mfrac", 3, `What is ${p}% of ${n}?`, n * p / 100, [n * p / 100 + 5, n / p, n - n * p / 100], `${p}% means ${p} out of 100. ${p}% of ${n} = ${n * p / 100}.`); }
+    const den = ri(3, 5), num = ri(2, den - 1), k = ri(2, 6), n = den * k; return mQ("mfrac", 3, `What is ${num}/${den} of ${n}?`, num * k, [k, num * k + k, n - k], `Find 1/${den} first: ${n} ÷ ${den} = ${k}. Then × ${num} = ${num * k}.`);
+  },
+  mmeasure(d) {
+    if (d === 1) { const facts = [["How many minutes are in 1 hour?", 60, [100, 30, 24], "There are 60 minutes in an hour."], ["How many centimetres are in 1 metre?", 100, [10, 1000, 60], "There are 100 centimetres in a metre."], ["How many days are in a week?", 7, [5, 10, 12], "There are 7 days in a week."], ["How many hours are in a day?", 24, [12, 60, 7], "There are 24 hours in a day."], ["How many months are in a year?", 12, [10, 52, 7], "There are 12 months in a year."],
+      ["How many seconds are in 1 minute?", 60, [100, 10, 30], "There are 60 seconds in a minute."], ["What time is half past 3?", "3:30", ["3:15", "3:45", "4:30"], "Half past means 30 minutes after the hour: 3:30."],
+      ["What time is quarter past 7?", "7:15", ["7:45", "7:30", "6:15"], "Quarter past means 15 minutes after the hour: 7:15."], ["How many 10c coins make $1?", 10, [5, 100, 20], "10 × 10c = 100c = $1."],
+      ["How many 50c coins make $1?", 2, [5, 4, 50], "2 × 50c = 100c = $1."], ["Which is heavier: 1 kg or 500 g?", "1 kg", ["500 g", "They’re the same", "You can’t tell"], "1 kg is 1000 g, which is more than 500 g."],
+      ["Which is longer: 1 metre or 80 cm?", "1 metre", ["80 cm", "They’re the same", "You can’t tell"], "1 metre is 100 cm, which is longer than 80 cm."]];
+      const [q, a, w, why] = facts[ri(0, facts.length - 1)]; return mQ("mmeasure", 1, q, a, w, why); }
+    if (d === 2) { const r0 = Math.random();
+      if (r0 < .3) { const m = ri(2, 9); return mQ("mmeasure", 2, `${m} m = ___ cm`, m * 100, [m * 10, m * 1000, m + 100], `1 m = 100 cm, so ${m} m = ${m * 100} cm.`); }
+      if (r0 < .55) { const k = ri(2, 6); return mQ("mmeasure", 2, `${k} kg = ___ g`, k * 1000, [k * 100, k * 10, k + 1000], `1 kg = 1000 g, so ${k} kg = ${k * 1000} g.`); }
+      const h = ri(1, 11), s = [0, 5, 10, 15, 20][ri(0, 4)], dur = [15, 20, 25, 30, 35, 40][ri(0, 5)];
+      const end = s + dur; return mQ("mmeasure", 2, `How many minutes is it from ${h}:${String(s).padStart(2, "0")} to ${h}:${String(end).padStart(2, "0")}?`, dur, [dur + 5, dur - 5, end], `Count on from :${String(s).padStart(2, "0")} to :${end}. That’s ${dur} minutes.`); }
+    const r0 = Math.random();
+    if (r0 < .3) { const l = ri(4, 12), w = ri(2, l - 1); return mQ("mmeasure", 3, `A rectangle is ${l} cm long and ${w} cm wide. What is its perimeter?`, `${2 * (l + w)} cm`, [`${l * w} cm`, `${l + w} cm`, `${2 * (l + w) + 2} cm`, `${2 * l + w} cm`, `${2 * (l + w) - 2} cm`], `Perimeter is the distance around: ${l} + ${w} + ${l} + ${w} = ${2 * (l + w)} cm.`); }
+    if (r0 < .6) { const l = ri(4, 12), w = ri(2, l - 1); return mQ("mmeasure", 3, `A rectangle is ${l} cm long and ${w} cm wide. What is its area?`, `${l * w} cm²`, [`${2 * (l + w)} cm²`, `${l + w} cm²`, `${l * w + l} cm²`, `${l * w - w} cm²`, `${(l + 1) * w} cm²`], `Area = length × width = ${l} × ${w} = ${l * w} cm².`); }
+    if (r0 < .8) { const h = ri(1, 11), m = [0, 15, 30, 45][ri(0, 3)], t = `${h + 12}:${String(m).padStart(2, "0")}`; return mQ("mmeasure", 3, `What is ${h}:${String(m).padStart(2, "0")} pm in 24-hour time?`, t, [`${h}:${String(m).padStart(2, "0")}`, `${h + 10}:${String(m).padStart(2, "0")}`, `${h + 2}:${String(m).padStart(2, "0")}`], `For pm times, add 12 to the hour: ${h} + 12 = ${h + 12}.`); }
+    const k = ri(1, 4) + .5; return mQ("mmeasure", 3, `${k} km = ___ m`, k * 1000, [k * 100, k * 10, k * 1000 + 500], `1 km = 1000 m, so ${k} km = ${k * 1000} m.`);
+  },
+  mshape(d) {
+    if (d === 1) { const [n, s] = SHAPES2D[ri(0, 4)]; if (Math.random() < .5) return mQ("mshape", 1, `How many sides does a ${n} have?`, s, [s + 1, s - 1, s + 2], `A ${n} has ${s} sides.`);
+      const [n2, s2] = SHAPES2D[ri(0, 4)]; return mQ("mshape", 1, `Which shape has ${s2} sides?`, n2, SHAPES2D.map(x => x[0]).filter(x => x !== n2), `A ${n2} has ${s2} sides.`); }
+    if (d === 2) { const facts = [["How many faces does a cube have?", 6, [4, 8, 12], "A cube has 6 square faces, like a dice."], ["How many degrees are in a right angle?", 90, [180, 45, 100], "A right angle is 90°, like the corner of a page."], ["How many lines of symmetry does a square have?", 4, [2, 1, 8], "A square has 4 lines of symmetry: 2 straight and 2 diagonal."], ["An angle smaller than a right angle is called…", "acute", ["obtuse", "reflex", "straight"], "Acute angles are less than 90°."], ["How many vertices (corners) does a cube have?", 8, [6, 12, 4], "A cube has 8 corners."], ["How many faces does a square-based pyramid have?", 5, [4, 6, 8], "1 square base + 4 triangle faces = 5."],
+      ["How many right angles does a rectangle have?", 4, [2, 0, 3], "A rectangle has 4 right angles, one in each corner."], ["How many lines of symmetry does an equilateral triangle have?", 3, [1, 0, 6], "An equilateral triangle has 3 lines of symmetry."],
+      ["A quarter turn is how many degrees?", 90, [45, 180, 25], "A full turn is 360°, so a quarter turn is 90°."], ["A half turn is how many degrees?", 180, [90, 360, 50], "A full turn is 360°, so a half turn is 180°."],
+      ["How many faces does a triangular prism have?", 5, [3, 6, 4], "2 triangle ends + 3 rectangle sides = 5 faces."], ["Which 3D shape has no corners or edges?", "sphere", ["cube", "cone", "pyramid"], "A sphere is perfectly round, like a ball."]];
+      const [q, a, w, why] = facts[ri(0, facts.length - 1)]; return mQ("mshape", 2, q, a, w, why); }
+    const r0 = Math.random();
+    if (r0 < .4) { const a = ri(30, 80), b = ri(30, 150 - a); return mQ("mshape", 3, `Two angles in a triangle are ${a}° and ${b}°. What is the third angle?`, `${180 - a - b}°`, [`${180 - a - b + 10}°`, `${360 - a - b}°`, `${a + b}°`, `${180 - a - b - 10}°`, `${180 - a}°`], `Angles in a triangle add to 180°. 180 − ${a} − ${b} = ${180 - a - b}°.`); }
+    if (r0 < .75) { const a = ri(25, 155); return mQ("mshape", 3, `Two angles sit on a straight line. One is ${a}°. What is the other?`, `${180 - a}°`, [`${90 - a > 0 ? 90 - a : 200 - a}°`, `${360 - a}°`, `${180 - a + 10}°`], `Angles on a straight line add to 180°. 180 − ${a} = ${180 - a}°.`); }
+    const facts = [["An angle between 90° and 180° is called…", "obtuse", ["acute", "right", "reflex"], "Obtuse angles are bigger than a right angle but less than 180°."], ["How many edges does a cube have?", 12, [6, 8, 24], "A cube has 12 edges."], ["Angles around a point add up to…", "360°", ["180°", "90°", "100°"], "A full turn is 360°."]];
+    const [q, a, w, why] = facts[ri(0, 2)]; return mQ("mshape", 3, q, a, w, why);
+  },
+  mpattern(d) {
+    const seq = (start, step, n = 4) => Array.from({ length: n }, (_, i) => start + i * step);
+    if (d === 1) { const step = [2, 5, 10][ri(0, 2)], s = seq(step * ri(0, 3), step); const nx = s[3] + step; return mQ("mpattern", 1, `What comes next?\n${s.join(", ")}, ___`, nx, [nx + 1, nx + step, s[3] + 1], `Each number goes up by ${step}. ${s[3]} + ${step} = ${nx}.`); }
+    if (d === 2) { const r0 = Math.random();
+      if (r0 < .55) { const step = [3, 4, 6, 25][ri(0, 3)], down = Math.random() < .3, st = down ? ri(5 * step, 5 * step + 40) : ri(1, 20), s = seq(st, down ? -step : step); const nx = s[3] + (down ? -step : step); return mQ("mpattern", 2, `What comes next?\n${s.join(", ")}, ___`, nx, [nx + 1, nx - 1, s[3] + (down ? step : -step)], `The rule is ${down ? "take away" : "add"} ${step} each time, so the next number is ${nx}.`); }
+      const n = ri(21, 99); return mQ("mpattern", 2, `Is ${n} odd or even?`, n % 2 ? "odd" : "even", [n % 2 ? "even" : "odd", "both", "neither"], `Look at the ones digit: ${n % 10} is ${n % 2 ? "odd" : "even"}, so ${n} is ${n % 2 ? "odd" : "even"}.`); }
+    const r0 = Math.random();
+    if (r0 < .35) { const st = ri(2, 5), s = [st, st * 2, st * 4, st * 8]; return mQ("mpattern", 3, `What comes next?\n${s.join(", ")}, ___`, st * 16, [st * 10, st * 12, st * 8 + st], `Each number doubles: ${st * 8} × 2 = ${st * 16}.`); }
+    if (r0 < .65) { const k = ri(1, 4), s = [k, k + 1, k + 2, k + 3].map(x => x * x); const nx = (k + 4) ** 2; return mQ("mpattern", 3, `What comes next?\n${s.join(", ")}, ___`, nx, [nx - 1, s[3] + 5, nx + 2], `These are square numbers: ${k + 4} × ${k + 4} = ${nx}.`); }
+    if (r0 < .8) { const st = ri(2, 4); const s = [st, st * 3, st * 9, st * 27]; return mQ("mpattern", 3, `What comes next?\n${s.join(", ")}, ___`, st * 81, [st * 54, st * 30, st * 27 + st * 9], `Each number is multiplied by 3: ${st * 27} × 3 = ${st * 81}.`); }
+    if (r0 < .9) { const e = ri(2, 6), s = [e * 16, e * 8, e * 4, e * 2]; return mQ("mpattern", 3, `What comes next?\n${s.join(", ")}, ___`, e, [e * 2 - 1, 0, e + 2], `Each number is halved: ${e * 2} ÷ 2 = ${e}.`); }
+    const k = ri(0, 3), tri = [1, 3, 6, 10, 15, 21, 28, 36, 45], s = tri.slice(k, k + 5); return mQ("mpattern", 3, `What comes next?\n${s.join(", ")}, ___`, tri[k + 5], [tri[k + 5] - 1, tri[k + 5] + 2, s[4] + (s[4] - s[3])], `These are triangle numbers: the gap grows by 1 each time, so add ${tri[k + 5] - s[4]}.`);
+  }
+};
+function mathQ(cat, target) { cat = MATH_CATS[cat] ? cat : pick(mathCats()); return MATH_GEN[cat](Math.max(1, Math.min(3, target || 2))); }
+
+/* ---------- maths creature types ---------- */
+Object.assign(TYPE_INFO, { mfacts: { name: "Number", color: "#FF7A3A" }, mplace: { name: "Place value", color: "#3F6FD8" }, mfrac: { name: "Fraction", color: "#E8577A" }, mmeasure: { name: "Measure", color: "#C9962B" }, mshape: { name: "Shape", color: "#5B6BD8" }, mpattern: { name: "Pattern", color: "#1FA89A" } });
+Object.assign(TYPE_ICON, { mfacts: "➕", mplace: "🔢", mfrac: "🍕", mmeasure: "📏", mshape: "🔷", mpattern: "🔁" });
+Object.assign(MOVES, { mfacts: "Sum Slam", mplace: "Place Blast", mfrac: "Slice Strike", mmeasure: "Ruler Rush", mshape: "Shape Shift", mpattern: "Pattern Pulse" });
+Object.assign(STRONG, { mfacts: "mplace", mplace: "mfrac", mfrac: "mmeasure", mmeasure: "mshape", mshape: "mpattern", mpattern: "mfacts" });
+const mathFx = syms => async (a, b, m) => {
+  const n = m ? 7 : 4, dx = b.x - a.x, dy = b.y - a.y, ps = [];
+  for (let i = 0; i < n; i++) ps.push(fly(mfx(syms[rnd(syms.length)], "tile", a), [{ transform: mT(0, 0, .3, 0), opacity: 0 }, { transform: mT(dx * .5 + (i - n / 2) * 8, dy * .5 - 60 - rnd(30), 1.15, 200), opacity: 1, offset: .5 }, { transform: mT(dx + rnd(30) - 15, dy + rnd(20) - 10, 1, 360), opacity: 1 }], 520, i * 70, "ease-in"));
+  await Promise.all(ps); burst(b, syms, m ? 12 : 7, "tile small");
+};
+Object.assign(MOVE_FX, { mfacts: mathFx("+−×÷="), mplace: mathFx("1234567890"), mfrac: mathFx("½¼¾⅓⅔"), mmeasure: mathFx("📏⏰⚖️"), mshape: mathFx("▲■●◆⬟"), mpattern: mathFx("2468") });
+
+/* ---------- the campus ---------- */
+const UNI_RECTS = {
+  uni_plaza: [24, 52, 20, 16], uni_facts: [4, 52, 18, 16], uni_pattern: [46, 52, 18, 16],
+  uni_frac: [4, 32, 18, 18], uni_lawn: [24, 32, 20, 18], uni_measure: [46, 32, 18, 18],
+  uni_shape: [4, 12, 18, 18], uni_tower: [24, 12, 20, 18], uni_place: [46, 12, 18, 18]
+};
+const UNI_GROUND = { uni_plaza: "p", uni_facts: "q", uni_pattern: ".", uni_frac: "g", uni_lawn: ".", uni_measure: "r", uni_shape: "m", uni_tower: "p", uni_place: "v" };
+const UNI_FAC = { uni_facts: ["Number Hall", "➕", "mfacts", "#FF7A3A"], uni_place: ["Place Value Plaza", "🔢", "mplace", "#3F6FD8"], uni_frac: ["Fraction Fields", "🍕", "mfrac", "#E8577A"], uni_measure: ["Measurement Lab", "📏", "mmeasure", "#C9962B"], uni_shape: ["Geometry Garden", "🔷", "mshape", "#5B6BD8"], uni_pattern: ["Pattern Park", "🔁", "mpattern", "#1FA89A"] };
+const UNI_POOL = {
+  uni_facts: ["plusling", "plusling", "dividuck", "dividuck", "calculatortoise", "dividodo"], uni_place: ["digitot", "digitot", "abacub", "abacub", "placeosaurus", "abacadabra"], uni_frac: ["slicelet", "slicelet", "dotmouse", "dotmouse", "fractopus", "decimole"],
+  uni_measure: ["inchling", "tickling", "centling", "inchling", "measurex", "chronosaur", "centipede"], uni_shape: ["cubby", "cubby", "trianglet", "trianglet", "hexagoat", "prismoth", "pithon"], uni_pattern: ["countadpole", "countadpole", "spiralsnail", "spiralsnail", "skiptoad", "fibonautilus", "pithon"],
+  uni_lawn: ["plusling", "digitot", "slicelet", "inchling", "cubby", "countadpole", "dividuck", "abacub", "dotmouse", "tickling", "centling", "trianglet", "spiralsnail"], uni_tower: ["zeroling", "nullossus", "dividodo", "abacadabra", "decimole", "chronosaur", "centipede", "prismoth", "fibonautilus", "calculatortoise", "placeosaurus", "fractopus", "measurex", "hexagoat", "skiptoad", "pithon"]
+};
+const UNI_LV = { uni_facts: 62, uni_place: 64, uni_frac: 64, uni_lawn: 63, uni_measure: 66, uni_shape: 68, uni_pattern: 62, uni_tower: 72 };
+const UNI_ZONES = { uni_plaza: ["Infinity Plaza", "♾️", ["#8FD3FF", "#E0F5FF"], "#D9D2C3", "#C4BCAA", "lockers"], uni_facts: ["Number Hall", "➕", ["#FFD9A8", "#FFF3D6"], "#B5BAC6", "#8A8F9E", "steam"],
+  uni_pattern: ["Pattern Park", "🔁", ["#A6E0C8", "#EAFBF2"], "#74C65C", "#62B34D", "meadow"], uni_frac: ["Fraction Fields", "🍕", ["#9FE3FF", "#FFF3D6"], "#E8C98A", "#D9A066", "italy"],
+  uni_lawn: ["The Great Lawn", "🌳", ["#A6E0C8", "#EAFBF2"], "#74C65C", "#62B34D", "garden"], uni_measure: ["Measurement Lab", "📏", ["#14306E", "#5B8FF0"], "#C9A46A", "#A8874F", "steam"],
+  uni_shape: ["Geometry Garden", "🔷", ["#3A1F5C", "#7E4BBD"], "#8A6A9A", "#6E5280", "peaks"], uni_tower: ["Infinity Tower", "🗼", ["#1d1b3a", "#3A1F5C"], "#3A3D52", "#2A2D40", "server"],
+  uni_place: ["Place Value Plaza", "🔢", ["#8FD3FF", "#E0F5FF"], "#C07AFF", "#9B5DE5", "lockers"] };
+Object.entries(UNI_ZONES).forEach(([id, [name, icon, sky, g1, g2, deco]]) => { ZONE[id] = { id, name, icon, sky, g1, g2, deco }; REGION_NAME[id] = name; REGION_TRACK[id] = id === "uni_tower" ? "pond" : id === "uni_plaza" ? "town" : "meadow"; });
+const CONDUCTOR_LOOK = { skin: "#C68642", hair: "#2B2B2B", hairStyle: "short", outfit: "#14306E", outfit2: "#FFD447", hat: "captain" };
+const conductorWho = () => ({ name: "Conductor Cal", svg: personSVG(CONDUCTOR_LOOK) });
+const uniBadgeCount = () => Object.values((save && save.uniBadges) || {}).filter(Boolean).length;
+const uniPlace = z => UNI_ZONES[z] ? UNI_ZONES[z][0] : z;
+
+function buildUni() {
+  MAP = Array.from({ length: MH }, () => Array(MW).fill("T"));
+  REGION = Array.from({ length: MH }, () => Array(MW).fill(null));
+  BUILDINGS = []; NPCS = []; SIGNS = {}; BARRIERS = {}; DOORS = {}; HIDDEN = [];
+  const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < MW && y < MH) MAP[y][x] = t; };
+  const r = seeded(3141);
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (x < 2 || y < 2 || x >= MW - 2 || y >= MH - 2 || y >= 72) MAP[y][x] = "W";
+  for (const [id, [x0, y0, w, h]] of Object.entries(UNI_RECTS))
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { MAP[y][x] = (x === x0 || y === y0 || x === x0 + w - 1 || y === y0 + h - 1) ? "T" : UNI_GROUND[id]; REGION[y][x] = id; }
+  for (const [id, [x0, y0, w, h]] of Object.entries(UNI_RECTS))
+    for (let y = y0 + 1; y < y0 + h - 1; y++) for (let x = x0 + 1; x < x0 + w - 1; x++) { const k = r(); if (id === "uni_plaza") { if (k < 0.04) set(x, y, "F"); continue; } if (k < 0.05) set(x, y, "T"); else if (k < 0.12) set(x, y, "F"); }
+  const grass = (x0, y0, w, h, id) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { set(x, y, ","); REGION[y][x] = id; } };
+  for (const [id, [x0, y0, w, h]] of Object.entries(UNI_RECTS)) { if (id === "uni_plaza") continue; const cy = y0 + (h >> 1); grass(x0 + 2, cy + 2, 5, 3, id); grass(x0 + w - 7, cy + 2, 5, 3, id); if (h > 16) grass(x0 + w - 7, y0 + 2, 4, 2, id); }
+  const hl = (y, x1, x2) => { for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) set(x, y, "="); };
+  const vl = (x, y1, y2) => { for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) set(x, y, "="); };
+  for (const [x0, y0, w, h] of Object.values(UNI_RECTS)) hl(y0 + (h >> 1), x0 + 1, x0 + w - 2);
+  hl(60, 20, 25); hl(60, 42, 47); hl(41, 20, 25); hl(41, 42, 47); hl(21, 20, 25); hl(21, 42, 47);
+  vl(34, 41, 60); vl(13, 41, 60); vl(55, 41, 60); vl(13, 21, 41); vl(55, 21, 41); vl(34, 21, 41);
+  const bld = (x, y, w, h, kind, id, label, roof, dx = 2) => {
+    BUILDINGS.push({ x, y, w, h, kind, id, label, roof, doorOff: dx });
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, "H");
+    set(x + dx, y + h - 1, "D"); DOORS[(x + dx) + "," + (y + h - 1)] = { kind, id };
+    for (let j = y + h; MAP[j] && MAP[j][x + dx] !== "=" && j < y + h + 8; j++) set(x + dx, j, "=");
+  };
+  { const ug = (x, y, n) => { set(x, y, "B"); BARRIERS[x + "," + y] = "uni:" + n; }; ug(34, 51, 2); ug(13, 51, 2); ug(55, 51, 3); ug(13, 31, 4); ug(55, 31, 5); ug(34, 31, 6); ug(23, 41, 2); ug(44, 41, 3); }
+  for (const [id, [name, icon, cat, roof]] of Object.entries(UNI_FAC)) { const [x0, y0] = UNI_RECTS[id]; bld(x0 + 2, y0 + 2, 5, 4, "unifac", id, name.split(" ")[0].toUpperCase(), roof); }
+  bld(26, 54, 5, 4, "hsshop", "uni_cafe", "CAFÉ", "#F28B30");
+  bld(37, 54, 5, 4, "nurse", "uni_nurse", "NURSE", "#E63946");
+  bld(31, 13, 7, 5, "unitower", "uni_towerdoor", "INFINITY TOWER", "#3A1F5C", 3);
+  { const b = { x: 26, y: 64, w: 5, h: 2, kind: "bus", id: "uni_train", train: true }; BUILDINGS.push(b); for (let j = 64; j < 66; j++) for (let i = 26; i < 31; i++) set(i, j, "H"); }
+  const sign = (x, y, t) => { set(x, y, "S"); SIGNS[x + "," + y] = t; };
+  sign(36, 62, "♾️ Welcome to Infinity University! Six faculties: Number Hall, Place Value Plaza, Fraction Fields, the Measurement Lab, the Geometry Garden and Pattern Park.");
+  sign(31, 62, "🚆 Train station. Trains back to Wordsworth High leave whenever you’re ready.");
+  for (const [id, [name, icon]] of Object.entries(UNI_FAC)) { const [x0, y0, w, h] = UNI_RECTS[id]; sign(x0 + 7, y0 + (h >> 1) - 1, `${icon} ${name}. Maths creatures live in the tall grass here. Win the ${UNI_PROFS[id].badge} from ${UNI_PROFS[id].name} inside!`); }
+  sign(30, 20, "🗼 Infinity Tower. The lock has six keyholes, one for each faculty badge. Something is counting very loudly inside…");
+  NPCS.push({ kind: "train", x: 31, y: 63, dir: "down", name: "Conductor Cal", look: CONDUCTOR_LOOK, lines: [] });
+  addUniTrainers();
+  for (const n of NPCS) if (!WALK.has(MAP[n.y][n.x])) MAP[n.y][n.x] = UNI_GROUND[REGION[n.y][n.x]] || "p";
+}
+const UNI_TRAINERS = [["Priya", "Maths Student"], ["Oscar", "Statistics Student"], ["Mei", "Engineering Student"], ["Tom", "Physics Student"], ["Aisha", "Architecture Student"], ["Lachlan", "Accounting Student"],
+  ["Grace", "Astronomy Student"], ["Jai", "Computer Science Student"], ["Ella", "Music Student"], ["Sam", "Geography Student"], ["Nina", "Chemistry Student"], ["Ben", "Economics Student"], ["Rosa", "Maths Tutor"], ["Leo", "Robotics Student"]];
+const UNI_TR_INTRO = ["Quick! I need a study break. Battle?", "My creatures have been doing maths homework all week!", "Let’s see if your numbers add up!", "I’ve calculated a 99% chance I’ll win. Battle!"];
+function addUniTrainers() {
+  const r = seeded(2718), rr = a => a[Math.floor(r() * a.length)]; let k = 0;
+  const nearBad = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const t = MAP[y + j] && MAP[y + j][x + i]; if (t === "D" || t === "H" || t === "S" || t === "B") return true; } return false; };
+  for (const id of ["uni_facts", "uni_pattern", "uni_lawn", "uni_frac", "uni_measure", "uni_shape", "uni_place"]) {
+    const [x0, y0, w, h] = UNI_RECTS[id], cands = [];
+    for (let y = y0 + 1; y < y0 + h - 1; y++) for (let x = x0 + 1; x < x0 + w - 1; x++) {
+      const t = MAP[y][x]; if ((t !== UNI_GROUND[id] && t !== "F") || nearBad(x, y)) continue;
+      for (const d of ["left", "right", "up", "down"]) { const [dx, dy] = DIRS[d]; if (MAP[y + dy] && MAP[y + dy][x + dx] === "=") { cands.push({ x, y, d }); break; } }
+    }
+    let placed = 0;
+    while (placed < 2 && cands.length) {
+      const c = cands.splice(Math.floor(r() * cands.length), 1)[0];
+      if (NPCS.some(n => Math.abs(n.x - c.x) + Math.abs(n.y - c.y) < 4)) continue;
+      const [name, title] = UNI_TRAINERS[k % UNI_TRAINERS.length], lv = UNI_LV[id] + placed, pool = UNI_POOL[id];
+      const fac = UNI_FAC[id], topics = fac ? [fac[2]] : Object.keys(MATH_CATS);
+      const out = rr(LOOK_OUT);
+      NPCS.push({ kind: "trainer", hs: true, id: `unitr-${id}-${placed}`, x: c.x, y: c.y, dir: c.d, name, title, area: id, lv, lines: [], topics: topics.filter(mathOn).length ? topics.filter(mathOn) : mathCats(),
+        team: Array.from({ length: 2 + (placed ? 1 : 0) }, () => [rr(pool), lv + Math.floor(r() * 2)]),
+        look: { skin: rr(LOOK_SKIN), hair: rr(LOOK_HAIR), hairStyle: rr(LOOK_STYLE), outfit: out[0], outfit2: out[1], hat: r() < 0.2 ? "beanie" : "none" },
+        intro: UNI_TR_INTRO[k % UNI_TR_INTRO.length], win: TR_WIN[k % TR_WIN.length], lose: TR_LOSE[k % TR_LOSE.length], after: "Uni is hard work, but maths makes it fun!" });
+      placed++; k++;
+    }
+  }
+}
+function facultyDoorPreview(id) {
+  const [name, icon] = UNI_FAC[id];
+  dialogue([`${icon} ${name}. A note on the door says: “The professor is arriving very soon. Please explore the faculty grounds and make friends with the maths creatures!”`], { name, svg: SIGN_SVG });
+}
+function towerDoorPreview() { dialogue(["🗼 Infinity Tower is locked tight. From inside you can hear something counting: “…999,998… 999,999…”", "It might be a while before anyone gets in."], { name: "Infinity Tower", svg: SIGN_SVG }); }
+
+/* ---------- the train ---------- */
+function trainTalk() {
+  if (CUR_MAP === "uni") return dialogue(["Back to Wordsworth High? Tickets please! Just kidding, it’s free."], conductorWho(), () => showModal(`<div class="qcard center" role="dialog" aria-modal="true"><h2>🚆 Ride the train?</h2><p>Back to Wordsworth High’s Main Quad.</p><div class="row" style="justify-content:center"><button class="btn" data-act="trainGo" data-arg="high">All aboard!</button><button class="btn ghost" data-act="close">Not yet</button></div></div>`));
+  if (!(save.chapters && save.chapters.h6)) return dialogue(["Choo choo! This train goes to Infinity University, where everything is about MATHS.", "Only Valedictorians of Wordsworth High can ride it. Beat Principal Dr Sterling first, then come back!"], conductorWho());
+  dialogue(save.uni ? ["Off to Infinity University again? All aboard!"] : ["Valedictorian! Congratulations. You’re ready for university.", "Infinity University is all about MATHS: numbers, fractions, shapes, measuring and patterns. Its creatures are made of maths!"], conductorWho(), () => showModal(`<div class="qcard center" role="dialog" aria-modal="true"><h2>🚆 Ride the train?</h2><p>Next stop: Infinity University.</p><div class="row" style="justify-content:center"><button class="btn" data-act="trainGo" data-arg="uni">All aboard!</button><button class="btn ghost" data-act="close">Not yet</button></div></div>`));
+}
+function trainGo(to) {
+  closeModal(); document.querySelectorAll(".chapcard").forEach(x => x.remove());
+  const first = to === "uni" && !save.uni;
+  const fx = document.createElement("div"); fx.className = "scootfx busfx"; fx.innerHTML = `<div class="scoot" aria-hidden="true">🚆</div><b>${to === "uni" ? "Riding the train to Infinity University…" : "Riding the train back to Wordsworth High…"}</b>`;
+  document.body.appendChild(fx); jingle("item");
+  setTimeout(() => {
+    const p = to === "uni" ? { x: 34, y: 62, dir: "up" } : { x: 38, y: 62, dir: "down" };
+    save.pos = { x: p.x, y: p.y, dir: p.dir, map: to };
+    if (to === "uni") save.uni = Object.assign(save.uni || {}, { arrived: true });
+    loadMap(to);
+    if (W) { W.x = p.x; W.y = p.y; W.fx = p.x; W.fy = p.y; W.dir = p.dir; W.moving = false; W.held = null; W.region = null; const by = walkable(p.x, p.y + 1) ? p.y + 1 : p.y; W.buddy.x = p.x; W.buddy.y = by; W.buddy.fx = p.x; W.buddy.fy = by; }
+    STORY_COOL = 3; persist(); showWorld(); netPos(true);
+    if (first) setTimeout(uniTitleCard, reduced ? 100 : 500);
+  }, reduced ? 200 : 1100);
+  setTimeout(() => fx.remove(), reduced ? 500 : 1800);
+}
+function uniTitleCard() {
+  const c = document.createElement("div"); c.className = "hstitle"; c.setAttribute("role", "dialog");
+  c.innerHTML = `<div class="hstin"><small>EXPANSION</small><b>WORD WILDS 3</b><i>♾️ Infinity University</i><span>A whole campus of maths creatures. Numbers, fractions, shapes, measuring and patterns. Every answer counts!</span><button class="btn" data-act="hsTitleClose">Let’s go!</button></div>`;
+  document.body.appendChild(c); jingle("victory");
+}
+function uniGoalTextPreview() {
+  const got = SPECIES_LIST.filter(s => s.uni && inDex(s.id)).length, all = SPECIES_LIST.filter(s => s.uni).length;
+  return got < all ? `♾️ Explore Infinity University and befriend maths creatures (${got}/${all}). The professors are arriving soon!` : "♾️ You’ve befriended every maths creature! The professors are arriving soon…";
+}
+const UNI_LINKS = [["uni_plaza", "uni_facts"], ["uni_plaza", "uni_pattern"], ["uni_plaza", "uni_lawn"], ["uni_facts", "uni_frac"], ["uni_pattern", "uni_measure"], ["uni_lawn", "uni_frac"], ["uni_lawn", "uni_measure"], ["uni_frac", "uni_shape"], ["uni_measure", "uni_place"], ["uni_lawn", "uni_tower"], ["uni_tower", "uni_shape"], ["uni_tower", "uni_place"]];
+function showUniMap() {
+  document.querySelectorAll(".chapcard").forEach(x => x.remove());
+  app.dataset.screen = "map";
+  const here = W ? regionAt(W.x, W.y) : null, k = 400 / MW, kk = 500 / MH, c = id => { const [x, y, w, h] = UNI_RECTS[id]; return [(x + w / 2) * k, (y + h / 2) * kk]; };
+  const svg = `<svg viewBox="0 0 400 500" class="islandsvg" aria-hidden="true"><rect width="400" height="500" rx="24" fill="#4FA8E8"/><rect x="${2 * k}" y="${10 * kk}" width="${64 * k}" height="${60 * kk}" rx="16" fill="#62B34D" stroke="#2E7D32" stroke-width="4"/>
+    ${UNI_LINKS.map(([a, b]) => { const [x1, y1] = c(a), [x2, y2] = c(b); return `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="#E8D2B6" stroke-width="7" stroke-linecap="round"/>`; }).join("")}
+    ${Object.entries(UNI_RECTS).map(([id, [x, y, w, h]]) => `<rect x="${x * k}" y="${y * kk}" width="${w * k}" height="${h * kk}" rx="10" fill="${ZONE[id].g1}" stroke="#1d1b3a" stroke-opacity=".35" stroke-width="2"/>`).join("")}</svg>`;
+  app.innerHTML = topbar("explore") + `<h2 class="center">🗺️ Infinity University</h2><p class="hint center maphint">🛴 Tap a place you’ve visited to scoot there.</p><div class="island">${svg}
+    ${Object.entries(UNI_RECTS).map(([id, [x, y, w, h]]) => { const locked = uniBadgeCount() < UNI_REQ[id] && settings.story !== false, P = UNI_PROFS[id], got = save.uniBadges && save.uniBadges[id];
+      return `<button class="zpin${id === here ? " here" : ""}${locked ? " locked" : ""}" style="left:${(x + w / 2) / MW * 100}%;top:${(y + h / 2) / MH * 100}%" data-act="${locked ? "uniLocked" : "travelInfo"}" data-arg="${id}"><span class="zicon" aria-hidden="true">${locked ? "🔒" : ZONE[id].icon}${got ? `<i class="pinbadge hsmini">${P.icon}</i>` : ""}</span><b>${uniPlace(id).replace("The ", "")}</b>${P ? `<small>${got ? "✅ badge" : P.name}</small>` : ""}</button>`; }).join("")}
+    ${friendPins()}</div><div class="goalstrip" data-act="quests" role="button" tabindex="0">📜 ${nextGoalText()}</div>${navbar("map")}`;
+}
+function mathSettingsPanel() {
+  const m = settings.mcats || {};
+  return `<div class="panel"><h3>🧮 Maths topics (Infinity University)</h3><p class="hint">Used for questions at Infinity University, the maths expansion. Questions adapt to each pupil’s level.</p>
+    ${Object.entries(MATH_CATS).map(([c, n]) => `<label class="opt"><input type="checkbox" data-mcat="${c}" ${m[c] !== false ? "checked" : ""}> ${TYPE_ICON[c]} ${n}</label>`).join("")}</div>`;
+}
+
+/* ---------- Infinity University: professors, badges and the story ---------- */
+const MISSP_LOOK = { skin: "#F7D6BF", hair: "#5A2E1A", hairStyle: "bun", outfit: "#F4F6FB", outfit2: "#9B5DE5", glasses: true,
+  prop: `<g transform="translate(148 142)"><circle r="12" fill="#C9962B" stroke="#1d1b3a" stroke-width="3"/><circle r="5" fill="#fff" stroke="#1d1b3a" stroke-width="2.5"/></g>` };
+const MISSP0_LOOK = { skin: "#D9D9E3", hair: "#6E6E80", hairStyle: "bun", outfit: "#8A8F9E", outfit2: "#B5BAC6", glasses: true,
+  prop: `<g transform="translate(150 142)"><ellipse rx="11" ry="15" fill="none" stroke="#FF4F4F" stroke-width="5"/></g>` };
+const ZGRUNT_LOOK = { skin: "#FFDBAC", hair: "#9B5DE5", hairStyle: "spiky", outfit: "#2A1640", outfit2: "#FF4F4F", hat: "beanie" };
+const misspWho = () => ({ name: "Professor P", svg: personSVG(MISSP_LOOK) });
+const noughtWho = () => ({ name: "Dr Nought", svg: noughtSVG() });
+MYTHIC.summit = { id: "summit", name: "Tower Summit", short: "Summit", icon: "🗼", need: "doctor", legend: "megahedron", twin: true,
+  teacher: "Professor P", look: MISSP_LOOK, teacher2: "Mr P", svg2: () => mrPSVG(), look2: { skin: "#C68642", hair: "#2B1A10", hairStyle: "short", outfit: "#1d1b3a", outfit2: "#E63946" },
+  topics: Object.keys(MATH_CATS), teamA: [["gearagon", 90], ["chronosaur", 89]], teamB: [["slamdunkey", 89], ["marathawk", 90]],
+  hello: ["Welcome to the very top of Infinity Tower, Doctor!", "I’ve been saving one last challenge for you. And I brought a friend…"],
+  hello2: ["Surprise. Two P’s are better than one.", "Miss P and Mr P. The P Team. Twin battle, maths questions only. Tap a creature to aim at it.", "Win, and the MEGA LEGENDARY Megahedron will show itself."],
+  win: ["Incredible! Even the P Team couldn’t stop you!", "Respect, Doctor. Total respect. Look up… the stars are making shapes. Here comes Megahedron!"],
+  lose: ["Two P’s at once is tough! Come back when you’re ready."], after: ["The P Team is always ready for a rematch!"],
+  note: "Doctors of Mathematics only.", zone: { sky: ["#1d1b3a", "#5B6BD8"], g1: "#3A3D52", g2: "#2A2D40", deco: "server" } };
+ZONE.summit = Object.assign({ id: "summit", name: "Tower Summit", icon: "🗼" }, MYTHIC.summit.zone);
+const UNI_ORDER = ["uni_facts", "uni_pattern", "uni_frac", "uni_measure", "uni_shape", "uni_place"];
+const UNI_REQ = { uni_plaza: 0, uni_facts: 0, uni_pattern: 0, uni_frac: 2, uni_lawn: 2, uni_measure: 3, uni_shape: 4, uni_place: 5, uni_tower: 6 };
+const UNI_PROFS = {
+  uni_facts: { name: "Prof. Addison", badge: "Number Badge", icon: "➕", look: { skin: "#E0AC69", hair: "#2B2B2B", hairStyle: "short", outfit: "#FF7A3A", outfit2: "#fff", glasses: true, prop: `<path d="M142 136 h16 M150 128 v16" stroke="#fff" stroke-width="6" stroke-linecap="round"/>` },
+    team: [["calculatortoise", 66], ["dividodo", 66], ["placeosaurus", 67]],
+    hello: ["Welcome to Number Hall! I’m Professor Addison.", "Adding, subtracting, multiplying, dividing… the four best friends in maths. Let’s see how fast your brain is!"],
+    win: ["Sensational sums! You’ve earned the Number Badge."], lose: ["Close, but your total came up short. Practise those facts and come back!"], after: ["Remember: times tables are the secret to everything."] },
+  uni_pattern: { name: "Prof. Sequeira", badge: "Pattern Badge", icon: "🔁", look: { skin: "#C68642", hair: "#3A1F1A", hairStyle: "curly", outfit: "#1FA89A", outfit2: "#FFE066", prop: `<g fill="#FFE066" stroke="#1d1b3a" stroke-width="2"><circle cx="140" cy="146" r="4"/><circle cx="150" cy="140" r="4"/><circle cx="160" cy="134" r="4"/></g>` },
+    team: [["skiptoad", 68], ["fibonautilus", 68], ["pithon", 69]],
+    hello: ["Hello, hello, hello! I’m Professor Sequeira of Pattern Park.", "2, 4, 6, 8… patterns are everywhere once you start looking. Can you spot the rule?"],
+    win: ["You cracked the pattern! The Pattern Badge is yours."], lose: ["The pattern beat you this time. Look for the rule and try again!"], after: ["Find the rule, and you can predict the future. Well, the next number anyway."] },
+  uni_frac: { name: "Prof. Quartermaine", badge: "Fraction Badge", icon: "🍕", look: { skin: "#F7D6BF", hair: "#B0263A", hairStyle: "long", outfit: "#E8577A", outfit2: "#FFD98A", prop: `<path d="M150 158 L136 126 Q150 120 164 126Z" fill="#FFD98A" stroke="#1d1b3a" stroke-width="3"/><circle cx="150" cy="136" r="3" fill="#E63946"/>` },
+    team: [["fractopus", 70], ["decimole", 70], ["dividodo", 71]],
+    hello: ["Welcome to Fraction Fields! I’m Professor Quartermaine.", "Halves, quarters, thirds… fair shares make everyone happy. Shall we see who gets the bigger piece?"],
+    win: ["A perfect slice of victory! Take the Fraction Badge."], lose: ["Only half a win. Come back for the whole thing!"], after: ["The bigger the bottom number, the smaller each piece. Always remember that!"] },
+  uni_measure: { name: "Prof. Inchcombe", badge: "Measure Badge", icon: "📏", look: { skin: "#FFDBAC", hair: "#B5BAC6", hairStyle: "grey", outfit: "#C9962B", outfit2: "#fff", glasses: true, prop: `<rect x="138" y="118" width="10" height="44" rx="2" fill="#FFD447" stroke="#1d1b3a" stroke-width="3"/>` },
+    team: [["measurex", 72], ["chronosaur", 72], ["centipede", 73]],
+    hello: ["Professor Inchcombe, Measurement Lab. Height: 1.7 m. Mood: excellent.", "Metres, grams, litres, minutes. If you can count it, I can measure it!"],
+    win: ["Measured and marvellous! The Measure Badge is yours."], lose: ["You fell a few centimetres short. Try again!"], after: ["Always check your units. 5 cm and 5 m are VERY different!"] },
+  uni_shape: { name: "Prof. Squires", badge: "Shape Badge", icon: "🔷", look: { skin: "#8D5524", hair: "#1E1E1E", hairStyle: "bun", outfit: "#5B6BD8", outfit2: "#E3D4FF", prop: `<path d="M150 124 L164 152 H136Z" fill="#E3D4FF" stroke="#1d1b3a" stroke-width="3"/>` },
+    team: [["hexagoat", 74], ["prismoth", 74], ["pithon", 75]],
+    hello: ["Welcome to the Geometry Garden. I’m Professor Squires.", "Triangles, hexagons, right angles and spheres. Let’s see if you can keep up with my angles!"],
+    win: ["Acute performance! Take the Shape Badge."], lose: ["That was a bit obtuse. Come back and try again!"], after: ["Angles in a triangle always add to 180°. Always!"] },
+  uni_place: { name: "Prof. Tenley", badge: "Place Badge", icon: "🔢", look: { skin: "#F1C27D", hair: "#D9A400", hairStyle: "short", outfit: "#3F6FD8", outfit2: "#fff", prop: `<text x="150" y="150" text-anchor="middle" font-family="${CF}" font-weight="800" font-size="20" fill="#FFD447" stroke="#1d1b3a" stroke-width="3" paint-order="stroke">10</text>` },
+    team: [["placeosaurus", 76], ["abacadabra", 76], ["fractopus", 77], ["chronosaur", 77]],
+    hello: ["I’m Professor Tenley, head of Place Value Plaza. The last professor between you and Infinity Tower.", "A 7 can be worth 7, 70 or 700 depending on where it stands. Where do you stand?"],
+    win: ["Top of the class! The Place Badge, and the last key to Infinity Tower."], lose: ["Not quite in the right place. Try again!"], after: ["Ones, tens, hundreds, thousands. Every place is ten times bigger than the one before."] }
+};
+const profWho = id => ({ name: UNI_PROFS[id].name, svg: personSVG(UNI_PROFS[id].look) });
+function facultyDoor(id) {
+  save.uniBadges = save.uniBadges || {};
+  const P = UNI_PROFS[id], LEG = { uni_shape: "pythagoryx", uni_facts: "googolem" }[id];
+  if (LEG && save.chapters && save.chapters.u6 && !owned(LEG)) return dialogue(LEG === "pythagoryx"
+    ? ["Doctor! Now that you’ve graduated, I can share a secret.", "A legendary creature lives in the Geometry Garden. Its horns are perfect right-angled triangles. It only appears for true mathematicians…", "Look! There it is: Pythagoryx!"]
+    : ["Doctor! Now that you’ve graduated, there’s someone you should meet.", "Deep under Number Hall lives a creature made of a googol: a 1 with one hundred zeros after it!", "Here it comes: Googolem!"], profWho(id), () => { curZone = ZONE[id]; jingle("evolve"); startEncounter(SPECIES[LEG]); });
+  if (save.uniBadges[id]) return dialogue(P.after, profWho(id), () => showModal(`<div class="qcard center" role="dialog" aria-modal="true"><h2>Practice battle?</h2><p>${esc(P.name)} is happy to battle again. Your team still gains experience.</p>
+    <div class="row" style="justify-content:center"><button class="btn" data-act="uniRematch" data-arg="${id}">⚔️ Battle</button><button class="btn ghost" data-act="close">Not now</button></div></div>`));
+  dialogue(P.hello, profWho(id), () => startUni(id));
+}
+function startUni(id) {
+  const P = UNI_PROFS[id], cat = UNI_FAC[id][2];
+  startBattle({ mode: "unigym", uni: id, z: id, mine: myFighters(party()), foes: P.team.map(([s, lv]) => mkFighter(s, lv, false, true)),
+    leaderName: P.name, portrait: profWho(id).svg, scene: ZONE[id], topics: mathOn(cat) ? [cat] : mathCats(), hard: true });
+}
+function winUni() {
+  const id = BT.uni, P = UNI_PROFS[id]; save.uniBadges = save.uniBadges || {};
+  const first = !save.uniBadges[id];
+  partyBonus(20, 30); if (first) { save.uniBadges[id] = true; save.coins += 120; } persist();
+  dialogue(first ? P.win : ["What a brilliant practice battle!"], profWho(id), () => afterBattle(() => first ? uniBadgeScreen(id) : showWorld()));
+}
+function loseUni() { const P = UNI_PROFS[BT.uni]; dialogue(P.lose, profWho(BT.uni), () => afterBattle(whiteout)); }
+function uniBadgeScreen(id) {
+  const P = UNI_PROFS[id]; app.dataset.screen = "badge"; jingle("victory");
+  app.innerHTML = `<section class="evo"><p class="evomsg">You earned the <b>${P.badge}</b>!</p><div class="hsbadge" aria-hidden="true">${P.icon}</div>
+    <p class="center">🪙 +120 Word Coins · 🧮 ${uniBadgeCount()}/6 faculty badges</p>
+    <div class="row" style="justify-content:center"><button class="btn" data-act="uniAfterBadge">Brilliant!</button></div></section>`;
+}
+function uniAfterBadge() {
+  const n = uniBadgeCount(), next = UNI_ORDER.find(z => !save.uniBadges[z]);
+  const opens = { 1: "Pattern Park is just east of Infinity Plaza.", 2: "The Great Lawn and Fraction Fields are now open!", 3: "The Measurement Lab is now open!", 4: "The Geometry Garden is now open!", 5: "Place Value Plaza is now open!", 6: "You have all six keys. Infinity Tower is open!" }[n];
+  dialogue([opens || "Nice work!", next ? `Next: ${UNI_PROFS[next].name} at ${uniPlace(next)}.` : "Professor P will want to hear about this!"], misspWho(), showWorld);
+}
+function towerDoor() {
+  if (!(save.chapters && save.chapters.u5)) return dialogue(["🗼 Infinity Tower is locked tight. From inside you can hear something counting: “…3… 2… 1…”", "The lock has six keyholes, one for each faculty badge."], { name: "Infinity Tower", svg: SIGN_SVG });
+  if (!owned("lemniscat")) return dialogue(["The Infinity Engine hums happily, counting up forever.", "Lemniscat is curled up on top of it like a giant ∞. It looks ready to be friends!"], { name: "Infinity Tower", svg: SIGN_SVG }, () => { curZone = ZONE.uni_tower; startEncounter(SPECIES.lemniscat); });
+  if (save.chapters && save.chapters.u6) return mythicDoor("summit");
+  dialogue(["The Infinity Engine hums happily: 1, 2, 3, 4… all the way to infinity."], { name: "Infinity Tower", svg: SIGN_SVG });
+}
+function zeroText(s) { let k = 0; return s.replace(/\d/g, "0").replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\b/gi, "zero").replace(/[A-Za-z]{4,}/g, w => (k++ % 3 === 1) ? "0".repeat(w.length) : w); }
+function uniGoalText() {
+  const ch = currentChapter(); if (ch) return fillStory(ch.quest, ch);
+  const next = UNI_ORDER.find(id => !(save.uniBadges || {})[id]);
+  if (next) return `Earn the ${UNI_PROFS[next].badge} from ${UNI_PROFS[next].name} at ${uniPlace(next)}.`;
+  if (!owned("megahedron")) return "🗼 Professor P has one last challenge for you at the top of Infinity Tower!";
+  if (!owned("pythagoryx")) return "🔷 Prof. Squires has a secret to share in the Geometry Garden.";
+  if (!owned("googolem")) return "➕ Prof. Addison has a secret to share in Number Hall.";
+  return "🎓 Doctor of Mathematics! Keep filling your Word Book with maths creatures.";
+}
+const UNI_CHAPTERS = [
+  { id: "u1", n: 1, map: "uni", title: "Welcome, Professor P!", need: 0, area: () => "uni_plaza", who: "missp",
+    quest: "A familiar face is waiting for you in {place}.", summary: "Miss P, now Professor P and Dean of Infinity University, gave you your entrance exam.",
+    intro: ["Well, look who it is! My favourite STEAM Room explorer, all grown up!", "I’m not Miss P any more. It’s Professor P now, Dean of Infinity University. Fancy that!", "Every new student sits an entrance exam. And here, the exam is a battle. Ready?"],
+    team: () => [["calculatortoise", 63], ["measurex", 63]],
+    win: ["Top marks! Welcome to Infinity University.", "Now, I need your help. Do you see that tower? I built a machine inside called the Infinity Engine. It counts up forever, keeping every number in the world working."],
+    after: ["But last night it started counting BACKWARDS. Towards ZERO. And the doors are locked.", "The lock needs six keys, one from each faculty professor. Win all six badges, and we’ll find out who’s behind this."], afterWho: "missp",
+    reward: { coins: 80, berry: 3 } },
+  { id: "u2", n: 2, map: "uni", title: "The Zerolings", need: 1, area: () => "uni_pattern", who: "zgrunt", grunt: "Zeroling Zed", autozero: true,
+    quest: "Someone is zeroing the signs in {place}. Find out who!", summary: "You stopped Zeroling Zed and learned that someone called Dr Nought is behind the zeroing.",
+    call: ["It’s Professor P! The signs in {place} are being wiped. Every number is turning into 0!", "Please go and see what’s happening."], callWho: "missp",
+    intro: ["Zero, zero, zero! Isn’t it beautiful? Every number, gone!", "Soon the Infinity Engine will reach zero, and EVERY number will be 0. No more maths homework EVER!", "Want to stop me? Zero chance!"],
+    team: () => [["zeroling", 66], ["zeroling", 67], ["countadpole", 67]],
+    win: ["Zero out of ten for me…", "You’ll never stop Dr Nought! He’s the cleverest mathematician in the world. Well, he says he is."],
+    after: ["Dr Nought?! Oh no. He was my rival when we studied here, years ago.", "He always said zero was the most important number, and nobody listened. I think he’s trying to prove it in the worst possible way."], afterWho: "missp",
+    reward: { coins: 100, book: 2 } },
+  { id: "u3", n: 3, map: "uni", title: "Professor P, Zeroed!", need: 3, area: () => "uni_lawn", who: "missp0",
+    quest: "Professor P needs help on {place}. Hurry!", summary: "Dr Nought zeroed Professor P with his Zero Ray, and you battled her to bring her back.",
+    call: ["*crackle* This is Professor P… Dr Nought is here on the Great Lawn… he’s got some kind of ray—", "*bzzt* …zero… everything… equals… zero…"], callWho: "missp",
+    intro: ["EVERYTHING… EQUALS… ZERO.", "1 + 1 = 0. 10 × 10 = 0. Infinity = 0. Battle… student… for… zero… marks."],
+    team: () => [["nullossus", 72], ["measurex", 72], ["calculatortoise", 73]],
+    win: ["…zero… one… two… THREE! I can count again!", "Oh my goodness. Thank you! Dr Nought zapped me with his Zero Ray. I couldn’t think of a single number."],
+    after: ["He’s hiding in Infinity Tower, waiting for the Engine to reach zero.", "Get the last badges. When you have all six, we storm that tower together!"], afterWho: "missp",
+    reward: { coins: 120, book: 2, berry: 4 } },
+  { id: "u4", n: 4, map: "uni", title: "Sunny’s Last Lesson", need: 5, area: () => "uni_measure", who: "rival",
+    quest: "Sunny is waiting for you in {place}.", summary: "Sunny graduated with you, and you had one last battle together.",
+    intro: ["Primary school, high school, and now university. We’ve done it all together!", "One last battle before you face Dr Nought. For old times’ sake?"],
+    team: () => [[rivalStarter(true), 78], ["fractopus", 77], ["skiptoad", 77]],
+    win: ["Best rival ever. Seriously.", "Go save every number in the world. I’ll be counting on you. Get it? Counting?"], reward: { coins: 120, berry: 4, egg: "mystery" } },
+  { id: "u5", n: 5, map: "uni", title: "The Zero Hour", need: 6, area: () => "uni_tower", who: "nought",
+    quest: "You have all six badges! Stop Dr Nought at {place}.", summary: "You beat Dr Nought, fixed the Infinity Engine and met the legendary Lemniscat.",
+    call: ["You have all six badges! I’m on my way to the tower. Meet me there!"], callWho: "missp",
+    intro: ["So. The Dean’s little helper. You’re too late.", "The Infinity Engine is counting down. 10… 9… 8… Soon every number will be ZERO. Then everyone will finally see how important zero is!", "Let me show you the power of nothing!"],
+    team: () => [["zeroling", 78], ["nullossus", 79], ["glitchaos", 79], ["nullossus", 80]],
+    win: ["Impossible! My calculations were perfect…", "…I only wanted people to notice zero."],
+    after: ["Zero IS important, Dr Nought. Without zero, we couldn’t write 10, or 100, or 1000!", "But zero needs the other numbers too. They work best together.", "Look, the Engine is counting up again! And something is climbing out of it…"], afterWho: "missp",
+    reward: { coins: 200, book: 3 }, onFinish: () => { curZone = ZONE.uni_tower; jingle("evolve"); dialogue(["✨ The legendary Lemniscat leaps out of the Infinity Engine!", "Answer questions to win its trust. If it runs off, you’ll find it in Infinity Tower."], { name: "Lemniscat", svg: creatureSVG(SPECIES.lemniscat) }, () => startEncounter(SPECIES.lemniscat)); } },
+  { id: "u6", n: 6, map: "uni", title: "The Dean’s Challenge", need: "chap:u5", area: () => "uni_plaza", who: "missp",
+    quest: "Professor P wants to see you in {place}.", summary: "You beat Professor P in the Dean’s Challenge and graduated as a Doctor of Mathematics!",
+    intro: ["You saved every number in the world. I’m so proud of you!", "There’s one more tradition at Infinity University. To graduate, you must beat the Dean.", "And I still have my old friend from the STEAM Room. Gearagon, let’s go!"],
+    team: () => [["gearagon", 84], ["measurex", 82], ["hexagoat", 82], ["calculatortoise", 83], ["fractopus", 84]],
+    win: ["Magnificent! From the STEAM Room to this. I knew you could do it.", "I hereby award you the degree of… Doctor of Mathematics!"],
+    reward: { coins: 300, book: 3, berry: 5 }, onFinish: () => uniGraduation() }
+];
+CHAPTERS.push(...UNI_CHAPTERS); UNI_CHAPTERS.forEach(c => { CH[c.id] = c; });
+function uniGraduation() {
+  app.dataset.screen = "badge"; jingle("victory");
+  app.innerHTML = `<section class="evo grad"><div class="gradhat" aria-hidden="true">🎓</div><p class="evomsg">Congratulations, <b>Dr ${esc(save.name || "Explorer")}</b>!</p>
+    <h2 class="center">Doctor of Mathematics, Infinity University</h2>
+    <p class="center">📖 ${dexCount()} creatures befriended · 🏅 ${Object.values(save.badges).filter(Boolean).length} class badges · 🎓 ${hsBadgeCount()} department badges · 🧮 ${uniBadgeCount()} faculty badges</p>
+    <div class="row" style="justify-content:center"><button class="btn" data-act="uniGradDone">Throw your hat in the air!</button></div></section>`;
+}
+function storyHTMLUni() {
+  const cur = currentChapter("uni");
+  return `<h3 class="dexh">♾️ Infinity University: The Zero Hour</h3><div class="storylist">${UNI_CHAPTERS.map(ch => {
+    const done = save.chapters[ch.id], isCur = cur && cur.id === ch.id;
+    return `<div class="schap ${done ? "done" : isCur ? "cur" : "locked"}"><i>${done ? "✅" : isCur ? "▶️" : "🔒"}</i><div><b>Chapter ${ch.n}: ${done || isCur ? ch.title : "???"}</b>
+      ${isCur ? `<small>${esc(fillStory(ch.quest, ch))}</small>` : done ? `<small>${ch.summary}</small>` : ""}</div></div>`; }).join("")}</div>`;
 }
 
 /* ===================== PLAY WITH FRIENDS (Supabase Realtime) ===================== */
@@ -8002,7 +8807,7 @@ function onPos(p) {
   if (!Number.isFinite(tx) || !Number.isFinite(ty) || tx < 0 || ty < 0 || tx >= MW || ty >= MH) return;
   const o = o0 || (NET.others[p.pid] = { pid: p.pid, fx: tx, fy: ty, x: tx, y: ty, bx: tx, by: ty - 1, bfx: tx, bfy: ty - 1 });
   if (tx !== o.x || ty !== o.y) { o.bx = o.x; o.by = o.y; }
-  o.x = tx; o.y = ty; o.m = p.m === "high" ? "high" : "school";
+  o.x = tx; o.y = ty; o.m = p.m === "high" || p.m === "uni" ? p.m : "school";
   if (Math.abs(tx - o.fx) + Math.abs(ty - o.fy) > 2) { o.fx = tx; o.fy = ty; o.bx = tx; o.by = ty - 1; o.bfx = o.bx; o.bfy = o.by; }
   o.name = String(p.name || "Explorer").slice(0, 14); o.colour = TRAINER_COLOURS[p.colour] ? p.colour : "blue";
   o.buddy = SPECIES[p.buddy] ? p.buddy : null; o.dir = DIRS[p.dir] ? p.dir : "down"; o.run = !!p.run;
@@ -8444,7 +9249,9 @@ Object.assign(ACT, {
   online: () => showOnline(), netCreate: () => joinRoom(newCode()), netJoin: () => joinRoom((document.getElementById("joincode") || {}).value),
   netLeave: () => leaveRoom(false), netTrade: pid => netAsk(pid, "trade"), netBattle: pid => netAsk(pid, "battle"), netYes, netNo,
   tradePick, tradeReady, tradeCancel, tradeAfter: id => tradeAfter(id), pvpDone,
-  busGo: to => busGo(to), hsTitleClose: () => document.querySelectorAll(".hstitle").forEach(x => x.remove()), hsRematch: a => { closeModal(); const [id, hi] = a.split("|"); startHS(id, true, hi === "hi"); },
+  busGo: to => busGo(to), trainGo: to => trainGo(to), uniRematch: id => { closeModal(); startUni(id); }, uniAfterBadge,
+  uniLocked: id => toast(`🔒 You need ${UNI_REQ[id]} faculty badges to go there.`),
+  uniGradDone: () => dialogue(["Dr Nought has asked to teach a new class next term: “Zero: The Most Underrated Number”. I said yes!", "Thank you for everything, Doctor. Infinity University will always be your home."], misspWho(), showWorld), hsTitleClose: () => document.querySelectorAll(".hstitle").forEach(x => x.remove()), hsRematch: a => { closeModal(); const [id, hi] = a.split("|"); startHS(id, true, hi === "hi"); },
   gymHi: z => { closeModal(); prepareGym(z); G.hi = true; }, gymPractice: z => { closeModal(); prepareGym(z); }, hsAfterBadge, hsGradDone,
   hsLocked: id => toast(`🔒 You need ${HS_REQ[id]} department badges to go there.`),
   trainPick, trainStart: id => trainStart(id), coachSpar, naturePat: id => naturePat(id), natureSwap: a => natureSwap(a),
