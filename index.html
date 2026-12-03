@@ -1060,7 +1060,7 @@ table.prog th,table.prog td{border-bottom-color:rgba(255,255,255,.1)}
 .tprev{display:block;image-rendering:auto;filter:drop-shadow(0 2px 0 rgba(0,0,0,.2))}
 .tinput{width:100%;font:700 1.3rem "Atkinson Hyperlegible",system-ui,sans-serif;padding:10px 14px;border-radius:12px;border:3px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink)}
 .tinput:focus{outline:none;border-color:var(--gold)}
-.colours{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.colours{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .cswatch{border:3px solid transparent;border-radius:14px;background:rgba(255,255,255,.12);padding:4px;display:flex;justify-content:center}
 .cswatch.on{border-color:var(--gold);background:rgba(255,212,71,.2)}
 .cswatch .tprev{width:100%;height:auto;max-width:48px}
@@ -1287,6 +1287,32 @@ label.field .tinput{margin-top:4px;font-size:1rem}
 .stands{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;padding:8px;border-radius:14px;background:repeating-linear-gradient(#3A3D52 0 34px,#2A2D40 34px 40px)}
 .fan{text-align:center;opacity:.75}.fan.beat{opacity:1}.fan>div{width:56px;margin:0 auto}.fan small{display:block;color:#fff;font-weight:700;font-size:.7rem;line-height:1.1}
 @media (max-width:560px){.bracket{grid-template-columns:repeat(2,1fr)}}
+/* ===================== THEME LAYER: forest wilds (overrides the night theme above; delete this block to go back) ===================== */
+:root:root:root{--bg:#0E2A22;--bg2:#1A4536;--panel:#1E4D3D;--panel2:#153A2D;--line:#3F7F62;--edge:#08190F;--ink:#F2FBF4;--muted:#B7D9C5;--block:#6FB4FF;color-scheme:dark}
+body{background-image:
+    radial-gradient(ellipse 85% 42% at 50% -6%,rgba(255,201,60,.28),transparent 70%),
+    radial-gradient(ellipse 60% 35% at 0% 100%,rgba(91,227,154,.14),transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cg fill='%235BE39A' opacity='.07'%3E%3Cpath d='M170 150q22-34 44 0q-22 34-44 0z'/%3E%3Cpath d='M30 60q16-26 32 0q-16 26-32 0z'/%3E%3Cpath d='M100 210q12-20 24 0q-12 20-24 0z'/%3E%3C/g%3E%3Cg fill='%23FFE58C'%3E%3Ccircle cx='24' cy='34' r='1.6' opacity='.6'/%3E%3Ccircle cx='120' cy='20' r='1.1' opacity='.45'/%3E%3Ccircle cx='200' cy='80' r='1.8' opacity='.55'/%3E%3Ccircle cx='70' cy='140' r='1.2' opacity='.4'/%3E%3Ccircle cx='150' cy='190' r='1.5' opacity='.5'/%3E%3Ccircle cx='226' cy='224' r='1' opacity='.4'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(var(--bg2),var(--bg))}
+.wnav{background:linear-gradient(rgba(8,25,15,.85),#08190F)}
+.zone-tag{background:rgba(8,25,15,.75)}
+.ribbon{background:#1F6B42} .qhead,.dlgbox b,.goalcard b,.spellcard b{color:#1F6B42}
+.paper .ans:hover:not(:disabled){border-color:#1F6B42}
+/* handheld shell: leaf green instead of silver */
+.dsl-top,.dsl-bot{background:linear-gradient(160deg,#A6EBBE 0%,#62C98E 50%,#3E9F6A 100%);border-color:#226B45;box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.12)}
+.dsl-hinge{background:linear-gradient(#3E9F6A,#94DFAE 45%,#2F8A58);border-color:#226B45}
+.dsl-hinge i{background:linear-gradient(90deg,transparent,#1F6B42,transparent)}
+.dsl-spk i{background:#226B45}
+.dsl-cam{background:#12301F}
+.scr{border-color:#12301F;box-shadow:0 0 0 2px #226B45}
+.touch{background:repeating-linear-gradient(0deg,#F4FBEF 0 6px,#E8F5E1 6px 12px)}
+.tbar{background:linear-gradient(#2F8A58,#1F6B42);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 0 #134A2C}
+.tbar .sndbtn{border-color:#134A2C}
+.tgoal{border-color:#62C98E}
+.dsl-mid{color:#14462A}
+.dsl .dpad button{background:linear-gradient(#3A5E4D,#1F3A2C)} .dsl .dpad span{background:#1F3A2C} .dsl .dpad button:active{background:#12261C}
+.dsl .dpad button::after{filter:brightness(1.15)}
+.btn.ghost{background:linear-gradient(#3E8F66,#256B48)}
 </style>
 </head>
 <body>
@@ -2433,6 +2459,12 @@ const SPECIES_LIST = [
   { id: "prismoth", name: "Prismoth", type: "mshape", arch: "bird", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. A moth with prism wings that split light into a rainbow." },
   { id: "spiralsnail", name: "Spiralsnail", type: "mpattern", arch: "blob", stage: 1, evo: "fibonautilus", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. Its shell spirals out in a perfect pattern." },
   { id: "fibonautilus", name: "Fibonautilus", type: "mpattern", arch: "blob", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. Its shell follows the pattern 1, 1, 2, 3, 5, 8… Each number is the sum of the two before it!" },
+  { id: "timesmite", name: "Timesmite", type: "mfacts", arch: "bug", stage: 1, evo: "multiplatypus", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A tiny mite with a × on its tummy. It has 2 × 3 = 6 legs!" },
+  { id: "multiplatypus", name: "Multiplatypus", type: "mfacts", arch: "dino", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. It knows every times table. Its flat bill says 3 × 4 = 12 before you can blink." },
+  { id: "tenguin", name: "Tenguin", type: "mplace", arch: "bird", stage: 1, evo: "thousandor", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A penguin chick that carries a stick of 10 blocks. Ten ones make one ten!" },
+  { id: "thousandor", name: "Thousandor", type: "mplace", arch: "bird", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. A giant condor holding a cube of 1000 tiny blocks. Ten hundreds make one thousand!" },
+  { id: "stripling", name: "Stripling", type: "mpattern", arch: "pup", stage: 1, evo: "zebrapeat", rarity: 2, uni: true, habitat: "uni", desc: "Found at Infinity University. A baby zebra whose stripes repeat: pink, teal, pink, teal…" },
+  { id: "zebrapeat", name: "Zebrapeat", type: "mpattern", arch: "pup", stage: 2, rarity: 3, uni: true, habitat: "uni", desc: "Found at Infinity University. Its stripes repeat in threes: red, yellow, blue, red, yellow, blue… What comes next?" },
   { id: "pythagoryx", name: "Pythagoryx", type: "legend", arch: "pup", stage: 2, rarity: 4, uni: true, habitat: "uni", fLv: 85, desc: "A legendary oryx whose horns are perfect right-angled triangles. It knows that 3² + 4² = 5²." },
   { id: "googolem", name: "Googolem", type: "legend", arch: "dino", stage: 2, rarity: 4, uni: true, habitat: "uni", fLv: 85, desc: "A legendary golem made of a googol: a 1 followed by one hundred zeros!" },
   { id: "megahedron", name: "Megahedron", type: "mega", arch: "dino", stage: 2, rarity: 5, uni: true, habitat: "uni", fLv: 90, desc: "The third MEGA LEGENDARY. A crystal dragon built from every 3D shape. Only Doctors of Mathematics can befriend it." },
@@ -4847,6 +4879,52 @@ function badgeSVG(id, earned) {
     ${earned ? "" : `<text x="50" y="52" text-anchor="middle" font-family="${CF}" font-weight="800" font-size="22" fill="#fff">?</text>`}</svg>`;
 }
 const areaTopics = id => { const a = AREA[id]; if (!a) return []; const t = a.topics.filter(x => settings.cats[x]); return t.length ? t : []; };
+/* University creatures, set 2 */
+const zebraArt = (cols, mane, k) => `${hs(40 * k)}<g class="${k > 1 ? "idle" : "hop"}"><g transform="translate(100 186) scale(${k}) translate(-100 -186)">
+    <path d="M60 136 q-16 4 -16 22" fill="none" stroke="${OL}" stroke-width="5" stroke-linecap="round"/><circle cx="44" cy="160" r="6" fill="${cols[0]}" ${HO}/>
+    ${[76, 92, 110, 126].map(x => `<path d="M${x} 160 v22" stroke="${OL}" stroke-width="11" stroke-linecap="round"/><path d="M${x} 160 v22" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`).join("")}
+    <ellipse cx="100" cy="146" rx="42" ry="26" fill="#fff" ${HO}/>
+    ${[0, 1, 2, 3, 4].map(i => `<path d="M${72 + i * 14} 132 q4 14 0 28" stroke="${cols[i % cols.length]}" stroke-width="7" stroke-linecap="round" fill="none"/>`).join("")}
+    <path d="M124 136 Q130 112 140 100" stroke="${OL}" stroke-width="22" stroke-linecap="round"/><path d="M124 136 Q130 112 140 100" stroke="#fff" stroke-width="14" stroke-linecap="round"/>
+    <path d="M132 84 L134 64 L146 80Z M152 80 L162 64 L160 86Z" fill="#fff" ${HO}/>
+    <ellipse cx="148" cy="98" rx="24" ry="22" fill="#fff" ${HO}/><ellipse cx="164" cy="110" rx="13" ry="10" fill="#3B3F6B" ${HO}/>
+    <path d="M${mane.map((c, i) => `${126 - i * 4} ${84 + i * 12}`).join(" L")}" fill="none" stroke="${OL}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    ${mane.map((c, i) => `<circle cx="${126 - i * 4}" cy="${84 + i * 12}" r="4" fill="${c}"/>`).join("")}
+    ${eyes2(140, 156, 94, 6)}${blush(136, 108, 4)}</g></g>`;
+Object.assign(HAND, {
+  timesmite: () => `${hs(40)}<g class="hop">
+    <g stroke="${OL}" stroke-width="5" stroke-linecap="round"><path d="M64 140 l-18 6 M62 156 l-18 12 M70 170 l-12 14 M136 140 l18 6 M138 156 l18 12 M130 170 l12 14"/></g>
+    <path d="M86 92 Q78 70 66 62 M114 92 Q122 70 134 62" fill="none" stroke="${OL}" stroke-width="4" stroke-linecap="round"/><circle cx="66" cy="62" r="6" fill="#FFD447" ${HO}/><circle cx="134" cy="62" r="6" fill="#FFD447" ${HO}/>
+    <ellipse cx="100" cy="136" rx="44" ry="44" fill="#FF7A3A" ${HO}/><ellipse cx="100" cy="154" rx="26" ry="20" fill="#FFE3C7"/>
+    <path d="M90 144 l20 20 M110 144 l-20 20" stroke="${OL}" stroke-width="6" stroke-linecap="round"/>
+    ${eyes2(86, 114, 112, 9)}${blush(70, 126, 5)}${blush(130, 126, 5)}${smile(100, 126, 5)}</g>`,
+  multiplatypus: () => `${hs(66)}<g class="idle">
+    <path d="M150 146 Q192 148 194 126 Q188 108 158 120Z" fill="#7A4A2A" ${HO}/><path d="M166 124 l16 -4 M168 134 l18 -2" stroke="#5A321A" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="78" cy="182" rx="18" ry="7" fill="#FF9A3A" ${HO}/><ellipse cx="128" cy="182" rx="18" ry="7" fill="#FF9A3A" ${HO}/>
+    <ellipse cx="106" cy="142" rx="60" ry="40" fill="#A0663A" ${HO}/><ellipse cx="108" cy="154" rx="38" ry="22" fill="#E8C49A"/>${mtxt(108, 164, "×", 30, "#B0263A")}
+    <circle cx="64" cy="104" r="32" fill="#A0663A" ${HO}/>
+    <path d="M40 106 Q4 100 4 118 Q6 136 40 128Z" fill="#3A3D52" ${HO}/>${mtxt(22, 123, "3×4", 12, "#FFD447")}
+    ${eyes2(60, 82, 96, 7, true)}${blush(86, 112, 4)}</g>`,
+  tenguin: () => `${hs(38)}<g class="hop">
+    <ellipse cx="84" cy="182" rx="12" ry="6" fill="#FF9A3A" ${HO}/><ellipse cx="116" cy="182" rx="12" ry="6" fill="#FF9A3A" ${HO}/>
+    <path d="M60 118 Q42 136 52 152" fill="#2A3350" ${HO}/>
+    <ellipse cx="100" cy="128" rx="44" ry="52" fill="#2A3350" ${HO}/><ellipse cx="100" cy="142" rx="30" ry="36" fill="#F4F7FF"/>
+    ${eyes2(88, 112, 104, 8)}<path d="M92 118 L100 128 L108 118Z" fill="#FFB347" ${HO}/>${blush(76, 122, 4)}${blush(124, 122, 4)}
+    ${Array.from({ length: 10 }, (_, i) => `<rect x="146" y="${74 + i * 10}" width="14" height="10" fill="#7CF59A" stroke="${OL}" stroke-width="2"/>`).join("")}${mtxt(153, 68, "10", 14, "#3F6FD8")}
+    <path d="M138 118 Q160 124 152 146" fill="#2A3350" ${HO}/></g>`,
+  thousandor: () => `${hs(60)}<g class="idle">
+    <g class="flapAL" style="transform-origin:72px 112px"><path d="M74 108 Q26 70 6 92 Q20 104 14 116 Q34 112 30 128 Q52 120 74 132Z" fill="#3B3F6B" ${HO}/></g>
+    <g class="flapAR" style="transform-origin:128px 112px"><path d="M126 108 Q174 70 194 92 Q180 104 186 116 Q166 112 170 128 Q148 120 126 132Z" fill="#3B3F6B" ${HO}/></g>
+    <path d="M86 176 l-6 10 M114 176 l6 10" stroke="#FFB347" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="100" cy="136" rx="40" ry="46" fill="#4A4F80" ${HO}/>
+    <path d="M100 124 L122 135 L100 146 L78 135Z" fill="#FFE58C" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M78 135 L100 146 V170 L78 159Z" fill="#FFC93C" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/><path d="M122 135 L100 146 V170 L122 159Z" fill="#E3A600" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M89 129.5 L111 140.5 M111 129.5 L89 140.5 M85 145 L85 167 M92 148 L92 170 M115 145 L115 167 M108 148 L108 170" stroke="${OL}" stroke-width="1.5" opacity=".5"/>
+    <ellipse cx="100" cy="98" rx="30" ry="11" fill="#fff" ${HO}/><circle cx="100" cy="74" r="25" fill="#F28B8B" ${HO}/>
+    <path d="M92 82 Q100 100 108 82Z" fill="#FFE3B0" ${HO}/>${eyes2(90, 110, 70, 7, true)}${mtxt(100, 44, "1000", 16, "#3F6FD8")}</g>`,
+  stripling: () => zebraArt(["#E8577A", "#3CC9BB"], ["#E8577A", "#3CC9BB", "#E8577A"], 1),
+  zebrapeat: () => zebraArt(["#E63946", "#FFC93C", "#3F6FD8"], ["#E63946", "#FFC93C", "#3F6FD8", "#E63946"], 1.12)
+});
 function areaSpecies(id) {
   if (id === "custom") return SPECIES_LIST.filter(s => s.type !== "legend" && s.stage === 1);
   const a = AREA[id]; if (!a) return [];
@@ -8260,9 +8338,9 @@ const UNI_RECTS = {
 const UNI_GROUND = { uni_plaza: "p", uni_facts: "q", uni_pattern: ".", uni_frac: "g", uni_lawn: ".", uni_measure: "r", uni_shape: "m", uni_tower: "p", uni_place: "v" };
 const UNI_FAC = { uni_facts: ["Number Hall", "➕", "mfacts", "#FF7A3A"], uni_place: ["Place Value Plaza", "🔢", "mplace", "#3F6FD8"], uni_frac: ["Fraction Fields", "🍕", "mfrac", "#E8577A"], uni_measure: ["Measurement Lab", "📏", "mmeasure", "#C9962B"], uni_shape: ["Geometry Garden", "🔷", "mshape", "#5B6BD8"], uni_pattern: ["Pattern Park", "🔁", "mpattern", "#1FA89A"] };
 const UNI_POOL = {
-  uni_facts: ["plusling", "plusling", "dividuck", "dividuck", "calculatortoise", "dividodo"], uni_place: ["digitot", "digitot", "abacub", "abacub", "placeosaurus", "abacadabra"], uni_frac: ["slicelet", "slicelet", "dotmouse", "dotmouse", "fractopus", "decimole"],
-  uni_measure: ["inchling", "tickling", "centling", "inchling", "measurex", "chronosaur", "centipede"], uni_shape: ["cubby", "cubby", "trianglet", "trianglet", "hexagoat", "prismoth", "pithon"], uni_pattern: ["countadpole", "countadpole", "spiralsnail", "spiralsnail", "skiptoad", "fibonautilus", "pithon"],
-  uni_lawn: ["plusling", "digitot", "slicelet", "inchling", "cubby", "countadpole", "dividuck", "abacub", "dotmouse", "tickling", "centling", "trianglet", "spiralsnail"], uni_tower: ["zeroling", "nullossus", "dividodo", "abacadabra", "decimole", "chronosaur", "centipede", "prismoth", "fibonautilus", "calculatortoise", "placeosaurus", "fractopus", "measurex", "hexagoat", "skiptoad", "pithon"]
+  uni_facts: ["timesmite", "timesmite", "multiplatypus", "plusling", "plusling", "dividuck", "dividuck", "calculatortoise", "dividodo"], uni_place: ["tenguin", "tenguin", "thousandor", "digitot", "digitot", "abacub", "abacub", "placeosaurus", "abacadabra"], uni_frac: ["slicelet", "slicelet", "dotmouse", "dotmouse", "fractopus", "decimole"],
+  uni_measure: ["inchling", "tickling", "centling", "inchling", "measurex", "chronosaur", "centipede"], uni_shape: ["cubby", "cubby", "trianglet", "trianglet", "hexagoat", "prismoth", "pithon"], uni_pattern: ["stripling", "stripling", "zebrapeat", "countadpole", "countadpole", "spiralsnail", "spiralsnail", "skiptoad", "fibonautilus", "pithon"],
+  uni_lawn: ["timesmite", "tenguin", "stripling", "plusling", "digitot", "slicelet", "inchling", "cubby", "countadpole", "dividuck", "abacub", "dotmouse", "tickling", "centling", "trianglet", "spiralsnail"], uni_tower: ["multiplatypus", "thousandor", "zebrapeat", "zeroling", "nullossus", "dividodo", "abacadabra", "decimole", "chronosaur", "centipede", "prismoth", "fibonautilus", "calculatortoise", "placeosaurus", "fractopus", "measurex", "hexagoat", "skiptoad", "pithon"]
 };
 const UNI_LV = { uni_facts: 62, uni_place: 64, uni_frac: 64, uni_lawn: 63, uni_measure: 66, uni_shape: 68, uni_pattern: 62, uni_tower: 72 };
 const UNI_ZONES = { uni_plaza: ["Infinity Plaza", "♾️", ["#8FD3FF", "#E0F5FF"], "#D9D2C3", "#C4BCAA", "lockers"], uni_facts: ["Number Hall", "➕", ["#FFD9A8", "#FFF3D6"], "#B5BAC6", "#8A8F9E", "steam"],
