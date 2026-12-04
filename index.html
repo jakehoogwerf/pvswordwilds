@@ -1081,7 +1081,8 @@ table.prog th,table.prog td{border-bottom-color:rgba(255,255,255,.1)}
 .tmenu{grid-template-columns:repeat(4,1fr);gap:6px}
 .tt{min-height:52px;font-size:.72rem;padding:5px 1px 4px}
 .tt b{font-size:1.2rem}
-.t-teal{background:linear-gradient(#5FE0CF,#1E9C8E)} .t-grey{background:linear-gradient(#B4BCD0,#6B7591)}
+.t-teal{background:linear-gradient(#5FE0CF,#1E9C8E)}
+.t-haven{background:linear-gradient(90deg,#8CD35F,#2EC4B6 55%,#3FA7F5);text-shadow:0 1px 0 rgba(0,0,0,.25)} .t-grey{background:linear-gradient(#B4BCD0,#6B7591)}
 .lvtag{display:inline-block;margin-left:6px;font:800 .72rem/1.45 "Baloo 2",system-ui,sans-serif;background:#2A2F45;color:#fff;border-radius:6px;padding:0 6px;vertical-align:middle;letter-spacing:.02em}
 .hpname .lvtag{margin-left:0}
 .bexp{height:5px;border-radius:3px;background:#C8D3E6;margin-top:3px;overflow:hidden}
@@ -6346,7 +6347,8 @@ function showWorld() {
           <button class="tt t-blue" data-act="townmap"><b>🗺️</b>Map</button>
           <button class="tt t-teal" data-act="online"><b>🌐</b>Friends${NET.status === "on" ? `<i class="dot">${NET.peers.length}</i>` : ""}</button>
           <button class="tt t-purple" data-act="saveMenu"><b>💾</b>Save</button>
-          <button class="tt t-grey" data-act="how"><b>❓</b>Help</button></div>
+          <button class="tt t-grey" data-act="how"><b>❓</b>Help</button>
+          <button class="tt t-haven" data-act="haven" style="grid-column:1/-1"><b>🏝️</b>Wildhaven island</button></div>
         <div class="tgoal" data-act="quests" role="button" tabindex="0"><i>NEXT</i>${nextGoalText()}</div>
       </div>
       <div class="dsl-ctrl">
@@ -9420,6 +9422,7 @@ function delProfile(id, el) {
 Object.assign(ACT, {
   team: () => { TEAMSEL = 0; showTeam(); }, teamSlot: i => { TEAMSEL = +i; showTeam(); }, teamPut, evoNext: () => { const f = EVO_NEXT; EVO_NEXT = null; f ? f() : showWorld(); },
   trainerRematch: id => { closeModal(); const n = NPCS.find(x => x.id === id); if (n) trainerChallenge(n, true); }, bQuit,
+  haven: () => { persist(); location.href = "haven.html"; },
   online: () => showOnline(), netCreate: () => joinRoom(newCode()), netJoin: () => joinRoom((document.getElementById("joincode") || {}).value),
   netLeave: () => leaveRoom(false), netTrade: pid => netAsk(pid, "trade"), netBattle: pid => netAsk(pid, "battle"), netYes, netNo,
   tradePick, tradeReady, tradeCancel, tradeAfter: id => tradeAfter(id), pvpDone,

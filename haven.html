@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Word Wilds 4: Wildhaven</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "./haven/vendor/three.module.js",
+  "three/addons/controls/OrbitControls.js": "./haven/vendor/OrbitControls.js",
+  "three/addons/geometries/RoundedBoxGeometry.js": "./haven/vendor/RoundedBoxGeometry.js"
+} }
+</script>
+<style>
+:root{
+  --paper:#FFF6E6; --paper2:#FBEBD0; --kraft:#E2C08F; --kraft-d:#C9A06A; --ink:#2B2140; --ink2:#5A4E6E;
+  --coral:#FF6B5B; --gold:#FFC63A; --gold-d:#E0A100; --mint:#9EE6CF; --pink:#FFB3C7; --butter:#FFE08A; --sky:#A9D8FF;
+  --good:#2F9E5B; --bad:#D9423A;
+  --display:"Baloo 2","Trebuchet MS",system-ui,sans-serif; --body:"Atkinson Hyperlegible","Trebuchet MS",Verdana,system-ui,sans-serif;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#F6C48F;color:var(--ink);font-family:var(--body);font-size:17px;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #3F6FD8;outline-offset:3px}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+/* ---------- paper bits ---------- */
+.paper{background:var(--paper);border-radius:6px;box-shadow:0 1px 0 #fff inset,0 10px 24px -8px rgba(60,30,10,.45),0 2px 0 rgba(60,30,10,.12);
+  background-image:radial-gradient(rgba(140,100,60,.07) 1px,transparent 1.2px);background-size:7px 7px;position:relative}
+.tape{position:absolute;width:64px;height:20px;background:var(--mint);opacity:.88;top:-9px;left:50%;transform:translateX(-50%) rotate(-3deg);
+  box-shadow:0 1px 2px rgba(0,0,0,.12);mask:linear-gradient(90deg,transparent 0 3px,#000 3px calc(100% - 3px),transparent 0),repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 5px)}
+.tape.pink{background:var(--pink)}.tape.butter{background:var(--butter)}
+.stamp{font-family:var(--display);font-weight:800;letter-spacing:.02em}
+
+/* ---------- top-left: where you are ---------- */
+#where{position:fixed;left:14px;top:calc(12px + var(--safe-t));padding:10px 16px 12px 14px;min-width:210px;transform:rotate(-1.2deg);z-index:5}
+#where .zone{font-family:var(--display);font-weight:800;font-size:1.25rem;line-height:1;display:flex;gap:.35em;align-items:center}
+#where .meter{height:12px;border-radius:99px;background:#E9DCC6;margin-top:8px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.15)}
+#where .meter i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#7BC452,#B8E07A);transition:width .8s cubic-bezier(.2,.9,.3,1.2)}
+#where small{display:block;margin-top:5px;color:var(--ink2);font-size:.82rem}
+
+/* ---------- top-right: sparks and buttons ---------- */
+#topright{position:fixed;right:14px;top:calc(12px + var(--safe-t));display:flex;gap:10px;align-items:flex-start;z-index:5}
+#sparks{display:flex;align-items:center;gap:8px;padding:6px 16px 6px 8px;border-radius:999px;background:var(--ink);color:#FFF3C4;
+  box-shadow:0 0 0 4px #fff,0 8px 18px -6px rgba(40,20,60,.5);font-family:var(--display);font-weight:800;font-size:1.5rem;line-height:1}
+#sparks .gem{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFF6C8,var(--gold) 55%,var(--gold-d));font-size:1.05rem;color:#7A4E00}
+#sparks.bump{animation:bump .5s}
+@keyframes bump{30%{transform:scale(1.18) rotate(-4deg)}60%{transform:scale(.96)}}
+.round{width:52px;height:52px;border-radius:50%;border:0;background:var(--paper);box-shadow:0 0 0 3px #fff,0 6px 14px -4px rgba(60,30,10,.45);font-size:1.4rem;display:grid;place-items:center}
+.round:active{transform:translateY(2px)}
+
+/* ---------- bottom: the tool tray ---------- */
+#tray{position:fixed;left:50%;bottom:calc(14px + var(--safe-b));transform:translateX(-50%);display:flex;gap:6px;padding:10px 12px 8px;z-index:5;
+  background:var(--kraft);border-radius:14px;box-shadow:0 2px 0 var(--kraft-d),0 14px 28px -10px rgba(60,30,10,.6);
+  background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.06) 0 2px,transparent 2px 7px);max-width:calc(100vw - 150px);overflow-x:auto;scrollbar-width:none}
+#tray::-webkit-scrollbar{display:none}
+.tool{position:relative;flex:0 0 auto;width:58px;height:64px;border:0;border-radius:10px;background:#FFFDF7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  box-shadow:0 0 0 3px #fff,0 3px 0 3px rgba(0,0,0,.08);transform:rotate(var(--r,0deg));transition:transform .18s cubic-bezier(.2,.9,.3,1.4)}
+.tool .ic{font-size:1.55rem;line-height:1.1}
+.tool .nm{font-family:var(--display);font-weight:700;font-size:.72rem;line-height:1}
+.tool .cost{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;border-radius:99px;background:var(--ink);color:#FFE08A;font:800 .72rem/22px var(--display);text-align:center;padding:0 5px}
+.tool.on{transform:translateY(-10px) rotate(0) scale(1.06);box-shadow:0 0 0 3px var(--c,#FF6B5B),0 10px 16px -6px rgba(0,0,0,.35)}
+.tool.on::after{content:"";position:absolute;bottom:-12px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--c,#FF6B5B)}
+.tool.locked{background:#EADFCF;filter:grayscale(1);opacity:.6}
+.tool.locked .ic{opacity:.35}
+.tool.locked::before{content:"🔒";position:absolute;font-size:1.05rem;top:16px}
+.sep{width:2px;margin:4px 2px;background:rgba(90,60,30,.25);border-radius:2px;flex:0 0 auto}
+
+#hint{position:fixed;left:50%;bottom:calc(104px + var(--safe-b));transform:translateX(-50%) rotate(.6deg);padding:7px 14px;max-width:min(560px,calc(100vw - 30px));
+  font-size:.92rem;line-height:1.3;text-align:center;z-index:4;pointer-events:none;transition:opacity .2s}
+#hint b{font-family:var(--display);font-size:1.02rem}
+#hint:empty{opacity:0}
+
+#subbar{position:fixed;left:50%;bottom:calc(150px + var(--safe-b));transform:translateX(-50%);display:flex;gap:8px;z-index:5;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px)}
+.chip{border:0;border-radius:999px;padding:8px 14px;background:#FFFDF7;box-shadow:0 0 0 3px #fff,0 6px 12px -6px rgba(0,0,0,.35);font-weight:700;display:flex;gap:6px;align-items:center}
+.chip.on{background:var(--ink);color:#FFF3C4}
+.chip small{font:800 .75rem var(--display);background:var(--butter);color:var(--ink);border-radius:99px;padding:1px 6px}
+.chip.on small{background:var(--gold)}
+.chip[disabled]{opacity:.45}
+
+/* ---------- the big Get Sparks stamp ---------- */
+#getSparks{position:fixed;right:16px;bottom:calc(16px + var(--safe-b));width:104px;height:104px;border-radius:50%;border:0;z-index:6;
+  background:radial-gradient(circle at 35% 30%,#FFF6C8 0,#FFD447 40%,#F0A400 100%);color:#5A3500;box-shadow:0 0 0 5px #fff,0 0 0 8px var(--ink),0 14px 24px -6px rgba(60,30,10,.6);
+  font-family:var(--display);font-weight:800;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transform:rotate(-6deg)}
+#getSparks .big{font-size:2rem}
+#getSparks span{font-size:.92rem}
+#getSparks:active{transform:rotate(-6deg) translateY(3px)}
+#getSparks.nudge{animation:nudge 1.2s ease-in-out 3}
+@keyframes nudge{0%,100%{transform:rotate(-6deg)}20%{transform:rotate(6deg) scale(1.1)}40%{transform:rotate(-10deg) scale(1.08)}60%{transform:rotate(4deg)}}
+
+/* ---------- toasts ---------- */
+#toasts{position:fixed;left:50%;top:calc(88px + var(--safe-t));transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:20;pointer-events:none}
+.toast{padding:9px 18px;font-weight:700;max-width:min(520px,calc(100vw - 30px));text-align:center;animation:tin .35s cubic-bezier(.2,.9,.3,1.4)}
+.toast.big{font-family:var(--display);font-size:1.35rem;padding:12px 26px;background:var(--ink);color:#FFF3C4}
+.toast.out{animation:tout .3s forwards}
+@keyframes tin{from{opacity:0;transform:translateY(-14px) rotate(-3deg)}}
+@keyframes tout{to{opacity:0;transform:translateY(-10px)}}
+
+/* ---------- markers over the 3D world ---------- */
+#markers{position:fixed;inset:0;pointer-events:none;z-index:3}
+.mark{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;border:0;background:#fff;border-radius:14px;padding:4px 9px;font-size:1.15rem;
+  box-shadow:0 0 0 3px var(--ink),0 6px 10px -4px rgba(0,0,0,.4);animation:bob 1.6s ease-in-out infinite}
+.mark::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-top-color:var(--ink)}
+.mark.hut{background:var(--butter)}
+@keyframes bob{50%{transform:translate(-50%,calc(-100% - 5px))}}
+
+/* ---------- cards (questions, befriending, journal) ---------- */
+#modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:rgba(43,33,64,.42);backdrop-filter:blur(2px)}
+#modal[hidden]{display:none}
+.card{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:26px 24px 22px;transform:rotate(-.5deg);animation:cardin .4s cubic-bezier(.2,.9,.3,1.25)}
+@keyframes cardin{from{opacity:0;transform:translateY(30px) rotate(-4deg) scale(.95)}}
+.card h2{font-family:var(--display);font-weight:800;font-size:1.7rem;line-height:1.1;margin:.1em 0 .3em}
+.card .x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;border:0;background:#F1E4CC;font-size:1.2rem}
+.ribbon{display:inline-flex;gap:6px;align-items:center;font:800 .82rem var(--display);text-transform:uppercase;letter-spacing:.06em;color:#fff;background:var(--c,#3F6FD8);padding:4px 12px 3px;border-radius:4px;transform:rotate(-2deg)}
+.qtext{font-size:1.22rem;line-height:1.45;margin:.7em 0 .9em;white-space:pre-line}
+.qtext .quote{display:block;font-family:Georgia,serif;font-style:italic;background:var(--paper2);border-left:5px solid var(--kraft);padding:8px 12px;margin-top:6px;border-radius:0 6px 6px 0}
+.blank{display:inline-block;width:3.2em;border-bottom:3px solid var(--ink);margin:0 .15em}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.answers.one{grid-template-columns:1fr}
+.ans{display:flex;gap:10px;align-items:center;text-align:left;border:0;border-radius:12px;padding:12px 14px;background:#fff;min-height:58px;font-size:1.08rem;font-weight:700;
+  box-shadow:0 0 0 3px #E9DCC6,0 4px 0 3px #E0CFAF;transition:transform .12s}
+.ans:hover{transform:translateY(-2px)}
+.ans .k{flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:#FFF3C4;font:800 .9rem var(--display)}
+.ans.right{box-shadow:0 0 0 3px var(--good),0 4px 0 3px #1F7A43;background:#E6F8EC}
+.ans.wrong{box-shadow:0 0 0 3px var(--bad),0 4px 0 3px #A52D27;background:#FDE9E7;opacity:.85}
+.ans[disabled]{cursor:default}
+.fb{margin-top:14px;padding:12px 14px;border-radius:10px;font-size:1.02rem;line-height:1.4}
+.fb.ok{background:#E6F8EC;color:#1E5E37}.fb.no{background:#FFF0E0;color:#6B3A12}
+.fb b{font-family:var(--display)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{border:0;border-radius:12px;padding:12px 20px;min-height:50px;font-family:var(--display);font-weight:800;font-size:1.1rem;background:var(--gold);color:#4A2C00;box-shadow:0 4px 0 var(--gold-d)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--gold-d)}
+.btn.ghost{background:#F1E4CC;color:var(--ink);box-shadow:0 4px 0 #D8C4A0}
+.btn.ink{background:var(--ink);color:#FFF3C4;box-shadow:0 4px 0 #120C1F}
+.streak{font:800 .95rem var(--display);color:var(--coral)}
+.qmeta{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.speak{border:0;background:#F1E4CC;border-radius:50%;width:42px;height:42px;font-size:1.1rem}
+
+.critter{display:flex;gap:16px;align-items:center;margin:4px 0 8px}
+.critter .art{flex:0 0 auto;width:128px;height:128px;border-radius:16px;background:radial-gradient(circle at 50% 60%,#fff,var(--paper2));box-shadow:0 0 0 3px #fff,0 6px 14px -6px rgba(0,0,0,.35);display:grid;place-items:center;transform:rotate(-3deg)}
+.critter .art svg{width:116px;height:116px}
+.critter .art.sil svg{filter:brightness(0) opacity(.75)}
+.hearts{font-size:1.5rem;letter-spacing:.08em}
+.tries{color:var(--ink2);font-size:.9rem}
+.type{display:inline-block;padding:2px 10px;border-radius:99px;color:#fff;font:800 .8rem var(--display)}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.tile{background:#fff;border-radius:12px;padding:10px;box-shadow:0 0 0 3px #EFE3CC;text-align:left;border:0;font:inherit}
+.tile .ti{font-size:1.6rem}
+.tile b{display:block;font-family:var(--display);font-size:1.02rem;line-height:1.15;margin:2px 0}
+.tile small{color:var(--ink2);font-size:.8rem;line-height:1.3;display:block}
+.tile.unknown{background:#F4EBDD;color:var(--ink2)}
+.tile svg{width:76px;height:76px;display:block;margin:0 auto}
+button.tile{cursor:pointer}
+.tabs{display:flex;gap:6px;margin:6px 0 4px;flex-wrap:wrap}
+.tabs button{border:0;border-radius:8px 8px 0 0;padding:8px 14px;background:#F1E4CC;font-family:var(--display);font-weight:800}
+.tabs button.on{background:var(--ink);color:#FFF3C4}
+
+/* ---------- loading and messages ---------- */
+#boot{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#FFF1DC,#F6C48F 70%,#E9A36A);text-align:center;padding:24px}
+#boot .logo{font-family:var(--display);font-weight:800;line-height:.95;color:var(--ink)}
+#boot .logo small{display:block;font-size:1rem;letter-spacing:.3em;color:#A0522D}
+#boot .logo b{display:block;font-size:clamp(3rem,11vw,6rem);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke;text-shadow:0 6px 0 var(--ink)}
+#boot p{max-width:440px;margin:14px auto;font-size:1.05rem}
+.spin{display:inline-block;font-size:2.2rem;animation:sp 1.6s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hidden{display:none!important}
+
+@media (max-width:640px){
+  body{font-size:16px}
+  #where{min-width:0;max-width:52vw;padding:8px 10px 10px}
+  #where .zone{font-size:1.02rem}
+  #getSparks{width:84px;height:84px}
+  #getSparks .big{font-size:1.6rem}
+  #tray{left:10px;transform:none;max-width:calc(100vw - 116px);bottom:calc(12px + var(--safe-b))}
+  .tool{width:52px;height:58px}
+  #hint{bottom:calc(96px + var(--safe-b))}
+  #subbar{bottom:calc(140px + var(--safe-b))}
+  .answers{grid-template-columns:1fr}
+  .round{width:42px;height:42px;font-size:1.1rem}
+  #topright{flex-direction:column;align-items:flex-end;gap:8px;right:10px}
+  #sparks{font-size:1.2rem;padding:4px 12px 4px 6px}
+  #sparks .gem{width:28px;height:28px}
+  #where{max-width:calc(100vw - 150px);left:10px}
+  #toasts{top:calc(96px + var(--safe-t))}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Wildhaven island. Tap a tile to walk or use your power there."></canvas>
+
+<div id="where" class="paper" hidden><span class="tape pink"></span>
+  <div class="zone"><span id="zoneIcon">🌼</span><span id="zoneName">Sunny Meadow</span></div>
+  <div class="meter" role="progressbar" aria-label="How much of the island is awake" aria-valuemin="0" aria-valuemax="100"><i id="meter"></i></div>
+  <small id="meterText">Island 0% awake</small>
+</div>
+
+<div id="topright" hidden>
+  <div id="sparks" aria-live="polite"><span class="gem">✦</span><span id="sparkN">0</span></div>
+  <button class="round" id="btnJournal" aria-label="Island journal" title="Island journal">📖</button>
+  <button class="round" id="btnSound" aria-label="Sound on or off" title="Sound">🔊</button>
+  <button class="round" id="btnBack" aria-label="Back to Word Wilds" title="Back to Word Wilds">🏫</button>
+</div>
+
+<div id="markers"></div>
+<div id="hint" class="paper" aria-live="polite"></div>
+<div id="subbar" hidden></div>
+<div id="tray" hidden role="toolbar" aria-label="Powers"></div>
+<button id="getSparks" hidden aria-label="Get sparks: answer questions"><span class="big">✦</span><span>Get<br>Sparks</span></button>
+<div id="toasts" aria-live="polite"></div>
+<div id="modal" hidden></div>
+
+<div id="boot">
+  <div>
+    <div class="logo"><small>WORD WILDS 4</small><b>Wildhaven</b></div>
+    <p id="bootMsg"><span class="spin">✦</span><br>Waking up the island…</p>
+  </div>
+</div>
+
+<script type="module" src="haven/main.js"></script>
+</body>
+</html>

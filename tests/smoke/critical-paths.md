@@ -14,3 +14,13 @@ checked by hand.
 - ⬜ Save code: make one on one device and load it on another
 - ⬜ Online: join a room, trade, battle a friend (needs the live Supabase project)
 - ⬜ Teacher dashboard: class code + PIN shows the class's progress
+
+## Wildhaven (`haven.html`)
+
+- ✅ Loads for a player; sends a visitor with no player back to Word Wilds
+- ✅ Spark Well gives sparks for a right answer
+- ✅ Bloom, flowers → Flower Bed → visitor befriended → moves in → in the Word Book
+- ✅ The island is saved per player
+- ✅ Huts: build, add 2 furniture, invite a Word Book creature (checked by hand with a Playwright probe)
+- ⬜ Zones open at 40% of the zone before; clouds leave
+- ⬜ Plays smoothly on the class's slowest device (Chromebook / iPad)

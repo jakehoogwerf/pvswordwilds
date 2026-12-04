@@ -27,6 +27,17 @@ GitHub Actions runs `npm test` on every push to `main` and every pull request
 | `@boot` new player | New player → name → intro → pick a buddy → world map |
 | save survives reload | the new profile is still there after a page reload |
 | main menus | Word Book, Team, Quests and Bag open and return to the map |
+| Wildhaven: no player | `haven.html` with no player sends you to Word Wilds first |
+| `@boot` Wildhaven loads | the 3D island, intro, tool tray, zone and sparks for a new player |
+| Wildhaven: Spark Well | a right answer gives 3 sparks |
+| Wildhaven: flower bed | Bloom + flowers make a habitat; the visitor is befriended, moves in and is added to the main game's Word Book |
+| Wildhaven: saving | the island comes back after a reload |
+| Wildhaven button | the main game's world menu opens Wildhaven |
+
+Wildhaven reads the main game's code from `index.html`, so it only runs from a web
+address. Its tests serve the repo's files through Playwright itself (`serveSite`
+in `helpers.js`), and draw the 3D island with Chrome's software WebGL. In those
+tests the questions are replaced with one whose answer the test knows.
 
 Every test fails if the page throws any uncaught script error.
 
