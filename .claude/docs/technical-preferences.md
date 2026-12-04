@@ -10,31 +10,31 @@
 
 ## Engine & Language
 
-- **Engine**: [TO BE CONFIGURED — run /setup-engine]
-- **Language**: [TO BE CONFIGURED]
-- **Rendering**: [TO BE CONFIGURED]
-- **Physics**: [TO BE CONFIGURED]
+- **Engine**: Web (no bundler: the files as they are — one `index.html` at the repo root, served by GitHub Pages)
+- **Language**: JavaScript (inline in `index.html`), HTML, CSS
+- **Rendering**: Canvas 2D (world map) and inline SVG (creatures, characters, UI)
+- **Physics**: none (tile-grid movement)
 
 ## Input & Platform
 
 <!-- Written by /setup-engine. Read by /ux-design, /ux-review, /test-setup, /team-ui, and /dev-story -->
 <!-- to scope interaction specs, test helpers, and implementation to the correct input methods. -->
 
-- **Target Platforms**: [TO BE CONFIGURED — e.g., PC, Console, Mobile, Web]
-- **Input Methods**: [TO BE CONFIGURED — e.g., Keyboard/Mouse, Gamepad, Touch, Mixed]
-- **Primary Input**: [TO BE CONFIGURED — the dominant input for this game]
-- **Gamepad Support**: [TO BE CONFIGURED — Full / Partial / None]
-- **Touch Support**: [TO BE CONFIGURED — Full / Partial / None]
-- **Platform Notes**: [TO BE CONFIGURED — any platform-specific UX constraints]
+- **Target Platforms**: Web — school laptops, Chromebooks, iPads and phones
+- **Input Methods**: Mixed — touch, mouse, keyboard
+- **Primary Input**: Touch / tap (on-screen d-pad and buttons)
+- **Gamepad Support**: None
+- **Touch Support**: Full
+- **Platform Notes**: Primary-school students (Pre-primary to Year 6): large tap targets (48px min), readable font (Atkinson Hyperlegible), read-aloud, reduced-motion support. Must keep working as a single static file on GitHub Pages; `online-config.js` sits beside it.
 
 ## Naming Conventions
 
-- **Classes**: [TO BE CONFIGURED]
-- **Variables**: [TO BE CONFIGURED]
-- **Signals/Events**: [TO BE CONFIGURED]
-- **Files**: [TO BE CONFIGURED]
-- **Scenes/Prefabs**: [TO BE CONFIGURED]
-- **Constants**: [TO BE CONFIGURED]
+- **Classes**: PascalCase (few classes; the code is mostly functions)
+- **Variables**: camelCase (`curZone`, `lastSavePing`); short global state objects in caps (`S`, `E`, `BT`, `W`)
+- **Signals/Events**: `data-act` attributes on buttons, handled by one delegated click handler
+- **Files**: kebab-case (`online-config.js`)
+- **Scenes/Prefabs**: screens are `show<Name>()` functions setting `app.dataset.screen`
+- **Constants**: SCREAMING_SNAKE (`EGG_NEED`, `EXP_PER_LV`, `AREA_LIST`)
 
 ## Performance Budgets
 

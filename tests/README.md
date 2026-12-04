@@ -1,0 +1,52 @@
+# Word Wilds tests
+
+Set up 2026-12-04 by `/test-setup`.
+
+Word Wilds is one static `index.html` (plus `online-config.js`) at the repo root,
+served by GitHub Pages with no build step. The tests open that file straight from
+disk in a real browser (Playwright + Chromium). There is no Vitest or unit-test
+layer: the game's code is inline in the page, so there is nothing to import.
+
+## Run them
+
+```bash
+npm ci                                   # once: installs @playwright/test
+npx playwright install chromium          # once per computer, if no browser yet
+npm test                                 # every test, tablet and laptop screen sizes
+npm run smoke                            # only the @boot tests (quickest check)
+```
+
+GitHub Actions runs `npm test` on every push to `main` and every pull request
+(`.github/workflows/tests.yml`).
+
+## What is covered
+
+| Test | Checks |
+|------|--------|
+| `@boot` title screen | page loads, the three title buttons show, no script errors |
+| `@boot` new player | New player → name → intro → pick a buddy → world map |
+| save survives reload | the new profile is still there after a page reload |
+| main menus | Word Book, Team, Quests and Bag open and return to the map |
+| Wildhaven: no player | `haven.html` with no player sends you to Word Wilds first |
+| `@boot` Wildhaven loads | the 3D island, intro, tool tray, zone and sparks for a new player |
+| Wildhaven: Spark Well | a right answer gives 3 sparks |
+| Wildhaven: flower bed | Bloom + flowers make a habitat; the visitor is befriended, moves in and is added to the main game's Word Book |
+| Wildhaven: saving | the island comes back after a reload |
+| Wildhaven button | the main game's world menu opens Wildhaven |
+
+Wildhaven reads the main game's code from `index.html`, so it only runs from a web
+address. Its tests serve the repo's files through Playwright itself (`serveSite`
+in `helpers.js`), and draw the 3D island with Chrome's software WebGL. In those
+tests the questions are replaced with one whose answer the test knows.
+
+Every test fails if the page throws any uncaught script error.
+
+The tests **block** Google Fonts, the supabase-js CDN and `*.supabase.co`, so they
+never need the network and never write to the real class database. Online play,
+trading and the teacher dashboard are therefore **not covered**.
+
+## Folders
+
+- `tests/integration/`: the Playwright tests (`*.spec.js`) and `helpers.js`
+- `tests/smoke/critical-paths.md`: the paths a release must not break
+- `production/qa/evidence/`: screenshots kept as evidence

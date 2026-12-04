@@ -25,3 +25,39 @@ framework:
 # here. `/project-settings --local <key>=<value>` writes there; `/project-settings <key>=<value>`
 # edits this file. See `.claude/docs/config-resolution.md` for the full
 # precedence order.
+
+engine:
+  name: "Web"
+  language: "JavaScript"
+  # Flat web game: index.html sits at the repo root (served by GitHub Pages).
+  code_root: "."
+  rendering: "Canvas 2D + inline SVG"
+  physics: "none"
+
+specialists:
+  code: "lead-programmer"
+  shader: "lead-programmer"
+  ui: "lead-programmer"
+  additional: []
+
+naming:
+  classes: PascalCase
+  variables: camelCase
+  constants: SCREAMING_SNAKE
+  signals: on_event_name
+  files: kebab-case
+  scenes: snake_case
+
+# The game has no build: index.html is served as-is. `npm run build` only says so.
+commands:
+  build: "npm run build"
+  test: "npm test"
+  smoke: "npm run smoke"
+  run: "npm run dev"   # serves the folder at http://localhost:8080
+
+testing:
+  framework: "Playwright (browser tests of index.html from disk)"
+
+platform:
+  online: true
+  multiplayer: true
