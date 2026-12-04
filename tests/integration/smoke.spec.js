@@ -5,7 +5,7 @@ const { openGame, startNewPlayer, screen } = require('./helpers');
 test('@boot the title screen loads with no script errors', async ({ page }) => {
   const errors = await openGame(page);
   await expect(page).toHaveTitle('Word Wilds');
-  await expect(page.getByRole('button', { name: /Play/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /▶ Play$/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'How to play' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Teacher settings' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -23,9 +23,9 @@ test('progress is saved and survives a page reload', async ({ page }) => {
   const errors = await openGame(page);
   await startNewPlayer(page, 'Saver');
   await page.reload();
-  await page.getByRole('button', { name: /Play/ }).click();
-  await expect(screen(page)).toHaveAttribute('data-screen', 'profiles');
-  await expect(page.getByRole('button', { name: /Saver/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Wildhaven/ })).toBeVisible();
+  await page.getByRole('button', { name: /Continue as Saver/ }).click();   // the title shortcut
+  await expect(page.getByRole('button', { name: /Word Book/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

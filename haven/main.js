@@ -5,7 +5,7 @@
 import { connect } from "./bridge.js";
 import { World } from "./world.js";
 import { POWERS, LEGEND_POWERS, ALL_POWERS, POWER_ORDER, POWER_FOR_TYPE, ITEMS, CRAFT_ORDER, HABITATS, HAB_BY_ID, HEARTS, SPARKS_PER_RIGHT, SPARKS_PER_PAGE,
-  ZONES, Z, GUARDIANS, GUARDIAN_BY_ID, TRIAL_RETRY_COST, OBSTACLES, MATH_TYPES, REQUEST_REWARD, VISIT } from "./data.js";
+  ZONES, Z, GUARDIANS, GUARDIAN_BY_ID, TRIAL_RETRY_COST, OBSTACLES, MATH_TYPES, REQUEST_REWARD, EVOLVE_HEARTS, VISIT } from "./data.js";
 import { PROLOGUE, CHAPTERS, PAGES, TRIAL_LINES, ENDING, PAGE_HINTS, WREN_SVG, KEEPER } from "./story.js";
 import * as I from "./island.js";
 import { joinIsland, newCode, cleanCode, useLocal } from "./net.js";
@@ -199,8 +199,9 @@ async function onTap(hit) {
   }
   if (hit.kind === "resident") { residentCard(hit.id); return; }
   const tile = hit.tile, it = st.items[tile];
-  if (ui.tool === "walk" || (it && ["wren", "shrine", "lexicon", "page", "sparkwell", "lighthouse"].includes(it.id))) {
+  if (ui.tool === "walk" || (it && ["wren", "shrine", "lexicon", "page", "sparkwell", "lighthouse", "chest"].includes(it.id))) {
     if (it) {
+      if (it.id === "chest") { hint(`🎁 <b>The Friendship Chest</b> opens when two explorers stand on its two pink pads at the same time. Visit a friend, or invite one with 👥!`); return; }
       if (it.id === "sparkwell") return goThen(tile, () => sparkCard());
       if (it.id === "wren" || it.id === "lighthouse") return goThen(tile, () => wrenCard());
       if (it.id === "sign" && it.text) toast(`🪧 “${it.text}”`);
@@ -233,7 +234,11 @@ function goThen(tile, fn, onto = false) {
   ui.pending = fn;
   if (!walkTo(tile)) { ui.pending = null; fn(); }
 }
-function onArrive() { refreshHUD(); const f = ui.pending; ui.pending = null; if (f) f(); }
+function onArrive() {
+  const net = ui.host ? ui.host.net : ui.visit ? ui.visit.net : null;
+  if (net) net.send("pos", { tile: world.player.userData.at });   // the last step can fall between position updates
+  chestCheck();
+  refreshHUD(); const f = ui.pending; ui.pending = null; if (f) f(); }
 let lastPos = 0;
 function onStep(tile) {
   const net = ui.host ? ui.host.net : ui.visit ? ui.visit.net : null;
@@ -273,7 +278,7 @@ async function afterChange(changed = []) {
   }
   for (const h of I.spawnVisitors(st, B.species)) world.setSighting(st.habitats.indexOf(h), I.idx(h.x, h.z), h.sight.sp);
   st.habitats.forEach((h, k) => { if (!h.sight) world.clearSighting(k); });
-  for (const id of I.checkRequests(st)) { st.sparks += REQUEST_REWARD; bumpSparks(); sfx.right(); toast(`💛 ${B.byId[id].name} loves it! +${REQUEST_REWARD} ✦`); }
+  for (const id of I.checkRequests(st)) { st.sparks += REQUEST_REWARD; bumpSparks(); sfx.right(); toast(`💛 ${B.byId[id].name} loves it! +${REQUEST_REWARD} ✦`); maybeEvolve(id); }
   if (ui.host && changed.length) broadcastTiles(changed);
   updateReady(); refreshHUD(); updateMarkers(); persist();
 }
@@ -285,6 +290,17 @@ function updateReady(quiet = false) {
     if (r && !ui.ready.has(z)) { ui.ready.add(z); if (!quiet) { sfx.rumble(); world.shake(600, 0.18); toast(`✨ ${B.byId[g.id]?.name || "The guardian"} is stirring…`, true); setTimeout(() => wrenSays(CHAPTERS[z].ready), 1500); } }
     if (!r) ui.ready.delete(z);
   });
+}
+
+/** A resident with enough hearts grows into its next stage, like in Word Wilds. */
+function maybeEvolve(id) {
+  const r = st.residents[id], to = B.byId[id] && B.byId[id].evo;
+  if (!r || (r.hearts || 0) < EVOLVE_HEARTS || !B.byId[to] || !I.evolve(st, id, to)) return;
+  const home = I.residentHome(st, to);
+  world.removeResident(id); world.addResident(to, home, r.shiny).then(() => world.burst(home, "heart", 40));
+  B.addToWordBook(to); sfx.legend();
+  if (ui.host) ui.host.net.send("res", { id: to, old: id, tile: home, shiny: !!r.shiny });
+  setTimeout(() => { if ($("#modal").hidden) openModal(`<div class="critter">${art(to)}<div>${typeChip(B.byId[to].type)}<h2>${esc(B.byId[id].name)} evolved into ${esc(B.byId[to].name)}!</h2><p>All your care paid off. 💛 ${esc(B.byId[to].desc)}</p><p>📖 It’s in your Word Book too.</p></div></div>`); }, 900);
 }
 
 // ---------- markers over the world ----------
@@ -318,6 +334,8 @@ function onKey(e) {
   if (!$("#modal").hidden) {
     if (e.key === "Escape" && !$("#modal .card.trial")) closeModal();
     const n = "1234".indexOf(e.key); if (n >= 0) { const b = $("#modal").querySelectorAll(".ans:not([disabled])")[n]; if (b) b.click(); }
+    if (e.key.length === 1) { const t = [...$("#modal").querySelectorAll(".ltr:not([disabled])")].find(b => b.textContent.toLowerCase() === e.key.toLowerCase()); if (t) t.click(); }
+    if (e.key === "Backspace") { const u = $("#modal .undo:not([disabled])"); if (u) u.click(); }
     if (e.key === "Enter") { const b = $("#modal .btn.next"); if (b) b.click(); }
     return;
   }
@@ -359,6 +377,7 @@ function speak(text) { try { speechSynthesis.cancel(); const u = new SpeechSynth
 
 /** Shows one question in the card body. Resolves true or false when answered. */
 function askInto(box, q) {
+  if (q.cat === "spelling" && /^[A-Za-z]{3,12}$/.test(q.a)) return tilesInto(box, q);
   return new Promise(resolve => {
     const opts = [q.a, ...q.w].sort(() => Math.random() - 0.5);
     const topic = B.topicName(q.cat), col = (B.typeInfo[q.cat] || {}).color || "#3F6FD8";
@@ -372,15 +391,41 @@ function askInto(box, q) {
     box.querySelectorAll(".ans").forEach(b => b.onclick = () => {
       const pick = opts[+b.dataset.k], ok = pick === q.a;
       box.querySelectorAll(".ans").forEach(x => { x.disabled = true; const v = opts[+x.dataset.k]; if (v === q.a) x.classList.add("right"); else if (x === b) x.classList.add("wrong"); });
-      const up = B.record(q, ok);
-      (ok ? sfx.right : sfx.wrong)();
-      me.stats.asked++; if (ok) me.stats.right++;
-      box.querySelector(".fbbox").innerHTML = ok
-        ? `<div class="fb ok"><b>Yes! ✓</b> ${esc(q.why || "")}${up ? `<br>⭐ You levelled up in ${esc(B.topicName(up.cat))}!` : ""}</div>`
-        : `<div class="fb no"><b>Not quite.</b> The answer is <b>${esc(q.a)}</b>. ${esc(q.why || "")}</div>`;
-      resolve(ok);
+      resolve(marked(box, q, ok));
     });
     const first = box.querySelector(".ans"); if (first) first.focus({ preventScroll: true });
+  });
+}
+/** Records an answer and shows the feedback under it. Returns ok. */
+function marked(box, q, ok) {
+  const up = B.record(q, ok);
+  (ok ? sfx.right : sfx.wrong)();
+  me.stats.asked++; if (ok) me.stats.right++;
+  box.querySelector(".fbbox").innerHTML = ok
+    ? `<div class="fb ok"><b>Yes! ✓</b> ${esc(q.why || "")}${up ? `<br>⭐ You levelled up in ${esc(B.topicName(up.cat))}!` : ""}</div>`
+    : `<div class="fb no"><b>Not quite.</b> The answer is <b>${esc(q.a)}</b>. ${esc(q.why || "")}</div>`;
+  return ok;
+}
+/** A spelling question as letter tiles: hear the word, then tap its letters in order. */
+function tilesInto(box, q) {
+  return new Promise(resolve => {
+    let letters = [...q.a]; for (let t = 0; t < 6 && letters.join("") === q.a; t++) letters = shuffle([...q.a]);
+    const built = [];
+    box.innerHTML = `<div class="qmeta"><span class="ribbon" style="--c:${(B.typeInfo[q.cat] || {}).color || "#3F6FD8"}">${esc(B.topicName(q.cat))} ${"★".repeat(q.stars || 0)}</span>
+      <button class="speak" aria-label="Hear the word">🔊</button></div>
+      <div class="qtext">🔤 <b>Build the word.</b> Tap 🔊 to hear it, then tap the letters in order.</div>
+      <div class="slots" aria-live="polite"></div><div class="letters">${letters.map((c, k) => `<button class="ltr" data-k="${k}">${esc(c)}</button>`).join("")}</div>
+      <div class="row" style="margin-top:8px"><button class="btn ghost undo">⌫ Undo</button></div><div class="fbbox"></div>`;
+    const draw = () => { box.querySelector(".slots").innerHTML = letters.map((_, k) => `<span class="slot">${built[k] != null ? esc(letters[built[k]]) : ""}</span>`).join(""); };
+    box.querySelector(".speak").onclick = () => speak(q.a);
+    box.querySelector(".undo").onclick = () => { const k = built.pop(); if (k != null) box.querySelector(`.ltr[data-k="${k}"]`).disabled = false; draw(); };
+    box.querySelectorAll(".ltr").forEach(b => b.onclick = () => {
+      built.push(+b.dataset.k); b.disabled = true; draw();
+      if (built.length < letters.length) return;
+      box.querySelectorAll(".ltr,.undo").forEach(x => x.disabled = true);
+      resolve(marked(box, q, built.map(k => letters[k]).join("") === q.a));
+    });
+    draw(); speak(q.a);
   });
 }
 const nextBtn = (box, label = "Next question ▸") => new Promise(r => { box.innerHTML = `<button class="btn next">${label}</button>`; const b = box.querySelector(".next"); b.focus({ preventScroll: true }); b.onclick = () => { box.innerHTML = ""; r(); }; });
@@ -460,6 +505,7 @@ function residentCard(id) {
   if (r.legend) { legendInfo(id); return; }
   const home = r.hut != null ? "a cosy hut" : st.habitats[r.hab] ? "the " + HAB_BY_ID[st.habitats[r.hab].id].name : "the camp";
   const card = openModal(`<div class="critter">${art(id)}<div>${typeChip(sp.type)}<h2>${esc(sp.name)}${r.shiny ? " ✨" : ""}</h2><p>Lives at ${esc(home)}. ${"💛".repeat(Math.min(5, 1 + (r.hearts || 0)))}</p>
+    ${B.byId[sp.evo] ? `<p class="tries">✨ ${Math.min(r.hearts || 0, EVOLVE_HEARTS)}/${EVOLVE_HEARTS} requests until it evolves</p>` : ""}
     ${POWER_FOR_TYPE[sp.type] ? `<p class="tries">Knows ${POWERS[POWER_FOR_TYPE[sp.type]].icon} ${POWERS[POWER_FOR_TYPE[sp.type]].name}</p>` : ""}</div></div>
     ${r.req && !visiting() ? `<div class="fb no">💬 “${esc(r.req.text)}”<br><small>Put it within 3 tiles of ${esc(sp.name)}’s home. Reward: ${REQUEST_REWARD} ✦</small></div>` : `<p>“${esc(pickLine(sp))}”</p>`}
     <div class="row" style="margin-top:12px"><button class="btn ghost next">Bye for now</button></div>`);
@@ -532,13 +578,14 @@ function shrineCard(z) {
   const ready = I.chapterReady(st, z), tries = st.trials[z] || 0;
   const gs = I.zoneOpen(st, z) ? I.goals(st, z) : [];
   const card = openModal(`<div class="critter">${art(g.id, !ready)}<div><span class="ribbon" style="--c:${g.colour}">Guardian · ${esc(ZONES[z].name)}</span><h2>${ready ? esc(sp.name) : "A sleeping guardian"}</h2>
-    <p>${ready ? `<b>${esc(g.title)}</b> is stirring. Answer <b>${g.trial[1]}</b> of ${g.trial[0]} questions right to wake it.` : "It’s fast asleep, holding a chapter of the Great Lexicon. Finish this chapter’s goals and it will start to stir."}</p></div></div>
+    <p>${ready ? `<b>${esc(g.title)}</b> is stirring. Answer <b>${g.trial[1]}</b> of ${g.trial[0]} <b>${esc(trialTopic(g))}</b> questions right to wake it.` : "It’s fast asleep, holding a chapter of the Great Lexicon. Finish this chapter’s goals and it will start to stir."}</p></div></div>
     ${ready ? "" : `<div class="goals">${gs.map(x => `<div class="goal${x.done ? " done" : ""}"><i>${x.done ? "✔" : ""}</i>${esc(x.label)} <em>${x.id === "restore" ? `${Math.min(x.have, x.need)}%` : `${Math.min(x.have, x.need)}/${x.need}`}</em></div>`).join("")}</div>`}
     <div class="row" style="margin-top:12px">${ready ? `<button class="btn next legendbtn">⚡ Begin the trial${tries ? ` (${TRIAL_RETRY_COST} ✦)` : ""}</button>` : ""}<button class="btn ghost close2">Not yet</button></div>`);
   card.querySelector(".close2").onclick = closeModal;
   const b = card.querySelector(".legendbtn"); if (b) b.onclick = () => startTrial(z);
 }
 
+const trialTopic = g => g.maths ? "Maths" : g.cat ? B.topicName(g.cat) : "Every topic";
 async function startTrial(z) {
   const g = GUARDIANS[z], sp = B.byId[g.id], tries = st.trials[z] || 0;
   if (tries && me.sparks < TRIAL_RETRY_COST) { closeModal(); toast(`Gather ${TRIAL_RETRY_COST} ✦ at the Spark Well, then try again. Practice makes you stronger!`); return; }
@@ -550,7 +597,7 @@ async function startTrial(z) {
   sfx.rumble(); world.trialStart(z, need); world.shake(900, 0.2);
   await sleep(1800);
   let right = 0, wrong = 0;
-  const card = openModal(`<div class="trialhead"><div class="art">${B.creatureSVG(g.id)}</div><div><span class="ribbon" style="--c:${g.colour}">⚡ Guardian Trial</span><h2>${esc(sp.name)}</h2><p class="say">${esc(TRIAL_LINES[g.id][0])}</p></div></div>
+  const card = openModal(`<div class="trialhead"><div class="art">${B.creatureSVG(g.id)}</div><div><span class="ribbon" style="--c:${g.colour}">⚡ Guardian Trial · ${esc(trialTopic(g))}</span><h2>${esc(sp.name)}</h2><p class="say">${esc(TRIAL_LINES[g.id][0])}</p></div></div>
     <div class="trialbar"><span class="runes"></span><span class="courage"></span></div><div class="qbox"></div><div class="row" style="margin-top:12px"></div>`, null, "trial");
   const draw = () => {
     card.querySelector(".runes").innerHTML = `<b>Runes</b> ` + Array.from({ length: need }, (_, k) => `<i class="${k < right ? "gone" : ""}">◆</i>`).join("");
@@ -560,7 +607,7 @@ async function startTrial(z) {
   await nextBtn(card.querySelector(".row"), "I’m ready ▸");
   card.classList.add("go");
   while (right < need && wrong <= allowed - 0 && right + wrong < total) {
-    const q = B.question(g.maths ? { maths: true } : {});
+    const q = B.question(g.maths ? { maths: true } : g.cat ? { cat: g.cat } : {});
     const ok = await askInto(card.querySelector(".qbox"), q);
     if (ok) { world.trialHit(right); right++; sfx.rune(); } else { wrong++; world.trialMiss(); sfx.roar(); }
     draw();
@@ -688,11 +735,11 @@ function visitPanel() {
 }
 
 async function hostIsland(code, cfg) {
-  const h = { code, peers: [], net: null };
+  const h = { code, peers: [], net: null, at: new Map(), chestAt: 0 };
   h.net = await joinIsland(code, { ...netMe(), role: "host" }, {
     onPeers: list => {
       const gone = h.peers.filter(p => !list.some(q => q.pid === p.pid)), came = list.filter(p => !h.peers.some(q => q.pid === p.pid));
-      h.peers = list; gone.forEach(p => { world.removeRemote(p.pid); toast(`👋 ${p.name} went home.`); }); came.forEach(p => toast(`🏝️ ${p.name} is visiting!`, true));
+      h.peers = list; gone.forEach(p => { world.removeRemote(p.pid); h.at.delete(p.pid); toast(`👋 ${p.name} went home.`); }); came.forEach(p => toast(`🏝️ ${p.name} is visiting!`, true));
       hostChip();
     },
     onMsg: m => hostMsg(h, m),
@@ -704,8 +751,10 @@ function snapshot() { return { island: I.pack(st), host: netMe() }; }
 function hostMsg(h, m) {
   switch (m.type) {
     case "hello": h.net.send("snap", { ...snapshot(), at: world.player.userData.at }, m.from); world.setRemote(m.from, { name: m.name, colour: m.colour, tile: I.SPAWN }); break;
-    case "pos": world.setRemote(m.from, { name: m.name, colour: m.colour, tile: m.tile }); break;
+    case "pos": world.setRemote(m.from, { name: m.name, colour: m.colour, tile: m.tile }); h.at.set(m.from, m.tile); chestCheck(); break;
     case "emote": world.setRemote(m.from, { name: m.name, colour: m.colour, emote: m.emote }); break;
+    // shortcut: the host trusts that a visitor paid for their gift; fine for one class, check balances if this ever goes public
+    case "gift": st.sparks += VISIT.gift; bumpSparks(); persist(); sfx.fanfare(); toast(`🎁 ${m.name} gave you ${VISIT.gift} ✦!`, true); break;
     case "sign": { st.visitors = st.visitors || []; const msg = SIGN_LINES.includes(m.msg) ? m.msg : SIGN_LINES[0]; st.visitors.push({ name: String(m.name).slice(0, 20), colour: m.colour, msg, when: Date.now() }); persist(); toast(`🖊️ ${m.name} signed your Visitors’ Book!`); break; }
     case "act": {
       // a visitor wants to use a power: check it with the normal rules, but they pay with their own sparks
@@ -759,7 +808,8 @@ function visitorMsg(v, m) {
       if (m.awake) { m.awake.forEach((a, z) => { if (a && !st.awake[z]) { st.awake[z] = true; if (z + 1 < 9) world.openZone(z + 1); } }); }
       world.bounceTiles(m.tiles.map(t => t[0])); refreshHUD(); break;
     }
-    case "res": world.addResident(m.id, m.tile, m.shiny); break;
+    case "res": if (m.old) world.removeResident(m.old); world.addResident(m.id, m.tile, m.shiny); break;
+    case "chest": openChest(); break;
     case "actok": { const p = v.pending.get(m.id); v.pending.delete(m.id); me.sparks += (m.bonus || 0) - m.cost; me.stats.helped = (me.stats.helped || 0) + 1; me.stats.built++; bumpSparks(); persist(); if (m.msg) hint(m.msg); sfx.pop(); if (p) world.burst(p, ui.tool, 14); break; }
     case "actno": { v.pending.delete(m.id); toast(m.msg); sfx.no(); break; }
   }
@@ -772,12 +822,31 @@ function visitorAct(tile) {
   const id = ++v.n; v.pending.set(id, tile);
   v.net.send("act", { id, power: ui.tool, tile, opts: { down: ui.shapeDown, item: ui.craftItem, rot: ui.rot }, at: world.player.userData.at, sparks: me.sparks }, v.host);
 }
+/** The host checks the Friendship Chest's pads: two different explorers, one on each. */
+function chestCheck() {
+  const h = ui.host; if (!h || Date.now() - h.chestAt < VISIT.chestEveryMs) return;
+  const on = [world.player.userData.at, ...h.at.values()];
+  if (!I.CHEST_PADS.every(p => on.includes(p))) return;
+  h.chestAt = Date.now(); h.net.send("chest", {}); openChest();
+}
+function openChest() {
+  const c = st.items[I.CHEST]; if (!c) return;
+  c.open = true; world.syncItem(I.CHEST); world.burst(I.CHEST, "heart", 40); sfx.fanfare();
+  setTimeout(() => { c.open = false; world.syncItem(I.CHEST); }, 6000);
+  const card = openModal(`<h2>🎁 The Friendship Chest opened!</h2><p>You stood on the pads together. Answer one question for <b>${VISIT.chestReward} sparks</b>!</p><div class="qbox"></div>`);
+  askInto(card.querySelector(".qbox"), B.question()).then(ok => { if (ok) { me.sparks += VISIT.chestReward; bumpSparks(); persist(); toast(`+${VISIT.chestReward} ✦ from the Friendship Chest!`); } });
+}
 const SIGN_LINES = ["Your island is amazing!", "I love your creatures!", "Thanks for having me!", "Your flowers are beautiful!", "Best island ever!", "See you at school!"];
 function visitBar() {
   const bar = $("#visitbar"); bar.hidden = false;
   const net = () => ui.host ? ui.host.net : ui.visit ? ui.visit.net : null;
-  bar.innerHTML = ["👋", "💛", "⭐", "😂"].map(e => `<button class="chip" data-e="${e}" aria-label="Send ${e}">${e}</button>`).join("") + (visiting() ? `<button class="chip" data-sign="1">🖊️ Sign book</button>` : "");
+  bar.innerHTML = ["👋", "💛", "⭐", "😂"].map(e => `<button class="chip" data-e="${e}" aria-label="Send ${e}">${e}</button>`).join("") + (visiting() ? `<button class="chip" data-gift="1">🎁 Give ${VISIT.gift} ✦</button><button class="chip" data-sign="1">🖊️ Sign book</button>` : "");
   bar.querySelectorAll("[data-e]").forEach(b => b.onclick = () => { const n = net(); if (!n) return; n.send("emote", { emote: b.dataset.e }); world.playerEmote(b.dataset.e); });
+  const gift = bar.querySelector("[data-gift]");
+  if (gift) gift.onclick = () => {
+    if (me.sparks < VISIT.gift) { toast(`You need ${VISIT.gift} ✦ to give a gift.`); sfx.no(); return; }
+    me.sparks -= VISIT.gift; bumpSparks(); persist(); ui.visit.net.send("gift", {}, ui.visit.host); toast(`🎁 You gave ${ui.visit.hostName} ${VISIT.gift} ✦!`);
+  };
   const s = bar.querySelector("[data-sign]");
   if (s) s.onclick = () => {
     const card = openModal(`<h2>🖊️ Sign ${esc(ui.visit.hostName)}’s Visitors’ Book</h2><div class="grid">${SIGN_LINES.map(l => `<button class="tile" data-l="${esc(l)}"><b>“${esc(l)}”</b></button>`).join("")}</div>`);

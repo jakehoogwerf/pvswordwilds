@@ -51,7 +51,7 @@ async function finishDialogue(page) {
 // Title → New player → name → intro → first buddy → the world map.
 async function startNewPlayer(page, name = 'Tester') {
   await expect(screen(page)).toHaveAttribute('data-screen', 'title');
-  await page.getByRole('button', { name: /Play/ }).click();
+  await page.getByRole('button', { name: /▶ Play$|Switch player/ }).click();
   await expect(screen(page)).toHaveAttribute('data-screen', 'profiles');
   await page.getByRole('button', { name: /New player/ }).click();
   await expect(screen(page)).toHaveAttribute('data-screen', 'newprofile');

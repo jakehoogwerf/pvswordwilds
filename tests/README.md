@@ -32,10 +32,12 @@ GitHub Actions runs `npm test` on every push to `main` and every pull request
 | Wildhaven: Spark Well | a right answer gives 3 sparks |
 | Wildhaven: flower bed | Bloom + flowers make a habitat; the visitor is befriended, moves in and is added to the main game's Word Book |
 | Wildhaven: Lost Page | read a page, a wrong answer asks you to reread, the right one saves it and earns 5 sparks |
-| Wildhaven: Guardian Trial | finishing chapter 1 readies Catalogue; winning the trial teaches Shelf Bridge and opens the beach |
+| Wildhaven: Guardian Trial | finishing chapter 1 readies Catalogue; its trial asks spelling; winning teaches Shelf Bridge and opens the beach |
+| Wildhaven: letter tiles | a spelling question is built from letter tiles (with undo) and earns sparks |
+| Wildhaven: evolving | a resident whose 3rd request is met evolves and joins the Word Book |
 | Wildhaven: reachability | every guardian shrine can be walked to, and all 24 Lost Pages are placed |
 | Wildhaven: saving | the island comes back after a reload |
-| Wildhaven: visiting | two tabs (`?net=local`): a friend joins with the code, blooms the host's ground with their own sparks and signs the Visitors' Book |
+| Wildhaven: visiting | two tabs (`?net=local`): a friend joins with the code, blooms the host's ground with their own sparks, gifts sparks, opens the Friendship Chest together and signs the Visitors' Book |
 | Wildhaven button | the main game's world menu opens Wildhaven |
 
 Wildhaven reads the main game's code from `index.html`, so it only runs from a web
