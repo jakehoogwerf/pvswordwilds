@@ -1,0 +1,14 @@
+{
+  "name": "word-wilds",
+  "private": true,
+  "description": "Word Wilds is one static index.html served by GitHub Pages. This file only exists for the automated browser tests; the game needs no build.",
+  "scripts": {
+    "build": "echo \"No build step: index.html is served as-is by GitHub Pages.\"",
+    "dev": "python3 -m http.server 8080",
+    "test": "playwright test",
+    "smoke": "playwright test --grep @boot"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
