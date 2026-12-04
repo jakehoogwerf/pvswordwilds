@@ -175,6 +175,7 @@ test('a Lost Page is read, answered and kept in the journal', async ({ page }) =
 });
 
 test('waking the meadow guardian: the trial, the legendary power, and the beach opens', async ({ page }) => {
+  test.setTimeout(300_000);   // a long cinematic (trial, colour wave, flight lap), drawn in software on CI
   const errors = await newPlayerThenHaven(page);
   await skipIntro(page);
   await knownQuestions(page);
