@@ -170,6 +170,15 @@ button.tile{cursor:pointer}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hidden{display:none!important}
 
+/* ---------- letter tiles (spelling questions) ---------- */
+.slots{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0 12px}
+.slot{width:40px;height:48px;border-radius:8px;border-bottom:4px solid var(--ink);background:var(--paper2);display:grid;place-items:center;font:800 1.6rem var(--display)}
+.letters{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.ltr{width:50px;height:54px;border:0;border-radius:10px;background:var(--butter);font:800 1.6rem var(--display);box-shadow:0 4px 0 var(--gold-d)}
+.ltr:nth-child(odd){transform:rotate(-3deg)}.ltr:nth-child(3n){transform:rotate(2deg)}
+.ltr[disabled]{opacity:.25;box-shadow:none}
+.card.trial .slot{background:#2C2248;border-bottom-color:#C9A6FF;color:#fff}
+
 /* ---------- v2: chapter panel ---------- */
 #quest{position:fixed;left:14px;top:calc(110px + var(--safe-t));width:250px;padding:12px 14px 12px;z-index:5;text-align:left;border:0;transform:rotate(.8deg);cursor:pointer;font:inherit;color:inherit}
 #quest .chap{display:block;font:800 .72rem var(--display);letter-spacing:.14em;text-transform:uppercase;color:#A0522D}

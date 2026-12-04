@@ -61,15 +61,16 @@ export const LEGEND_POWERS = {
 export const ALL_POWERS = { ...POWERS, ...LEGEND_POWERS };
 
 // The guardians: one per chapter. zone = the biome they guard. trial = [questions, right answers needed].
+// cat = the topic their trial asks about (falls back to any topic if the teacher has switched it off).
 export const GUARDIANS = [
-  { id: "catalogue",  zone: 0, power: "shelfbridge", title: "The Sleeping Librarian", trial: [8, 5],  colour: "#C77B3B", aura: "#FFD48A" },
-  { id: "inktopus",   zone: 1, power: "inktide",     title: "The Ink of the Deep",    trial: [9, 6],  colour: "#4B3FA0", aura: "#9C8CFF" },
-  { id: "symphonix",  zone: 2, power: "dawnsong",    title: "The Song in the Trees",  trial: [9, 6],  colour: "#FF6B3D", aura: "#FFB36B" },
-  { id: "lunacorn",   zone: 3, power: "starstep",    title: "The Moon on the Water",  trial: [10, 7], colour: "#8C7BFF", aura: "#D7CCFF" },
+  { id: "catalogue",  zone: 0, power: "shelfbridge", title: "The Sleeping Librarian", trial: [8, 5],  colour: "#C77B3B", aura: "#FFD48A", cat: "spelling" },
+  { id: "inktopus",   zone: 1, power: "inktide",     title: "The Ink of the Deep",    trial: [9, 6],  colour: "#4B3FA0", aura: "#9C8CFF", cat: "punctuation" },
+  { id: "symphonix",  zone: 2, power: "dawnsong",    title: "The Song in the Trees",  trial: [9, 6],  colour: "#FF6B3D", aura: "#FFB36B", cat: "homophones" },
+  { id: "lunacorn",   zone: 3, power: "starstep",    title: "The Moon on the Water",  trial: [10, 7], colour: "#8C7BFF", aura: "#D7CCFF", cat: "affixes" },
   { id: "pythagoryx", zone: 4, power: "tribridge",   title: "The Peak of Numbers",    trial: [10, 7], colour: "#2A9D8F", aura: "#A6F3E8", maths: true },
-  { id: "gearagon",   zone: 5, power: "digengine",   title: "The Inventor in the Fire", trial: [10, 7], colour: "#E4572E", aura: "#FFB347" },
-  { id: "solarion",   zone: 6, power: "sunburst",    title: "The Lion of Noon",       trial: [11, 8], colour: "#FFB300", aura: "#FFE680" },
-  { id: "thesaurex",  zone: 7, power: "wordfall",    title: "The Keeper of Every Word", trial: [11, 8], colour: "#B0263A", aura: "#FFC93C" },
+  { id: "gearagon",   zone: 5, power: "digengine",   title: "The Inventor in the Fire", trial: [10, 7], colour: "#E4572E", aura: "#FFB347", cat: "grammar" },
+  { id: "solarion",   zone: 6, power: "sunburst",    title: "The Lion of Noon",       trial: [11, 8], colour: "#FFB300", aura: "#FFE680", cat: "wordclass" },
+  { id: "thesaurex",  zone: 7, power: "wordfall",    title: "The Keeper of Every Word", trial: [11, 8], colour: "#B0263A", aura: "#FFC93C", cat: "vocab" },
   { id: "everwyrm",   zone: 8, power: "rainbow",     title: "The Colour of Everything", trial: [12, 9], colour: "#E040FB", aura: "#FFFFFF", final: true },
 ];
 export const GUARDIAN_BY_ID = Object.fromEntries(GUARDIANS.map(g => [g.id, g]));
@@ -174,6 +175,7 @@ export const SPARKS_PER_RIGHT = 3;
 export const SPARKS_PER_PAGE = 5;
 export const START_SPARKS = 8;
 export const REQUEST_REWARD = 4;
+export const EVOLVE_HEARTS = 3;   // requests a resident needs fulfilled before it evolves
 
 export const PROFILE_COLOURS = { blue: "#3E5BD8", red: "#E63946", green: "#3FA34F", purple: "#8E5BD8", pink: "#FF7FAF", orange: "#F2862E" };
 
@@ -190,4 +192,4 @@ export const REQUESTS = [
 ];
 
 // Visiting a friend’s island
-export const VISIT = { codeLength: 4, posEveryMs: 250, maxVisitors: 6 };
+export const VISIT = { codeLength: 4, posEveryMs: 250, maxVisitors: 6, gift: 5, chestReward: 10, chestEveryMs: 5 * 60_000 };

@@ -24,7 +24,7 @@ async function skipIntro(page) {
 // Tells the island's questions to use one the test knows the answer to.
 async function knownQuestions(page) {
   await page.evaluate(() => {
-    window.__haven.B.question = () => ({ id: 'test', cat: 'spelling', q: 'Which is spelt correctly?', a: 'because', w: ['becuase', 'becos', 'becauz'], why: 'Test question.', stars: 1 });
+    window.__haven.B.question = o => { window.__asked = o; return { id: 'test', cat: 'vocab', q: 'Which word means the same as “because”?', a: 'because', w: ['becuase', 'becos', 'becauz'], why: 'Test question.', stars: 1 }; };
     window.__haven.B.record = () => null;
   });
 }
@@ -73,6 +73,43 @@ test('answering at the Spark Well earns sparks', async ({ page }) => {
   await rightAnswer(page).click();
   await expect(page.locator('#modal .fb.ok')).toBeVisible();
   await expect(page.locator('#sparkN')).toHaveText('11');
+});
+
+test('a spelling question is answered with letter tiles', async ({ page }) => {
+  await newPlayerThenHaven(page);
+  await skipIntro(page);
+  await page.evaluate(() => {
+    window.__haven.B.question = () => ({ id: 'test', cat: 'spelling', q: 'Which word is spelt correctly?', a: 'island', w: ['iland', 'ilund', 'islund'], why: 'Test.', stars: 1 });
+    window.__haven.B.record = () => null;
+  });
+  await page.getByRole('button', { name: /Get sparks/ }).click();
+  await expect(page.locator('#modal .ltr')).toHaveCount(6);
+  await page.locator('#modal .ltr', { hasText: 'i' }).click();
+  await page.locator('#modal .undo').click();                                   // undo puts the letter back
+  for (const c of 'island') await page.locator('#modal .ltr:not([disabled])', { hasText: c }).first().click();
+  await expect(page.locator('#modal .fb.ok')).toBeVisible();
+  await expect(page.locator('#sparkN')).toHaveText('11');
+});
+
+test('a resident whose requests are all met evolves and joins the Word Book', async ({ page }) => {
+  const errors = await newPlayerThenHaven(page);
+  await skipIntro(page);
+  const r = await page.evaluate(async () => {
+    const H = window.__haven, st = H.st, I = H.I, { EVOLVE_HEARTS } = await import('./haven/data.js');
+    const sp = H.B.species.find(s => s.stage === 1 && H.B.byId[s.evo]);
+    I.moveIn(st, sp, { hab: null }); await H.world.addResident(sp.id, I.SPAWN, false);
+    const home = I.residentHome(st, sp.id), [x, z] = I.xz(home), spot = I.idx(x + 1, z + 1);
+    st.residents[sp.id].hearts = EVOLVE_HEARTS - 1; st.residents[sp.id].req = { item: 'bench', text: 'A bench, please!' };
+    st.items[spot] = { id: 'bench', rot: 0 };
+    await H.afterChange([spot]);
+    const pid = localStorage.getItem('wordwilds:activeProfile').replace(/"/g, '');
+    return { from: sp.id, to: sp.evo, residents: Object.keys(st.residents), dex: Object.keys(JSON.parse(localStorage.getItem('wordwilds:save:' + pid)).dex) };
+  });
+  expect(r.residents).toContain(r.to);
+  expect(r.residents).not.toContain(r.from);
+  expect(r.dex).toContain(r.to);
+  await expect(page.locator('#modal h2')).toContainText('evolved into', { timeout: 10_000 });
+  expect(errors).toEqual([]);
 });
 
 test('a flower bed brings a visitor, who moves in and joins the Word Book', async ({ page }) => {
@@ -148,6 +185,7 @@ test('waking the meadow guardian: the trial, the legendary power, and the beach 
   await page.evaluate(() => { const H = window.__haven; H.world.opts.onTap({ kind: 'tile', tile: H.I.SHRINES[0] }); });
   await page.locator('#modal .legendbtn').click({ timeout: 30_000 });
   await expect(page.locator('body')).toHaveClass(/cine/);
+  await expect(page.locator('#modal .ribbon').first()).toContainText('Spelling');   // Catalogue the librarian asks spelling
   await page.locator('#modal .btn.next', { hasText: 'I’m ready' }).click({ timeout: 10_000 });
   for (let i = 0; i < 8; i++) {
     await rightAnswer(page).click();
@@ -156,6 +194,7 @@ test('waking the meadow guardian: the trial, the legendary power, and the beach 
     await next.click();
   }
   await expect(page.locator('#modal .legendcard h2')).toContainText('is awake', { timeout: 40_000 });
+  expect(await page.evaluate(() => window.__asked)).toEqual({ cat: 'spelling' });
   await expect(page.locator('#modal .legendcard')).toContainText('Shelf Bridge');
   await page.locator('#modal .btn.next').click();
   const st = await page.evaluate(() => ({ awake: window.__haven.st.awake[0], known: window.__haven.me.known, legend: Object.values(window.__haven.st.residents).some(r => r.legend) }));
@@ -216,7 +255,17 @@ test('a friend visits: they join with the code, help with their own sparks and s
   });
   await expect.poll(() => host.evaluate(t => window.__haven.st.fade[t], tile), { timeout: 15_000 }).toBe(0);
   await expect.poll(() => guest.evaluate(() => window.__haven.me.sparks), { timeout: 15_000 }).toBe(19);
-  expect(await host.evaluate(() => window.__haven.st.sparks)).toBe(8);      // the host’s own sparks are untouched
+  expect(await host.evaluate(() => window.__haven.st.sparks)).toBe(8);      // the host’s own sparks are untouched by the visitor’s building
+
+  await guest.locator('#visitbar [data-gift]').click();
+  await expect.poll(() => host.evaluate(() => window.__haven.st.sparks), { timeout: 15_000 }).toBe(13);
+  expect(await guest.evaluate(() => window.__haven.me.sparks)).toBe(14);
+
+  // the Friendship Chest opens only with someone on each pad
+  for (const [p, k] of [[host, 0], [guest, 1]]) await p.evaluate(k => { const H = window.__haven; H.pick('walk'); H.world.opts.onTap({ kind: 'tile', tile: H.I.CHEST_PADS[k] }); }, k);
+  await expect(host.locator('#modal h2')).toContainText('Friendship Chest', { timeout: 30_000 });
+  await expect(guest.locator('#modal h2')).toContainText('Friendship Chest', { timeout: 15_000 });
+  for (const p of [host, guest]) await p.locator('#modal .x').click();
 
   await guest.locator('#visitbar [data-sign]').click();
   await guest.locator('#modal [data-l]').first().click();

@@ -428,6 +428,13 @@ export class World {
       }
       case "bench": add(box(0.86, 0.07, 0.3), wood, 0, 0.3, 0); add(box(0.86, 0.22, 0.05), wood, 0, 0.47, -0.14); for (const x of [-0.36, 0.36]) add(box(0.06, 0.3, 0.26), woodD, x, 0.15, 0); break;
       case "fence": for (const x of [-0.42, 0, 0.42]) add(box(0.08, 0.5, 0.08), M("#F7EFE3"), x, 0.25, 0); for (const y of [0.18, 0.38]) add(box(0.96, 0.06, 0.04), M("#F7EFE3"), 0, y, 0); break;
+      case "chest": {   // the Friendship Chest: lid lifts when opened (it.open)
+        add(box(0.62, 0.36, 0.42), wood, 0, 0.18, 0); add(box(0.66, 0.06, 0.46), M("#E0A100"), 0, 0.3, 0);
+        const lid = add(box(0.64, 0.14, 0.44), woodD, 0, 0.42, 0); add(box(0.12, 0.14, 0.04), M("#FFD447"), 0, 0.27, 0.23);
+        if (it.open) { lid.rotation.x = -1.1; lid.position.set(0, 0.56, -0.2); add(ico(0.1, 0), this.glowMat("#FFE680", 1.2), 0, 0.42, 0); }
+        break;
+      }
+      case "pad": add(cyl(0.38, 0.4, 0.05, 20), M("#F3E9D6"), 0, 0.025, 0); add(cyl(0.26, 0.26, 0.06, 20), this.glowMat("#FF9BD2", 0.45), 0, 0.03, 0); break;
       case "sign": {
         add(cyl(0.04, 0.04, 0.8, 6), woodD, 0, 0.4, 0);
         add(box(0.7, 0.36, 0.06), wood, 0, 0.75, 0.03);
@@ -671,6 +678,7 @@ export class World {
     Object.assign(o.userData, { resident: id, home: tile, at: tile, from: this.worldOf(tile), to: this.worldOf(tile), t: 1, wait: Math.random() * 3 });
     o.position.copy(this.worldOf(tile)); this.scene.add(o); this.residentObjs.set(id, o);
   }
+  removeResident(id) { const o = this.residentObjs.get(id); if (o) { this.scene.remove(o); this.residentObjs.delete(id); } }
   setResidentHome(id, tile) { const o = this.residentObjs.get(id); if (o) o.userData.home = tile; }
   async setSighting(key, tile, sp) {
     this.clearSighting(key);

@@ -135,6 +135,7 @@ export function newIsland() {
   items[idx(sx - 3, sz + 1)] = { id: "lighthouse" };
   items[idx(sx - 2, sz + 2)] = { id: "wren" };
   for (const d of [[-1, 1], [1, 2], [2, 1]]) items[idx(sx + d[0], sz + d[1])] = { id: "flowers", col: 0 };
+  addChest(items);
 
   // the guardians’ shrines
   SHRINES.forEach((t, g) => {
@@ -203,9 +204,13 @@ const KEY = pid => "wordwilds:haven2:" + pid;
 export function load(pid) {
   try {
     const raw = localStorage.getItem(KEY(pid)); if (!raw) return null;
-    return unpack(JSON.parse(raw));
+    const st = unpack(JSON.parse(raw)); addChest(st.items); return st;   // islands saved before the chest existed get one
   } catch (e) { return null; }
 }
+// The Friendship Chest south of camp: it opens only when two explorers stand on its two pads at once.
+const [CX, CZ] = xz(SPAWN);
+export const CHEST = idx(CX, CZ + 3), CHEST_PADS = [idx(CX - 1, CZ + 3), idx(CX + 1, CZ + 3)];
+function addChest(items) { if (items[CHEST]) return; items[CHEST] = { id: "chest" }; for (const p of CHEST_PADS) items[p] = { id: "pad" }; }
 export function store(pid, st) {
   try { localStorage.setItem(KEY(pid), JSON.stringify(pack(st))); } catch (e) {}
 }
@@ -239,8 +244,9 @@ export const EXTRA_ITEMS = {
   lighthouse: { name: "Lighthouse Library", solid: true }, wren: { name: "Keeper Wren", solid: true },
   shrine: { name: "Guardian shrine", solid: true }, lexicon: { name: "The Great Lexicon", solid: true },
   updraft: { name: "Wind stair", solid: false }, page: { name: "Lost Page", solid: false },
+  chest: { name: "Friendship Chest", solid: true }, pad: { name: "Friendship pad", solid: false },
 };
-const FIXED = new Set(["tent", "sparkwell", "stump", "wilt", "lighthouse", "wren", "shrine", "lexicon", "updraft", "page", ...Object.keys(OBSTACLES)]);
+const FIXED = new Set(["chest", "pad", "tent", "sparkwell", "stump", "wilt", "lighthouse", "wren", "shrine", "lexicon", "updraft", "page", ...Object.keys(OBSTACLES)]);
 
 export function walkable(st, i) {
   if (!isLand(st, i) || !isOpen(st, i)) return false;
@@ -579,6 +585,13 @@ export function maybeRequest(st) {
   const req = options[Math.floor(Math.random() * options.length)];
   st.residents[id].req = { item: req.item, text: req.text };
   return id;
+}
+/** A resident becomes its next stage: same home, hearts start again. Returns false if it can't. */
+export function evolve(st, id, to) {
+  const r = st.residents[id]; if (!r || !to || st.residents[to]) return false;
+  st.residents[to] = { ...r, hearts: 0, req: null }; delete st.residents[id];
+  for (const h of st.habitats) h.res = h.res.map(x => x === id ? to : x);
+  return true;
 }
 /** Requests that are now met. Returns resident ids. */
 export function checkRequests(st) {
