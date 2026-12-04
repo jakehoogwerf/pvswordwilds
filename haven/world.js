@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { N, S, ZONES, Z, MAX_H, SKY_Y, PROFILE_COLOURS, GUARDIANS } from "./data.js";
+import { N, SCALE as K, S, ZONES, Z, MAX_H, SKY_Y, PROFILE_COLOURS, GUARDIANS } from "./data.js";
 import { idx, xz, ZONE, LAND, isOpen, zoneOpen, isSky, SHRINES, UPDRAFT, UPDRAFT_TOP, pageVisible } from "./island.js";
 
 const L = 0.5;                                   // one land level
@@ -13,7 +13,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (i, k = 0) => { let h = (i * 374761393 + k * 668265263) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const C = hex => new THREE.Color(hex);
-const PLINTH_R = 35.5;
+const PLINTH_R = 35.5 * K;
 
 const GREY = C("#B9B2C6");
 const SURF_COL = {
@@ -38,13 +38,13 @@ export class World {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.5, 600);
     this.controls = new OrbitControls(this.camera, canvas);
-    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 12, maxDistance: 95,
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 12, maxDistance: 95 * K,
       minPolarAngle: 0.38, maxPolarAngle: 1.15, rotateSpeed: 0.55, zoomSpeed: 0.9 });
     this.mats = new Map(); this.geos = new Map(); this.textureCache = new Map(); this.imgCache = new Map(); this.puffCache = new Map();
     this.timer = new THREE.Timer(); this.timer.connect(document);
     this.anims = new Map(); this.itemObjs = new Map(); this.residentObjs = new Map(); this.sightObjs = new Map(); this.remotes = new Map(); this.guardianObjs = [];
     this.tint = { col: C("#1A1033"), amt: 0, want: 0 }; this.shakeT = 0; this.focus = null; this.flight = null;
-    this.buildSky(); this.buildLights(); this.buildPlinth(); this.buildTiles(); this.buildClouds(); this.buildAmbient(); this.buildParticles(); this.buildFireflies(); this.buildCursor();
+    this.buildSky(); this.buildLights(); this.buildPlinth(); this.buildTiles(); this.buildClouds(); this.buildMist(); this.buildAmbient(); this.buildParticles(); this.buildFireflies(); this.buildCursor();
     this.syncAllItems();
     this.buildPlayer(opts.colour);
     this.placePlayer(st.player, true);
@@ -83,7 +83,7 @@ export class World {
         }`,
     }));
     this.scene.add(this.sky);
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), new THREE.MeshBasicMaterial({ map: this.canvasTex(128, 128, (g) => {
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(110 * K, 110 * K), new THREE.MeshBasicMaterial({ map: this.canvasTex(128, 128, (g) => {
       const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, "rgba(60,30,20,.45)"); gr.addColorStop(1, "rgba(60,30,20,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }), transparent: true, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = -5.4; this.scene.add(sh);
   }
@@ -102,11 +102,11 @@ export class World {
       uniforms: { t: { value: 0 }, deep: { value: C("#2E9ED6") }, shallow: { value: C("#7FE0E6") }, night: { value: 0 } },
       vertexShader: "varying vec2 vp; void main(){ vp = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
       fragmentShader: `uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform float night; varying vec2 vp;
-        void main(){ float r = length(vp); float isl = smoothstep(19., 30., r);
+        void main(){ float r = length(vp); float isl = smoothstep(${(19 * K).toFixed(1)}, ${(30 * K).toFixed(1)}, r);
           vec3 c = mix(shallow, deep, isl);
           float w = sin(vp.x*0.55 + sin(vp.y*0.35 + t*0.4)*1.6 + t*0.9) + sin(vp.y*1.9 + vp.x*0.25 - t*0.7)*0.6;
           c += smoothstep(1.15, 1.55, w) * 0.1;
-          float foam = smoothstep(0.6, 0.0, abs(r - (22.5 + sin(atan(vp.y, vp.x)*5. + t)*0.4))) * 0.0;
+          float foam = smoothstep(0.6, 0.0, abs(r - (${(22.5 * K).toFixed(1)} + sin(atan(vp.y, vp.x)*5. + t)*0.4))) * 0.0;
           float rim = smoothstep(${(R - 1.4).toFixed(1)}, ${R.toFixed(1)}, r); c = mix(c, vec3(1.), rim*0.35 + foam);
           c *= mix(1., 0.42, night);
           gl_FragColor = vec4(c, 0.92);
@@ -163,7 +163,7 @@ export class World {
     if (s === S.SAND && z === Z.dunes) col = C("#F0B86A");
     if (s === S.CLOUD) col.offsetHSL(hash(i, 3) * 0.6, 0.25 * hash(i, 4), -0.02);
     if (st.fade[i]) col.lerp(GREY, s === S.SNOW || s === S.CLOUD ? 0.35 : 0.78);
-    if (!isOpen(st, i)) col.lerp(C("#9C96A6"), 0.35).multiplyScalar(0.88);
+    if (!isOpen(st, i)) col.lerp(C("#6E6684"), 0.6).multiplyScalar(0.72);   // still under the Hush: dark, so it reads as "not yet"
     col.offsetHSL(0, 0, (v - 0.5) * 0.045);
     return col;
   }
@@ -185,7 +185,7 @@ export class World {
         this.tiles.setMatrixAt(n, m);
         const col = top ? this.surfColour(i) : C(rocky ? (k % 2 ? "#958B97" : "#7E7581") : side[k % 2]);
         if (!top && st.fade[i]) col.lerp(C("#8E8792"), 0.55);
-        if (!top && !isOpen(st, i)) col.multiplyScalar(0.85);
+        if (!top && !isOpen(st, i)) col.lerp(C("#5A5270"), 0.5).multiplyScalar(0.75);
         this.tiles.setColorAt(n, col); this.instTile[n] = i; n++;
       }
       if (s === S.WATER) {
@@ -219,7 +219,7 @@ export class World {
     for (let z = 1; z < ZONES.length; z++) {
       const grp = new THREE.Group(); grp.userData.zone = z; grp.userData.mat = m.clone();
       const tiles = []; for (let i = 0; i < N * N; i++) if (LAND[i] && ZONE[i] === z) tiles.push(i);
-      const count = z === Z.heart ? 8 : z === Z.sky ? 16 : 16;
+      const count = Math.round((z === Z.heart ? 8 : 16) * K * K);
       for (let k = 0; k < count; k++) {
         const i = tiles[Math.floor(hash(k, z * 7) * tiles.length)]; const [x, wz] = W(i);
         const puff = new THREE.Group();
@@ -236,7 +236,38 @@ export class World {
       this.scene.add(grp); this.clouds.push(grp);
     }
   }
-  openZone(z) { const grp = this.clouds[z - 1]; if (!grp || !grp.visible) return; grp.userData.leaving = performance.now(); this.tilesDirty = true; }
+  openZone(z) {
+    this.buildMist();
+    for (const [k, it] of Object.entries(this.st.items)) if (it.id === "page" && ZONE[+k] === z) this.syncItem(+k);   // its hidden pages start to twinkle
+    const grp = this.clouds[z - 1]; if (!grp || !grp.visible) return; grp.userData.leaving = performance.now(); this.tilesDirty = true;
+  }
+
+  /** A shimmering wall of Hush mist along every edge where open land meets a biome that is still asleep. */
+  buildMist() {
+    if (!this.mist) {
+      const tex = this.canvasTex(64, 128, (g, w, h) => {
+        const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, "rgba(255,255,255,.95)"); gr.addColorStop(0.45, "rgba(255,255,255,.45)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        g.globalCompositeOperation = "destination-out"; for (let k = 0; k < 7; k++) { g.fillStyle = `rgba(0,0,0,${0.25 + hash(k, 4) * 0.35})`; g.fillRect(hash(k, 5) * w, 0, 3 + hash(k, 6) * 6, h); }
+      }, "mist");
+      tex.wrapS = THREE.RepeatWrapping; this.mistTex = tex;
+      this.mist = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 2.4), new THREE.MeshBasicMaterial({ map: tex, color: "#9B6BFF", transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.8 }), N * 8);
+      this.mist.renderOrder = 2; this.mist.frustumCulled = false; this.scene.add(this.mist);
+    }
+    const st = this.st, m = new THREE.Matrix4(), q = new THREE.Quaternion(), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
+    let n = 0;
+    for (let i = 0; i < N * N && n < N * 8; i++) {
+      if (!LAND[i] || !isOpen(st, i) || isSky(i)) continue;
+      const [x, z] = xz(i);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const j = idx(x + dx, z + dz); if (!LAND[j] || isOpen(st, j) || isSky(j)) continue;
+        const [wx, wz] = W(i);
+        p.set(wx + dx / 2, Math.max(this.tileTop(i), this.tileTop(j)) + 1.2, wz + dz / 2);
+        m.compose(p, dx ? turn : q, one); this.mist.setMatrixAt(n++, m);
+      }
+    }
+    this.mist.count = n; this.mist.instanceMatrix.needsUpdate = true;
+  }
 
   // ---------- biome weather: snow, embers, spores, fog… ----------
   buildAmbient() {
@@ -245,7 +276,7 @@ export class World {
     const KIND = { spray: ["#FFFFFF", 50, 0.16], spores: ["#D4FF8A", 70, 0.14], fog: ["#E8EEF2", 26, 2.6], snow: ["#FFFFFF", 140, 0.14], embers: ["#FF9A3C", 90, 0.14], sand: ["#F7D29A", 70, 0.1], sparkle: ["#FFF6B0", 60, 0.16], petals: ["#FFB3D1", 50, 0.15] };
     ZONES.forEach((zone, z) => {
       const kind = zone.ambient; if (!kind) return;
-      const [col, n, size] = KIND[kind];
+      const [col, n0, size] = KIND[kind], n = Math.round(n0 * K * K);
       const tiles = []; for (let i = 0; i < N * N; i++) if (LAND[i] && ZONE[i] === z) tiles.push(i);
       const pos = new Float32Array(n * 3), base = [];
       for (let k = 0; k < n; k++) { const i = tiles[Math.floor(hash(k, z + 40) * tiles.length)]; const [x, y] = W(i); base.push([x + hash(k, 1) - 0.5, this.st.h[i] * L + this.lift(i), y + hash(k, 2) - 0.5, hash(k, 3) * 10]); }
@@ -263,7 +294,7 @@ export class World {
     for (let k = 0; k < 10; k++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0 })); s.userData.ph = k / 10; s.position.set(centre.x, 3, centre.z); this.scene.add(s); this.smoke.push(s); }
     void cx; void cz; void c0;
   }
-  craterCentre() { const a = Math.PI / 2 + Z.crater * (Math.PI * 2 / 7); return new THREE.Vector3(Math.cos(a) * 13, 0, Math.sin(a) * 13); }
+  craterCentre() { const a = Math.PI / 2 + Z.crater * (Math.PI * 2 / 7); return new THREE.Vector3(Math.cos(a) * 13 * K, 0, Math.sin(a) * 13 * K); }
   stepAmbient(dt, el) {
     for (const pts of this.ambient) {
       const u = pts.userData, open = zoneOpen(this.st, u.z), want = open ? (u.kind === "fog" ? 0.32 : 0.85) * (u.kind === "spores" || u.kind === "sparkle" ? 0.4 + this.night * 0.6 : 1) : 0;
@@ -296,8 +327,9 @@ export class World {
   syncItem(i) {
     const old = this.itemObjs.get(i); if (old) { this.scene.remove(old); this.itemObjs.delete(i); }
     const it = this.st.items[i]; if (!it) return;
-    if (it.id === "page" && !pageVisible(this.st, i)) return;
-    const o = this.makeItem(it, i); if (!o) return;
+    const hidden = it.id === "page" && !pageVisible(this.st, i);
+    if (hidden && !isOpen(this.st, i)) return;
+    const o = hidden ? this.pageBeacon() : this.makeItem(it, i); if (!o) return;   // a hidden page: a twinkle says "Bloom here!"
     const [x, z] = W(i); o.position.set(x, this.tileTop(i) + (it.id === "bridge" ? (this.st.surf[i] === S.LAVA ? 0.06 : 0.16) : 0), z);
     o.rotation.y = (it.r || 0) * Math.PI / 2;
     o.traverse(c => { c.userData.tile = i; });
@@ -567,6 +599,14 @@ export class World {
     const book = this.mesh(this.geo("wbook", () => new RoundedBoxGeometry(0.2, 0.26, 0.06, 2, 0.02)), M("#B0263A")); book.position.set(0.24, 0.45, 0.12); book.rotation.z = 0.3; g.add(book);
     for (const x of [-0.09, 0.09]) { const f = this.mesh(this.geo("wfoot", () => new THREE.CapsuleGeometry(0.06, 0.06, 4, 8)), M("#2E5A8A")); f.position.set(x, 0.07, 0); g.add(f); }
     g.rotation.y = 0.5;
+  }
+  /** Floats over a Lost Page that is still under grey ground or sand, so children know where to look. */
+  pageBeacon() {
+    const g = new THREE.Group();
+    const tex = this.canvasTex(64, 64, (x2) => { x2.font = "900 52px sans-serif"; x2.textAlign = "center"; x2.textBaseline = "middle"; x2.shadowColor = "#FFB300"; x2.shadowBlur = 10; x2.fillStyle = "#FFE680"; x2.fillText("✦", 32, 34); }, "hintstar");
+    const star = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    star.scale.set(1.3, 1.3, 1); g.add(star, this.glowSprite(0, 0, 0, 2.6, "#FFD23F", true));
+    g.userData.beacon = g; return g;
   }
   glowSprite(x, y, z, size, col = "#FFC46B", always = false) {
     const tex = this.canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, col + "ff"); gr.addColorStop(0.35, col + "66"); gr.addColorStop(1, col + "00"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }, "glow" + col);
@@ -947,6 +987,7 @@ export class World {
     this.sea.material.uniforms.t.value = el; this.sea.material.uniforms.night.value = this.night * 0.9;
     this.r.toneMappingExposure = lerp(1.2, 1.08, day);
     this.lavaTex.offset.set(el * 0.02, el * 0.05);
+    if (this.mist) { this.mistTex.offset.x = el * 0.05; this.mist.material.opacity = 0.62 + Math.sin(el * 1.3) * 0.16; }
     // lanterns, crystals and windows glow at night; little things move
     for (const o of this.itemObjs.values()) {
       const u = o.userData;
@@ -957,6 +998,7 @@ export class World {
       if (u.spinZ) u.spinZ.rotation.z += dt * 1.8;
       if (u.sway) o.rotation.z = Math.sin(el * 1.3 + o.position.x) * 0.025;
       if (u.flag) u.flag.scale.x = 1 + Math.sin(el * 6) * 0.15;
+      if (u.beacon) { const k = Math.sin(el * 3 + o.position.x * 1.7); o.children.forEach(c => { c.position.y = 1.6 + Math.sin(el * 2 + o.position.z) * 0.25; c.material.opacity = 0.7 + 0.3 * k; }); }
       if (u.page) { u.page.rotation.y = el * 1.4; u.page.position.y = 0.75 + Math.sin(el * 2.2 + o.position.x) * 0.1; }
       if (u.fog) o.children.forEach((c, k) => { c.position.y = 0.45 + k * 0.18 + Math.sin(el * 0.8 + k + o.position.x) * 0.06; });
       if (u.bolt) u.bolt.material.opacity = Math.sin(el * 3 + o.position.x * 7) > 0.97 ? 1 : 0;

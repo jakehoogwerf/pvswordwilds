@@ -1,7 +1,7 @@
 // The island's rules: the map, what each power does, habitats, residents, chapters,
 // Lost Pages and saving. No drawing here: world.js draws whatever this says.
 
-import { N, S, GROUND, SOIL, ZONES, Z, COST_MULT, POWERS, LEGEND_POWERS, ITEMS, OBSTACLES, HABITATS, HAB_CAPACITY, CRAFT_START, CRAFT_ORDER,
+import { N, SCALE as K, S, GROUND, SOIL, ZONES, Z, COST_MULT, POWERS, LEGEND_POWERS, ITEMS, OBSTACLES, HABITATS, HAB_CAPACITY, CRAFT_START, CRAFT_ORDER,
   START_SPARKS, MAX_H, POWER_FOR_TYPE, REQUESTS, GUARDIANS, CHAPTER_GOALS, MATH_TYPES, SPARKS_PER_PAGE } from "./data.js";
 
 export const idx = (x, z) => z * N + x;
@@ -14,14 +14,14 @@ const cheb = (a, b) => { const [ax, az] = xz(a), [bx, bz] = xz(b); return Math.m
 function seeded(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const C = (N - 1) / 2;
 const TAU = Math.PI * 2, SECT = TAU / 7;
-const radius = a => 22 + 1.6 * Math.sin(3 * a + 0.5) + 1.0 * Math.sin(5 * a + 2) + 0.6 * Math.sin(9 * a + 1);
+const radius = a => K * (22 + 1.6 * Math.sin(3 * a + 0.5) + 1.0 * Math.sin(5 * a + 2) + 0.6 * Math.sin(9 * a + 1));
 /** The middle of a ring biome (zones 0–6), at distance r from the island's centre. */
-export function zoneCentre(z, r = 13) { const a = Math.PI / 2 + z * SECT; return idx(Math.round(C + Math.cos(a) * r), Math.round(C + Math.sin(a) * r)); }
-const SKY_R = 29.4, SKY_A = [Math.PI * 1.5 - 0.43, Math.PI * 1.5, Math.PI * 1.5 + 0.43], SKY_BLOB = 3.5;
+export function zoneCentre(z, r = 13 * K) { const a = Math.PI / 2 + z * SECT; return idx(Math.round(C + Math.cos(a) * r), Math.round(C + Math.sin(a) * r)); }
+const SKY_R = 29.4 * K, SKY_A = [Math.PI * 1.5 - 0.43, Math.PI * 1.5, Math.PI * 1.5 + 0.43], SKY_BLOB = 3.5 * K;
 
 export const ZONE = new Uint8Array(N * N);       // zone index of every tile
 export const LAND = new Uint8Array(N * N);       // 1 where there is land (the island or a sky isle)
-export const SPAWN = idx(36, 51);
+export const SPAWN = idx(Math.round(C + 0.5), Math.round(C + 15.5 * K));
 export const LINKS = new Map();                  // the wind stair: ground tile <-> sky tile
 
 (function shape() {
@@ -29,7 +29,7 @@ export const LINKS = new Map();                  // the wind stair: ground tile 
     const dx = x - C, dz = z - C, r = Math.hypot(dx, dz), a = Math.atan2(dz, dx), i = idx(x, z);
     if (r < radius(a)) {
       LAND[i] = 1;
-      if (r < 5.6) { ZONE[i] = Z.heart; continue; }
+      if (r < 5.6 * K) { ZONE[i] = Z.heart; continue; }
       const wob = 0.16 * Math.sin(r * 0.42 + a * 3) + 0.08 * Math.sin(r * 1.1);
       ZONE[i] = Math.floor((((a + wob - Math.PI / 2 + SECT / 2) % TAU) + TAU) % TAU / SECT) % 7;
     }
@@ -49,7 +49,7 @@ export const LINKS = new Map();                  // the wind stair: ground tile 
 
 export const isSky = i => ZONE[i] === Z.sky;
 const polarTile = (r, a) => idx(Math.round(C + Math.cos(a) * r), Math.round(C + Math.sin(a) * r));
-export const UPDRAFT = polarTile(17.5, Math.PI * 1.5);
+export const UPDRAFT = polarTile(17.5 * K, Math.PI * 1.5);
 export const UPDRAFT_TOP = polarTile(SKY_R - 1, Math.PI * 1.5);
 LINKS.set(UPDRAFT, UPDRAFT_TOP); LINKS.set(UPDRAFT_TOP, UPDRAFT);
 
@@ -57,9 +57,9 @@ LINKS.set(UPDRAFT, UPDRAFT_TOP); LINKS.set(UPDRAFT_TOP, UPDRAFT);
 export const SHRINES = GUARDIANS.map(g => {
   if (g.zone === Z.heart) return idx(Math.round(C), Math.round(C));
   if (g.zone === Z.sky) return polarTile(SKY_R, SKY_A[0]);
-  if (g.zone === Z.crater) { const a = Math.PI / 2 + Z.crater * SECT; return polarTile(13 - 3, a); }
-  if (g.zone === Z.peaks) return zoneCentre(Z.peaks, 13);
-  return zoneCentre(g.zone, 12);
+  if (g.zone === Z.crater) { const a = Math.PI / 2 + Z.crater * SECT; return polarTile(10 * K, a); }
+  if (g.zone === Z.peaks) return zoneCentre(Z.peaks, 13 * K);
+  return zoneCentre(g.zone, 12 * K);
 });
 
 export function newIsland() {
@@ -77,15 +77,15 @@ export function newIsland() {
       case Z.beach: ht = 1; s = edge < 5.5 ? S.SAND : S.GRASS; if (edge > 1.6 && edge < 5 && n2 > 0.82) s = S.WATER; break;
       case Z.woods: ht = 1 + (n1 > 0.2 ? 1 : 0) + (n1 > 1.3 ? 1 : 0); break;
       case Z.swamp: ht = 1; s = n1 > -0.4 ? S.MUD : S.GRASS; if (n2 > 0.7 && edge > 1.5) s = S.WATER; break;
-      case Z.peaks: { const d = Math.hypot(x - pkx, z - pkz); ht = Math.max(2, Math.min(6, 2 + Math.round(4.2 * (1 - d / 11)))); s = ht >= 3 ? S.SNOW : S.ROCK; if (n2 > 0.95 && ht <= 3) s = S.ICE; break; }
+      case Z.peaks: { const d = Math.hypot(x - pkx, z - pkz); ht = Math.max(2, Math.min(6, 2 + Math.round(4.2 * (1 - d / (11 * K))))); s = ht >= 3 ? S.SNOW : S.ROCK; if (n2 > 0.95 && ht <= 3) s = S.ICE; break; }
       case Z.crater: {
         const d = Math.hypot(x - crx, z - crz);
         if (d < 2.3) { ht = 5; s = S.LAVA; }
         else if (d < 3.6) { ht = 6; s = S.BASALT; }
-        else { ht = Math.max(1, Math.min(5, 2 + Math.round(4 * (1 - (d - 3.6) / 7)))); s = n1 > 1.0 ? S.GRASS : S.BASALT; }
+        else { ht = Math.max(1, Math.min(5, 2 + Math.round(4 * (1 - (d - 3.6) / (7 * K))))); s = n1 > 1.0 ? S.GRASS : S.BASALT; }
         // three lava rivers run down the slopes
         const ang = Math.atan2(z - crz, x - crx);
-        if (d >= 3.6 && d < 8.5 && [0.4, 2.5, 4.4].some(b => Math.abs(Math.atan2(Math.sin(ang - b), Math.cos(ang - b))) * d < 0.55)) s = S.LAVA;
+        if (d >= 3.6 && d < 8.5 * K && [0.4, 2.5, 4.4].some(b => Math.abs(Math.atan2(Math.sin(ang - b), Math.cos(ang - b))) * d < 0.55)) s = S.LAVA;
         break;
       }
       case Z.dunes: ht = 1 + Math.round((Math.sin(x * 0.42 + z * 0.18) + 1) * 0.9); s = S.DUNE; if (n2 > 0.95) s = S.WATER; break;
@@ -150,7 +150,7 @@ export function newIsland() {
   const taken = [...SHRINES, UPDRAFT, UPDRAFT_TOP, SPAWN];
   for (let zn = 0; zn < 8; zn++) {
     const chosen = [];
-    for (const [rmin, rmax, gap, strict] of [[7, 19.5, 5, true], [6, 20, 4, false], [5, 21, 3, false]]) {
+    for (const [rmin, rmax, gap, strict] of [[7 * K, 19.5 * K, 5, true], [6 * K, 20 * K, 4, false], [5 * K, 21 * K, 3, false]]) {
       const cands = [];
       for (let i = 0; i < N * N; i++) {
         if (!LAND[i] || ZONE[i] !== zn) continue;
@@ -204,8 +204,19 @@ const KEY = pid => "wordwilds:haven2:" + pid;
 export function load(pid) {
   try {
     const raw = localStorage.getItem(KEY(pid)); if (!raw) return null;
-    const st = unpack(JSON.parse(raw)); addChest(st.items); return st;   // islands saved before the chest existed get one
+    const st = unpack(JSON.parse(raw)); addChest(st.items);   // islands saved before the chest existed get one
+    return st.surf.length === N * N ? st : resize(st);
   } catch (e) { return null; }
+}
+/** An island saved on the smaller map: a fresh bigger map that keeps the player's progress.
+ *  Creatures move to camp (their habitats were on the old map); woken biomes stay woken. */
+function resize(old) {
+  const st = newIsland();
+  for (const k of ["sparks", "known", "craftOpen", "awake", "pages", "trials", "discovered", "seen", "stats", "clock", "intro", "ended"]) if (old[k] !== undefined) st[k] = old[k];
+  for (const [id, r] of Object.entries(old.residents || {})) st.residents[id] = r.legend ? r : { ...r, hab: null, hut: null };
+  for (const [k, it] of Object.entries(st.items)) if (it.id === "page" && st.pages[pageKey(it.z, it.n)]) delete st.items[k];
+  for (let i = 0; i < N * N; i++) if (LAND[i] && st.awake[ZONE[i]]) st.fade[i] = 0;
+  return st;
 }
 // The Friendship Chest south of camp: it opens only when two explorers stand on its two pads at once.
 const [CX, CZ] = xz(SPAWN);

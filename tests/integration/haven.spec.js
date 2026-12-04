@@ -16,9 +16,11 @@ async function newPlayerThenHaven(page, name = 'Ava', query = '') {
 // Clicks through the prologue and Keeper Wren's first chapter card, until no card is left open.
 async function skipIntro(page) {
   const modal = page.locator('#modal'), next = page.locator('#modal .btn.next');
-  for (let i = 0; i < 20; i++) {
-    if (await modal.isVisible()) { await next.first().click(); continue; }
-    try { await modal.waitFor({ state: 'visible', timeout: 4000 }); } catch { return; }   // Wren's card follows the prologue
+  for (let i = 0; i < 40; i++) {
+    if (await modal.isVisible()) { await next.first().click().catch(() => {}); continue; }
+    const shown = await page.evaluate(() => window.__haven.st.seen.ch0);   // Wren's chapter card, which follows the prologue, has been opened
+    await page.waitForTimeout(shown ? 1500 : 500);
+    if (shown && !(await modal.isVisible())) return;
   }
 }
 // Tells the island's questions to use one the test knows the answer to.
@@ -35,7 +37,7 @@ async function finishChapterOne(page) {
     const H = window.__haven, st = H.st, I = H.I;
     for (let i = 0; i < st.fade.length; i++) if (I.ZONE[i] === 0) st.fade[i] = 0;
     for (let n = 0; n < 3; n++) st.pages[I.pageKey(0, n)] = true;
-    st.habitats.push({ id: 'flowerbed', x: 36, z: 47, res: [], sight: null }, { id: 'grove', x: 33, z: 47, res: [], sight: null });
+    const [sx, sz] = I.xz(I.SPAWN); st.habitats.push({ id: 'flowerbed', x: sx, z: sz - 4, res: [], sight: null }, { id: 'grove', x: sx - 3, z: sz - 4, res: [], sight: null });
     for (const s of H.B.species.filter(s => s.stage === 1 && !['legend', 'mega'].includes(s.type)).slice(0, 2)) I.moveIn(st, s, { hab: 0 });
     H.world.rebuildTiles(); H.world.syncAllItems();
     await H.afterChange([]);
@@ -159,7 +161,7 @@ test('a Lost Page is read, answered and kept in the journal', async ({ page }) =
     return +Object.keys(st.items).find(k => st.items[k].id === 'page' && st.items[k].z === 0 && st.items[k].n === 0);
   });
   await page.evaluate(t => window.__haven.world.opts.onTap({ kind: 'tile', tile: t }), tile);   // walk there and pick it up
-  await expect(page.locator('#modal .parch')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('#modal .parch')).toBeVisible({ timeout: 90_000 });   // a 16-step walk on the bigger island
   const right = await page.evaluate(async () => (await import('./haven/story.js')).PAGES[0][0].q[1]);
   const wrong = page.locator('#modal .ans').filter({ hasNotText: right }).first();
   await wrong.click();
@@ -227,6 +229,21 @@ test('the island is saved and comes back after a reload', async ({ page }) => {
   const st = await page.evaluate(t => ({ sparks: window.__haven.st.sparks, fade: window.__haven.st.fade[t], intro: window.__haven.st.intro }), tile);
   expect(st).toEqual({ sparks: 19, fade: 0, intro: true });
   await expect(page.locator('#modal')).toBeHidden();
+});
+
+test('an island saved on the old smaller map keeps its progress on the bigger one', async ({ page }) => {
+  await newPlayerThenHaven(page);
+  await page.evaluate(() => {   // a save from before the island grew: 72 × 72 tiles
+    const H = window.__haven, pid = localStorage.getItem('wordwilds:activeProfile').replace(/"/g, ''), old = 72 * 72;
+    const save = { ...H.I.pack(H.st), surf: '1'.repeat(old), h: '1'.repeat(old), fade: '1'.repeat(old), items: {}, habitats: [{ id: 'flowerbed', x: 36, z: 47, res: ['x'], sight: null }],
+      sparks: 77, pages: { '0-0': true }, intro: true, residents: { x: { hab: 0, hut: null, shiny: false, hearts: 2, req: null } } };
+    localStorage.setItem('wordwilds:haven2:' + pid, JSON.stringify(save));
+    localStorage.setItem = () => {};   // so leaving the page doesn't save over it
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.__haven, null, { timeout: 90_000 });
+  const st = await page.evaluate(() => { const st = window.__haven.st; return { tiles: st.surf.length, sparks: st.sparks, page: st.pages['0-0'], pageStillOnMap: Object.values(st.items).some(v => v.id === 'page' && v.z === 0 && v.n === 0), res: st.residents.x }; });
+  expect(st).toEqual({ tiles: 94 * 94, sparks: 77, page: true, pageStillOnMap: false, res: { hab: null, hut: null, shiny: false, hearts: 2, req: null } });
 });
 
 test('a friend visits: they join with the code, help with their own sparks and sign the book', async ({ browser }) => {
