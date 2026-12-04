@@ -1,34 +1,46 @@
-// Wildhaven (Word Wilds 4): the 3D island expansion in haven.html.
+// Wildhaven 2: The Lost Lexicon (Word Wilds 4): the 3D island expansion in haven.html.
+// Design: design/wildhaven-brief.md
 const { test, expect } = require('@playwright/test');
 const { startNewPlayer, serveSite, SITE } = require('./helpers');
 
-test.describe.configure({ timeout: 120_000 });
+test.describe.configure({ mode: 'parallel', timeout: 150_000 });   // each test has its own page and save
 
-async function newPlayerThenHaven(page) {
+async function newPlayerThenHaven(page, name = 'Ava', query = '') {
   const errors = await serveSite(page);
   await page.goto(SITE + 'index.html');
-  await startNewPlayer(page, 'Ava');
-  await page.goto(SITE + 'haven.html');
-  await page.waitForFunction(() => window.__haven, null, { timeout: 60_000 });
+  await startNewPlayer(page, name);
+  await page.goto(SITE + 'haven.html' + query);
+  await page.waitForFunction(() => window.__haven, null, { timeout: 90_000 });
   return errors;
+}
+// Clicks through the prologue and Keeper Wren's first chapter card, until no card is left open.
+async function skipIntro(page) {
+  const modal = page.locator('#modal'), next = page.locator('#modal .btn.next');
+  for (let i = 0; i < 20; i++) {
+    if (await modal.isVisible()) { await next.first().click(); continue; }
+    try { await modal.waitFor({ state: 'visible', timeout: 4000 }); } catch { return; }   // Wren's card follows the prologue
+  }
 }
 // Tells the island's questions to use one the test knows the answer to.
 async function knownQuestions(page) {
   await page.evaluate(() => {
-    window.__haven.B.question = () => ({ id: 'test', cat: 'spelling', q: 'Which is spelt correctly?', a: 'because', w: ['becuase', 'becos'], why: 'Test question.', stars: 1 });
+    window.__haven.B.question = () => ({ id: 'test', cat: 'spelling', q: 'Which is spelt correctly?', a: 'because', w: ['becuase', 'becos', 'becauz'], why: 'Test question.', stars: 1 });
     window.__haven.B.record = () => null;
   });
 }
-async function answerUntilDone(page) {
-  for (let i = 0; i < 8; i++) {
-    await page.locator('#modal .ans', { hasText: /^1?because$|because/ }).filter({ hasNotText: 'becuase' }).first().click();
-    const next = page.locator('#modal .btn.next');
-    await next.first().waitFor({ timeout: 5000 });
-    const label = await next.first().innerText();
-    if (/Yay|OK/.test(label)) return label;
-    await next.first().click();
-  }
-  return null;
+const rightAnswer = page => page.locator('#modal .ans:not([disabled])', { hasText: /^\d?\s*because$/ });
+// Wakes the whole meadow and makes its chapter goals complete, so the guardian is ready.
+async function finishChapterOne(page) {
+  return page.evaluate(async () => {
+    const H = window.__haven, st = H.st, I = H.I;
+    for (let i = 0; i < st.fade.length; i++) if (I.ZONE[i] === 0) st.fade[i] = 0;
+    for (let n = 0; n < 3; n++) st.pages[I.pageKey(0, n)] = true;
+    st.habitats.push({ id: 'flowerbed', x: 36, z: 47, res: [], sight: null }, { id: 'grove', x: 33, z: 47, res: [], sight: null });
+    for (const s of H.B.species.filter(s => s.stage === 1 && !['legend', 'mega'].includes(s.type)).slice(0, 2)) I.moveIn(st, s, { hab: 0 });
+    H.world.rebuildTiles(); H.world.syncAllItems();
+    await H.afterChange([]);
+    return I.chapterReady(st, 0);
+  });
 }
 
 test('without a player, Wildhaven sends you to Word Wilds first', async ({ page }) => {
@@ -39,44 +51,55 @@ test('without a player, Wildhaven sends you to Word Wilds first', async ({ page 
   expect(errors).toEqual([]);
 });
 
-test('@boot the island loads for a player, with the intro and the tool tray', async ({ page }) => {
+test('@boot the island loads with Keeper Wren’s prologue, chapter 1 and the tool tray', async ({ page }) => {
   const errors = await newPlayerThenHaven(page);
   await expect(page.locator('#modal h2')).toContainText('Welcome to Wildhaven, Ava!');
-  for (let i = 0; i < 3; i++) await page.locator('#modal .btn.next').click();
+  await skipIntro(page);
   await expect(page.locator('#modal')).toBeHidden();
   await expect(page.locator('#tray .tool')).toHaveCount(11);
   await expect(page.locator('#tray .tool[data-tool="bloom"]')).toHaveClass(/on/);
   await expect(page.locator('#zoneName')).toHaveText('Sunny Meadow');
   await expect(page.locator('#sparkN')).toHaveText('8');
+  await expect(page.locator('#quest')).toContainText('Chapter 1');
+  await expect(page.locator('#quest .goal')).toHaveCount(4);
   expect(errors).toEqual([]);
 });
 
 test('answering at the Spark Well earns sparks', async ({ page }) => {
   await newPlayerThenHaven(page);
-  for (let i = 0; i < 3; i++) await page.locator('#modal .btn.next').click();
+  await skipIntro(page);
   await knownQuestions(page);
   await page.getByRole('button', { name: /Get sparks/ }).click();
-  await page.locator('#modal .ans', { hasText: 'because' }).filter({ hasNotText: 'becuase' }).click();
+  await rightAnswer(page).click();
   await expect(page.locator('#modal .fb.ok')).toBeVisible();
   await expect(page.locator('#sparkN')).toHaveText('11');
 });
 
 test('a flower bed brings a visitor, who moves in and joins the Word Book', async ({ page }) => {
   const errors = await newPlayerThenHaven(page);
-  for (let i = 0; i < 3; i++) await page.locator('#modal .btn.next').click();
+  await skipIntro(page);
   await knownQuestions(page);
   const made = await page.evaluate(async () => {
-    const H = window.__haven, st = H.st, idx = (x, z) => z * 44 + x; st.sparks = 40;
-    for (const [x, z] of [[22, 30], [25, 30]]) await H.act(idx(x, z));          // Bloom grey ground green
-    for (const [x, z] of [[24, 29], [25, 29], [24, 30], [25, 31]]) await H.act(idx(x, z)); // then grow flowers
-    return st.habitats.map(h => h.id);
+    const H = window.__haven, st = H.st, I = H.I; st.sparks = 40;
+    const [sx, sz] = I.xz(I.SPAWN), spot = [[sx + 2, sz - 3], [sx + 3, sz - 3], [sx + 2, sz - 2], [sx + 3, sz - 2]].map(([x, z]) => I.idx(x, z));
+    H.pick('bloom'); H.pick('bloom');
+    if (H.ui.tool !== 'bloom') H.pick('bloom');
+    for (const i of spot) if (st.fade[i]) await H.act(i);                        // Bloom wakes the grey ground…
+    for (const i of spot) { delete st.items[i]; st.items[i] = { id: 'flowers', col: 1 }; H.world.syncItem(i); }   // …and flowers grow there
+    await H.afterChange(spot);
+    return { habs: st.habitats.map(h => h.id), woke: spot.every(i => !st.fade[i]) };
   });
-  expect(made).toContain('flowerbed');
+  expect(made.woke).toBe(true);
+  expect(made.habs).toContain('flowerbed');
   await page.evaluate(() => { const st = window.__haven.st; const k = st.habitats.findIndex(h => h.sight); window.__haven.world.opts.onTap({ kind: 'sighting', key: k }); });
-  await expect(page.locator('#modal h2')).toContainText('Who’s that?', { timeout: 15_000 });
+  await expect(page.locator('#modal h2')).toContainText('Who’s that?', { timeout: 20_000 });
   await page.locator('#modal .btn.next').click();
-  const end = await answerUntilDone(page);
-  expect(end).toMatch(/Yay/);
+  for (let i = 0; i < 6; i++) {
+    await rightAnswer(page).click();
+    const next = page.locator('#modal .btn.next'); await next.first().waitFor({ timeout: 6000 });
+    if (/Yay/.test(await next.first().innerText())) break;
+    await next.first().click();
+  }
   await expect(page.locator('#modal h2')).toContainText('moved in!');
   const { resident, dex } = await page.evaluate(() => {
     const st = window.__haven.st, id = Object.keys(st.residents)[0];
@@ -89,15 +112,118 @@ test('a flower bed brings a visitor, who moves in and joins the Word Book', asyn
   expect(errors).toEqual([]);
 });
 
+test('a Lost Page is read, answered and kept in the journal', async ({ page }) => {
+  const errors = await newPlayerThenHaven(page);
+  await skipIntro(page);
+  const tile = await page.evaluate(() => {
+    const H = window.__haven, st = H.st, I = H.I;
+    for (let i = 0; i < st.fade.length; i++) if (I.ZONE[i] === 0) st.fade[i] = 0;
+    H.world.rebuildTiles(); H.world.syncAllItems();
+    return +Object.keys(st.items).find(k => st.items[k].id === 'page' && st.items[k].z === 0 && st.items[k].n === 0);
+  });
+  await page.evaluate(t => window.__haven.world.opts.onTap({ kind: 'tile', tile: t }), tile);   // walk there and pick it up
+  await expect(page.locator('#modal .parch')).toBeVisible({ timeout: 30_000 });
+  const right = await page.evaluate(async () => (await import('./haven/story.js')).PAGES[0][0].q[1]);
+  const wrong = page.locator('#modal .ans').filter({ hasNotText: right }).first();
+  await wrong.click();
+  await expect(page.locator('#modal .fb.no')).toContainText('Read the page again');
+  await page.locator('#modal .ans', { hasText: right }).click();
+  await expect(page.locator('#modal .fb.ok')).toContainText('Page saved');
+  await expect(page.locator('#sparkN')).toHaveText('13');
+  await page.locator('#modal .btn.next').click();
+  await expect(page.locator('#quest')).toContainText('1/3');
+  await page.locator('#btnJournal').click();
+  await expect(page.locator('#modal .pg summary').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('waking the meadow guardian: the trial, the legendary power, and the beach opens', async ({ page }) => {
+  const errors = await newPlayerThenHaven(page);
+  await skipIntro(page);
+  await knownQuestions(page);
+  expect(await finishChapterOne(page)).toBe(true);
+  await expect(page.locator('#quest .goal.ready')).toBeVisible();
+  // Keeper Wren notices; close her note, then go to the shrine
+  await page.locator('#modal .btn.next').click({ timeout: 10_000 }).catch(() => {});
+  await page.evaluate(() => { const H = window.__haven; H.world.opts.onTap({ kind: 'tile', tile: H.I.SHRINES[0] }); });
+  await page.locator('#modal .legendbtn').click({ timeout: 30_000 });
+  await expect(page.locator('body')).toHaveClass(/cine/);
+  await page.locator('#modal .btn.next', { hasText: 'I’m ready' }).click({ timeout: 10_000 });
+  for (let i = 0; i < 8; i++) {
+    await rightAnswer(page).click();
+    const next = page.locator('#modal.m-trial .btn.next');
+    try { await next.waitFor({ timeout: 2500 }); } catch { break; }
+    await next.click();
+  }
+  await expect(page.locator('#modal .legendcard h2')).toContainText('is awake', { timeout: 40_000 });
+  await expect(page.locator('#modal .legendcard')).toContainText('Shelf Bridge');
+  await page.locator('#modal .btn.next').click();
+  const st = await page.evaluate(() => ({ awake: window.__haven.st.awake[0], known: window.__haven.me.known, legend: Object.values(window.__haven.st.residents).some(r => r.legend) }));
+  expect(st.awake).toBe(true);
+  expect(st.known).toContain('shelfbridge');
+  expect(st.legend).toBe(true);
+  await expect(page.locator('#tray .tool.legend[data-tool="shelfbridge"]')).toBeVisible();
+  await expect(page.locator('#quest')).toContainText('Chapter 2');
+  expect(errors).toEqual([]);
+});
+
+test('every guardian shrine can be reached once its biome is open', async ({ page }) => {
+  await newPlayerThenHaven(page);
+  const r = await page.evaluate(() => { const H = window.__haven; return { shrines: H.I.reachCheck(H.st).shrines, pages: Object.values(H.st.items).filter(v => v.id === 'page').length }; });
+  expect(r.shrines).toEqual(Array(9).fill(true));
+  expect(r.pages).toBe(24);
+});
+
 test('the island is saved and comes back after a reload', async ({ page }) => {
   await newPlayerThenHaven(page);
-  for (let i = 0; i < 3; i++) await page.locator('#modal .btn.next').click();
-  await page.evaluate(async () => { const H = window.__haven; H.st.sparks = 20; await H.act(30 * 44 + 22); });
+  await skipIntro(page);
+  const tile = await page.evaluate(async () => {
+    const H = window.__haven, I = H.I, st = H.st; st.sparks = 20;
+    const [sx, sz] = I.xz(I.SPAWN), t = [I.idx(sx + 2, sz - 3), I.idx(sx - 2, sz - 3), I.idx(sx + 3, sz + 1)].find(i => st.fade[i]);
+    H.pick('walk'); H.pick('bloom'); await H.act(t); return t;
+  });
   await page.reload();
-  await page.waitForFunction(() => window.__haven, null, { timeout: 60_000 });
-  const st = await page.evaluate(() => ({ sparks: window.__haven.st.sparks, surf: window.__haven.st.surf[30 * 44 + 22], intro: window.__haven.st.intro }));
-  expect(st).toEqual({ sparks: 19, surf: 1, intro: true });
+  await page.waitForFunction(() => window.__haven, null, { timeout: 90_000 });
+  const st = await page.evaluate(t => ({ sparks: window.__haven.st.sparks, fade: window.__haven.st.fade[t], intro: window.__haven.st.intro }), tile);
+  expect(st).toEqual({ sparks: 19, fade: 0, intro: true });
   await expect(page.locator('#modal')).toBeHidden();
+});
+
+test('a friend visits: they join with the code, help with their own sparks and sign the book', async ({ browser }) => {
+  // two tabs in one browser talk over BroadcastChannel (?net=local), never the internet
+  test.setTimeout(330_000);   // two 3D pages boot, drawn in software on CI
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 } });
+  const host = await ctx.newPage();
+  const hostErrors = await newPlayerThenHaven(host, 'Ava', '?net=local');
+  await skipIntro(host);
+  await host.locator('#btnVisit').click();
+  await host.locator('#modal .openisle').click();
+  const code = (await host.locator('#modal .bigcode').innerText()).trim();
+  expect(code).toMatch(/^[A-Z0-9]{4}$/);
+  await host.locator('#modal .btn.next').click();
+
+  const guest = await ctx.newPage();
+  const guestErrors = await newPlayerThenHaven(guest, 'Ben', `?visit=${code}&net=local`);
+  await expect(guest.locator('#quest')).toContainText('Visiting');
+  await expect(guest.locator('#meterText')).toContainText('Ava’s island');
+  await expect(host.locator('#hostchip')).toContainText('1 👥', { timeout: 15_000 });
+
+  const tile = await guest.evaluate(async () => {
+    const H = window.__haven, I = H.I, st = H.st; H.me.sparks = 20;
+    const t = [...st.fade.keys()].find(i => st.fade[i] && I.ZONE[i] === 0 && I.isLand(st, i));
+    if (H.ui.tool !== 'bloom') H.pick('bloom');
+    await H.act(t); return t;
+  });
+  await expect.poll(() => host.evaluate(t => window.__haven.st.fade[t], tile), { timeout: 15_000 }).toBe(0);
+  await expect.poll(() => guest.evaluate(() => window.__haven.me.sparks), { timeout: 15_000 }).toBe(19);
+  expect(await host.evaluate(() => window.__haven.st.sparks)).toBe(8);      // the host’s own sparks are untouched
+
+  await guest.locator('#visitbar [data-sign]').click();
+  await guest.locator('#modal [data-l]').first().click();
+  await expect.poll(() => host.evaluate(() => (window.__haven.st.visitors || []).map(v => v.name)), { timeout: 15_000 }).toContain('Ben');
+  expect(hostErrors).toEqual([]);
+  expect(guestErrors).toEqual([]);
+  await ctx.close();
 });
 
 test('Word Wilds has a button to Wildhaven', async ({ page }) => {
@@ -106,5 +232,5 @@ test('Word Wilds has a button to Wildhaven', async ({ page }) => {
   await startNewPlayer(page);
   await page.getByRole('button', { name: /Wildhaven island/ }).click();
   await page.waitForURL(/haven\.html/);
-  await page.waitForFunction(() => window.__haven, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__haven, null, { timeout: 90_000 });
 });

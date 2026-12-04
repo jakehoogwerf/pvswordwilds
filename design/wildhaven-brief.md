@@ -1,9 +1,11 @@
-# Game Brief: Word Wilds 4 — Wildhaven
+# Game Brief: Word Wilds 4 — Wildhaven 2: The Lost Lexicon
 
 ## In your words
 "My aim is to add an expansion to this which will be like pokemon pokopia but for my creatures etc. I'm okay with a big visual step up from the 8bit style also."
 
 Answers to the setup questions (2026-12-04): visual style **3D toy diorama**; learning **answers fuel everything**; connection **separate page, shared save**; first version **bigger** (several biomes, 30+ creatures, houses and decorating from the start).
+
+**v2 request (2026-12-04):** "joinable worlds", and from the wishlist: rich in story and depth so it lasts and students can't rush it; no more "game board piece" creatures; legendaries that feel legendary; varied environments, not just green land. Answers: **visit a friend's island** live with a room code; creatures as **chunky vinyl toys**; length **about a term**; biomes **beach, forest, snowy peaks, volcano and lava, sky islands, swamp, desert**; pace **no daily limit**; no save migration (nobody has played v1 yet).
 
 **Pitch:** Wildhaven Isle has gone quiet and grey: every right answer gives you Word Sparks to bring it back to life, build habitats, and welcome your creatures home.
 
@@ -18,7 +20,7 @@ Answers to the setup questions (2026-12-04): visual style **3D toy diorama**; le
 **Intent:** soft or no failure *(you said: cozy, like Pokopia)*
 
 ## Look and references
-- Look: a floating toy diorama island: chunky soft-bevelled tile blocks in warm, saturated colour, with faded grey where the Hush still holds; the creatures stand on it as die-cut paper standees of their existing Word Wilds art (white sticker border, wooden base), so they stay exactly recognisable. UI is a scrapbook field journal: kraft paper, sticker buttons, washi tape. Day and night cycle, glowing lanterns, fireflies. *(provisional)*
+- Look: a toy diorama island on a round plinth: chunky soft-bevelled tile blocks in warm, saturated colour per biome, faded grey where the Hush still holds, and clouds over biomes not yet woken. Creatures are **chunky vinyl toys** built from their Word Wilds art: the outline is traced, smoothed and puffed out into a glossy 3D figure, so they stay exactly recognisable. Guardians wait as stone statues until woken, then glow with an aura. UI is a scrapbook field journal: kraft paper, sticker buttons, washi tape. Day and night cycle, glowing lanterns, fireflies. *(provisional)*
 - References: Pokémon Pokopia (genre: restore the land, build habitats, creatures move in) *(you said)*.
 - View: 3D · Camera: angled three-quarter view that follows the player, with rotate and zoom.
 
@@ -35,11 +37,18 @@ No losing. A missed question shows the right answer and why, and gives no sparks
 - New residents teach powers and unlock furniture → bigger builds, new zones
 
 ## Goal & fail state
-- Goal: restore all four zones (Sunny Meadow, Lagoon Shore, Whisperwood, Number Peaks) and wake the legendary creature at the Heart Grove. A session feels complete when a new creature moves in.
-- Fail: none.
+- Goal: the story. Keeper Wren of the Lighthouse Library asks you to bring the Great Lexicon home. Eight biomes in a ring, then the Heart: Sunny Meadow → Driftwood Beach → Whisperwood → Mirewood Swamp → Frostpeak → Ember Crater → Sunscorch Dunes → Skyreach Isles → the Heart Grove.
+- Each chapter: wake 60% of the biome (75% for the Heart), make 2 habitats there, have 2–3 creatures living there, and find its 3 Lost Pages. Each page is a short story passage with a reading question; most pages sit behind a puzzle that needs the previous guardian's legendary power (book bridges over water, ink through fog, a song through thorns, moonsteps up pillars, and so on).
+- Then the **Guardian Trial**: a cinematic quiz at the shrine (8–12 questions, 5–9 right needed). Runes break on right answers; the guardian roars and the camera shakes on wrong ones. Winning wakes the guardian (a legendary resident), sends a wave of colour across the biome, flies a lap of the island, teaches a legendary power, joins the Word Book and opens the next biome. Losing costs nothing but a 10-spark retry.
+- The ninth guardian, Everwyrm, ends the story; the island stays open to keep building.
+- Fail: none. Length: about a term (9 chapters, 24 pages, 9 trials) with no daily cap.
 
 ## Features
-- [ ] 3D island with 4 zones + Heart Grove, faded and restored tiles, day/night
+- [x] 3D island with 8 biomes in a ring + the Heart Grove; sky isles reached by a wind stair; lava, snow, ice, mud, dunes, clouds; per-biome trees, water and weather
+- [x] Story: prologue, 9 chapters with goals, Keeper Wren, 24 Lost Pages with reading questions, ending
+- [x] 9 Guardian Trials, each teaching a legendary power (Shelf Bridge, Ink Tide, Dawnsong, Starstep, Tri-Bridge, Dig Engine, Sunburst, Wordfall, Rainbow)
+- [x] Chunky vinyl-toy creatures and guardians
+- [x] Visit a friend's island live with a 4-letter code: walk together, use your own sparks and powers on their island (the host's game checks every change), emotes, a Visitors' Book
 - [ ] Word Sparks from adaptive questions (the main game's bank, progress and teacher topics)
 - [ ] 8 powers taught by creature types (Bloom, Splash, Sprout, Stonework, Shape, Glow, Craft, Count)
 - [ ] 13 habitats from combinations of tiles and items; creatures visit and are befriended with questions
@@ -61,12 +70,13 @@ No losing. A missed question shows the right answer and why, and gives no sparks
 - Copying Pokopia's characters, places or look: this is Word Wilds' own world *(guessed)*
 
 ## Out of scope
-- Online play in Wildhaven (the main game's online features stay as they are)
+- Trading or battling inside Wildhaven; visits change only the host's island, and nothing is stored online
 
-## Build order
+## Build order (v1 done; v2 below)
 1. The island, walking, sparks, Bloom, and the first habitat with a creature moving in
 2. All powers, crafting, huts, the rest of the habitats
 3. Zones, requests, Heart Grove, polish
+4. v2: biomes ring, story and pages, guardian trials and legendary powers, vinyl creatures, island visits
 
 ---
 **Who it's for / what they feel:** Pre-primary to Year 6 students in one class; calm pride in an island that is theirs.

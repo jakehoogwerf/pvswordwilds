@@ -22,5 +22,9 @@ checked by hand.
 - ✅ Bloom, flowers → Flower Bed → visitor befriended → moves in → in the Word Book
 - ✅ The island is saved per player
 - ✅ Huts: build, add 2 furniture, invite a Word Book creature (checked by hand with a Playwright probe)
-- ⬜ Zones open at 40% of the zone before; clouds leave
+- ✅ A Lost Page: wrong answer asks you to reread, right answer saves it (+5 sparks) and shows in the journal
+- ✅ Guardian Trial: chapter goals done → shrine → trial → legendary power, legend resident, next biome opens
+- ✅ All 9 shrines reachable once their biome is open; 24 pages placed
+- ✅ Visiting: open island → code → friend joins → their Bloom changes the host's island and costs their sparks → Visitors' Book (two tabs, `?net=local`)
+- ⬜ Visiting over the internet between two devices (needs the class's Supabase settings in `online-config.js`)
 - ⬜ Plays smoothly on the class's slowest device (Chromebook / iPad)
