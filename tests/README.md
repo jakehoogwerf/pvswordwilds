@@ -28,10 +28,14 @@ GitHub Actions runs `npm test` on every push to `main` and every pull request
 | save survives reload | the new profile is still there after a page reload |
 | main menus | Word Book, Team, Quests and Bag open and return to the map |
 | Wildhaven: no player | `haven.html` with no player sends you to Word Wilds first |
-| `@boot` Wildhaven loads | the 3D island, intro, tool tray, zone and sparks for a new player |
+| `@boot` Wildhaven loads | the 3D island, Keeper Wren's prologue, chapter 1 goals, tool tray, zone and sparks for a new player |
 | Wildhaven: Spark Well | a right answer gives 3 sparks |
 | Wildhaven: flower bed | Bloom + flowers make a habitat; the visitor is befriended, moves in and is added to the main game's Word Book |
+| Wildhaven: Lost Page | read a page, a wrong answer asks you to reread, the right one saves it and earns 5 sparks |
+| Wildhaven: Guardian Trial | finishing chapter 1 readies Catalogue; winning the trial teaches Shelf Bridge and opens the beach |
+| Wildhaven: reachability | every guardian shrine can be walked to, and all 24 Lost Pages are placed |
 | Wildhaven: saving | the island comes back after a reload |
+| Wildhaven: visiting | two tabs (`?net=local`): a friend joins with the code, blooms the host's ground with their own sparks and signs the Visitors' Book |
 | Wildhaven button | the main game's world menu opens Wildhaven |
 
 Wildhaven reads the main game's code from `index.html`, so it only runs from a web

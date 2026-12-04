@@ -102,6 +102,11 @@ export async function connect() {
       })()`);
     },
 
+    /** The class's online settings (from online-config.js or the teacher settings), or null. */
+    onlineConfig() {
+      return run(`(() => { try { const c = netCfg(); return c ? { u: c.u, k: c.k } : null; } catch (e) { return null; } })()`);
+    },
+
     mathTypes: MATH_TYPES,
   };
   return api;

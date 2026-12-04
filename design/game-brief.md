@@ -62,7 +62,7 @@ A wild creature needs 2–6 right answers within a limited number of tries, set 
 - [x] Teacher settings: topics on/off, gentle mode, auto-read, custom word lists ("Teacher’s Garden") — `showSettings` `index.html:7079`
 - [x] Online (Supabase): rooms, trading, player-versus-player battles, class dashboard with class code and PIN — `index.html:8727-9268`
 - [x] Multiple player profiles per device, save codes, chiptune music and sound effects, light/dark theme, reduced-motion support
-- [ ] Expansion 4: Wildhaven, a 3D island-restoration and habitat game on its own page (`haven.html`), sharing each player's save — see `design/wildhaven-brief.md`
+- [x] Expansion 4: Wildhaven 2: The Lost Lexicon, a 3D island story with 9 biomes, guardian trials and live island visits on its own page (`haven.html`), sharing each player's save — see `design/wildhaven-brief.md`
 
 ## Your systems
 - question engine · in the slice *(guessed)*
