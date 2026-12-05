@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { N, SCALE as K, S, ZONES, Z, MAX_H, SKY_Y, PROFILE_COLOURS, GUARDIANS } from "./data.js";
 import { idx, xz, ZONE, LAND, isOpen, zoneOpen, isSky, SHRINES, UPDRAFT, UPDRAFT_TOP, pageVisible } from "./island.js";
 
@@ -28,6 +29,13 @@ const HUT_COLS = ["#E8604C", "#3F6FD8", "#3FA34F", "#F2A93B"];
 const CRYSTAL_COLS = ["#2EC4B6", "#9B5DE5", "#F15BB5", "#FEE440"];
 const NO_SHADOW = new Set(["wilt", "thorns", "bramble", "flowers", "stump", "fogbank", "dunepile", "stormcloud"]);   // tiny or misty: real shadows cost more than they show
 const RAINBOW = ["#FF4D4D", "#FF9F1C", "#FFE14D", "#4CD964", "#36B5FF", "#5B6CFF", "#B45BFF"];
+
+// The explorer: Word Wilds' young wizard, modelled in Blender from the game's own sprite (haven/models/wizard.glb).
+let HERO = null;
+/** Loads the explorer model once; if it cannot load, explorers keep the simple built-in figure. */
+export async function loadHero() {
+  try { HERO = (await new GLTFLoader().loadAsync("haven/models/wizard.glb")).scene; } catch (e) { HERO = null; }
+}
 
 export class World {
   constructor(canvas, st, opts) {
@@ -987,6 +995,7 @@ export class World {
   // ---------- the player, their buddy, and friends visiting ----------
   chibi(colour) {
     const col = PROFILE_COLOURS[colour] || colour || "#3E5BD8";
+    if (HERO) return this.wizard(col);
     const p = new THREE.Group(), M = c => this.mat(c);
     const body = this.mesh(this.geo("pbody", () => new THREE.CapsuleGeometry(0.2, 0.22, 4, 12)), M(col)); body.position.y = 0.36; p.add(body);
     const belt = this.mesh(this.geo("pbelt", () => new THREE.CylinderGeometry(0.215, 0.215, 0.06, 16)), M("#4A3B52")); belt.position.y = 0.32; p.add(belt);
@@ -999,11 +1008,28 @@ export class World {
     p.parts = { hat, brim, bag, col };
     return p;
   }
+  /** The wizard explorer in this player's colour: robe and hat take their colour, the gold belt takes the bag colour. */
+  wizard(col) {
+    const p = new THREE.Group(), hat = new THREE.Group(), src = HERO.clone(true), dark = C(col).offsetHSL(0, 0, -0.14);
+    let brim = null, belt = null;
+    for (const o of [...src.children]) {
+      if (!o.isMesh) continue;
+      const role = (o.material.name || "").replace("MAT_Wizard_", "");
+      if (role === "Robe") o.material = this.mat(col); else if (role === "RobeDark") o.material = this.mat("#" + dark.getHexString());
+      o.castShadow = !/Eye|Shine|Blush|Mouth/.test(o.name); o.receiveShadow = true;
+      if (/HatBrim/.test(o.name)) brim = o;
+      if (/Belt/.test(o.name)) belt = o;
+      (/HatCone|HatBand|HatDot/.test(o.name) ? hat : p).add(o);
+    }
+    p.add(hat);
+    p.parts = { hat, brim: brim || hat, bag: belt || hat, col, hatDrop: -0.17 };   // wardrobe hats sit lower: the wizard's head is lower
+    return p;
+  }
   /** Dress-up: swaps the explorer's hat and bag colour. outfit = { hat, bag } (ids from HATS, colours from BAGS). */
   setOutfit(outfit = {}, o = this.player) {
     const P = o.parts; if (!P) return;
     if (P.extra) { o.remove(P.extra); P.extra = null; }
-    P.bag.material = this.mat(outfit.bagCol || "#F2A93B");
+    P.bag.material = this.mat(outfit.bagCol || (P.hatDrop ? "#FFD447" : "#F2A93B"));
     const cap = !outfit.hat || outfit.hat === "cap"; P.hat.visible = P.brim.visible = cap;
     if (cap) return;
     const g = new THREE.Group(), M = c => this.mat(c), add = (geo, m, x, y, z) => { const k = this.mesh(geo, m); k.position.set(x, y, z); g.add(k); return k; };
@@ -1023,7 +1049,7 @@ export class World {
         add(this.geo("beanR", () => new THREE.TorusGeometry(0.22, 0.04, 6, 18)), M("#FFF4DC"), 0, 0.86, 0).rotation.x = Math.PI / 2;
         add(this.geo("pom", () => new THREE.IcosahedronGeometry(0.08, 1)), M("#FFF4DC"), 0, 1.1, 0); break;
     }
-    o.add(g); P.extra = g;
+    g.position.y = P.hatDrop || 0; o.add(g); P.extra = g;
   }
   raftModel() {
     const g = new THREE.Group(), wood = this.mat("#B07A4A"), dark = this.mat("#8A5A33");
