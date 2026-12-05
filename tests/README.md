@@ -32,6 +32,8 @@ GitHub Actions runs `npm test` on every push to `main` and every pull request
 | Wildhaven: Spark Well | a right answer gives 3 sparks |
 | Wildhaven: flower bed | Bloom + flowers make a habitat; the visitor is befriended, moves in and is added to the main game's Word Book |
 | Wildhaven: Lost Page | read a page, a wrong answer asks you to reread, the right one saves it and earns 5 sparks |
+| Wildhaven: getting about | a bounce mushroom pair is a one-hop route, a spark cache gives 5 sparks, waking two Story Stones lets you travel between them |
+| Wildhaven: old save | an island saved on a smaller map is rebuilt on the 162-tile map with its progress |
 | Wildhaven: Guardian Trial | finishing chapter 1 readies Catalogue; its trial asks spelling; winning teaches Shelf Bridge and opens the beach |
 | Wildhaven: letter tiles | a spelling question is built from letter tiles (with undo) and earns sparks |
 | Wildhaven: evolving | a resident whose 3rd request is met evolves and joins the Word Book |

@@ -216,6 +216,34 @@ test('every guardian shrine can be reached once its biome is open', async ({ pag
   expect(r.pages).toBe(24);
 });
 
+test('getting about: a bounce mushroom jumps, a spark cache pays out, Story Stones wake and carry you', async ({ page }) => {
+  const errors = await newPlayerThenHaven(page);
+  await skipIntro(page);
+  const r = await page.evaluate(() => {
+    const H = window.__haven, st = H.st, I = H.I, items = Object.entries(st.items).map(([k, v]) => [+k, v]);
+    const [b, bo] = items.find(([k, v]) => v.id === 'bouncer' && I.ZONE[k] === 0);
+    const jump = I.findPath(st, b, bo.to);
+    const [c] = items.find(([k, v]) => v.id === 'cache' && I.ZONE[k] === 0);
+    const [x, z] = I.xz(c); H.world.placePlayer(I.idx(x, z + 1), true); H.world.placePlayer([I.idx(x, z + 1), I.idx(x + 1, z), I.idx(x - 1, z), I.idx(x, z - 1)].find(j => I.walkable(st, j)), true);
+    return { jump: jump && jump.length, cache: c, sparks: st.sparks, stones: items.filter(([, v]) => v.id === 'storystone').map(([k, v]) => ({ k, key: v.key })) };
+  });
+  expect(r.jump).toBe(2);                                                    // one hop from mushroom to mushroom
+  await page.evaluate(t => window.__haven.world.opts.onTap({ kind: 'tile', tile: t }), r.cache);
+  await expect.poll(() => page.evaluate(() => window.__haven.st.sparks), { timeout: 30_000 }).toBe(r.sparks + 5);
+  // wake the camp stone and the meadow shrine's stone, then travel from one to the other
+  const camp = r.stones.find(s => s.key === 'camp').k, meadow = r.stones.find(s => s.key === 0).k;
+  for (const s of [meadow, camp]) {
+    await page.evaluate(s => { const H = window.__haven, I = H.I, [x, z] = I.xz(s); H.world.placePlayer([I.idx(x, z + 1), I.idx(x + 1, z), I.idx(x - 1, z), I.idx(x, z - 1)].find(j => I.walkable(H.st, j)), true); H.world.opts.onTap({ kind: 'tile', tile: s }); }, s);
+    await page.waitForTimeout(300);
+  }
+  await expect(page.locator('#modal h2')).toContainText('Travel by Story Stone');
+  await page.locator('#modal .ans:not([disabled])').first().click();
+  const at = await page.evaluate(s => { const H = window.__haven, [ax, az] = H.I.xz(H.world.player.userData.at), [sx, sz] = H.I.xz(s); return { stones: H.st.stones, near: Math.max(Math.abs(ax - sx), Math.abs(az - sz)) }; }, meadow);
+  expect(at.stones).toEqual({ camp: true, 0: true });
+  expect(at.near).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 test('the island is saved and comes back after a reload', async ({ page }) => {
   await newPlayerThenHaven(page);
   await skipIntro(page);
@@ -243,7 +271,7 @@ test('an island saved on the old smaller map keeps its progress on the bigger on
   await page.reload();
   await page.waitForFunction(() => window.__haven, null, { timeout: 90_000 });
   const st = await page.evaluate(() => { const st = window.__haven.st; return { tiles: st.surf.length, sparks: st.sparks, page: st.pages['0-0'], pageStillOnMap: Object.values(st.items).some(v => v.id === 'page' && v.z === 0 && v.n === 0), res: st.residents.x }; });
-  expect(st).toEqual({ tiles: 94 * 94, sparks: 77, page: true, pageStillOnMap: false, res: { hab: null, hut: null, shiny: false, hearts: 2, req: null } });
+  expect(st).toEqual({ tiles: 162 * 162, sparks: 77, page: true, pageStillOnMap: false, res: { hab: null, hut: null, shiny: false, hearts: 2, req: null } });
 });
 
 test('a friend visits: they join with the code, help with their own sparks and sign the book', async ({ browser }) => {

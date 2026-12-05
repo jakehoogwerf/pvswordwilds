@@ -36,7 +36,7 @@ export class World {
     this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.08;
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(30, 1, 0.5, 600);
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.5, 1400);
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 12, maxDistance: 95 * K,
       minPolarAngle: 0.38, maxPolarAngle: 1.15, rotateSpeed: 0.55, zoomSpeed: 0.9 });
@@ -135,7 +135,7 @@ export class World {
   // ---------- the tiles ----------
   buildTiles() {
     const cap = N * N * (MAX_H + 1);
-    this.tiles = new THREE.InstancedMesh(new RoundedBoxGeometry(1.0, L, 1.0, 2, 0.045), new THREE.MeshStandardMaterial({ roughness: 0.86, metalness: 0 }), cap);
+    this.tiles = new THREE.InstancedMesh(new RoundedBoxGeometry(1.0, L, 1.0, 1, 0.045), new THREE.MeshStandardMaterial({ roughness: 0.86, metalness: 0 }), cap);
     this.tiles.castShadow = true; this.tiles.receiveShadow = true;
     this.instTile = new Int32Array(cap);
     this.scene.add(this.tiles);
@@ -162,7 +162,7 @@ export class World {
     else col = (SURF_COL[s] || C("#ccc")).clone();
     if (s === S.SAND && z === Z.dunes) col = C("#F0B86A");
     if (s === S.CLOUD) col.offsetHSL(hash(i, 3) * 0.6, 0.25 * hash(i, 4), -0.02);
-    if (st.fade[i]) col.lerp(GREY, s === S.SNOW || s === S.CLOUD ? 0.35 : 0.78);
+    if (st.fade[i]) col.lerp(GREY, s === S.SNOW || s === S.CLOUD ? 0.35 : s === S.PATH ? 0.3 : 0.78);   // paths stay easy to follow
     if (!isOpen(st, i)) col.lerp(C("#6E6684"), 0.6).multiplyScalar(0.72);   // still under the Hush: dark, so it reads as "not yet"
     col.offsetHSL(0, 0, (v - 0.5) * 0.045);
     return col;
@@ -176,7 +176,9 @@ export class World {
       const a = this.anims.get(i); let bounce = 0;
       if (a) { const t = (now - a) / 450; if (t >= 1) this.anims.delete(i); else if (t > 0) bounce = Math.sin(Math.PI * t) * (1 - t) * 0.5; }
       const side = SIDES[zn], rocky = s === S.ROCK || s === S.SNOW;
-      for (let k = lift ? Math.max(1, h - 1) : 1; k <= h; k++) {
+      // only the blocks you can see: those above the lowest neighbour (a flat field is one block deep)
+      let low = h; if (!lift) { const [gx, gz] = xz(i); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = idx(gx + dx, gz + dz); const nh = j < 0 || j >= N * N || !LAND[j] || st.surf[j] === S.SEA || isSky(j) ? 0 : st.h[j] - (st.surf[j] === S.WATER || st.surf[j] === S.LAVA ? 1 : 0); low = Math.min(low, nh); } }
+      for (let k = lift ? Math.max(1, h - 1) : Math.max(1, Math.min(h, low + 1)); k <= h; k++) {
         const top = k === h;
         let y = (k - 0.5) * L + lift, sy = 1;
         if (top && (s === S.WATER || s === S.LAVA)) { sy = 0.36; y = (k - 1) * L + L * sy / 2 + lift; }
@@ -219,7 +221,7 @@ export class World {
     for (let z = 1; z < ZONES.length; z++) {
       const grp = new THREE.Group(); grp.userData.zone = z; grp.userData.mat = m.clone();
       const tiles = []; for (let i = 0; i < N * N; i++) if (LAND[i] && ZONE[i] === z) tiles.push(i);
-      const count = Math.round((z === Z.heart ? 8 : 16) * K * K);
+      const count = Math.min(36, Math.round((z === Z.heart ? 8 : 16) * K * K));   // capped: each puff is four meshes
       for (let k = 0; k < count; k++) {
         const i = tiles[Math.floor(hash(k, z * 7) * tiles.length)]; const [x, wz] = W(i);
         const puff = new THREE.Group();
@@ -562,6 +564,29 @@ export class World {
         }
         break;
       }
+      case "steps": for (const [x, z, s] of [[-0.22, -0.2, 1], [0.2, 0.05, 0.85], [-0.1, 0.27, 0.75]]) add(cyl(0.2 * s, 0.24 * s, 0.14, 7), M("#B9B1A6", { flat: true }), x, 0.06, z).rotation.y = r(x * 9) * 3; break;
+      case "bouncer": {
+        add(cyl(0.12, 0.17, 0.42, 10), M("#FFF1DA"), 0, 0.21, 0);
+        const cap = new THREE.Group(); cap.position.y = 0.38; g.add(cap); g.userData.spring = cap;
+        const top = this.mesh(this.geo("bcap", () => new THREE.SphereGeometry(0.5, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), M(["#FF5A7A", "#FF8A3D", "#B96BFF"][zn % 3])); top.scale.y = 0.75; cap.add(top);
+        for (let k = 0; k < 6; k++) { const a = k * 1.05 + r(3), d = k ? 0.3 : 0; const sp = this.mesh(sph(0.075), M("#FFFFFF"), false); sp.position.set(Math.cos(a) * d, k ? 0.27 : 0.38, Math.sin(a) * d); cap.add(sp); }
+        add(cyl(0.48, 0.48, 0.02, 20), this.glowMat("#FFE680", 0.35), 0, 0.01, 0); break;
+      }
+      case "storystone": {
+        const on = !!(this.st.stones && this.st.stones[it.key]);
+        add(cyl(0.42, 0.48, 0.14, 8), M("#8E8599", { flat: true }), 0, 0.07, 0);
+        add(box(0.5, 1.15, 0.24), M("#A79FB4", { flat: true }), 0, 0.7, 0).rotation.z = 0.04;
+        add(box(0.3, 0.3, 0.02), on ? this.glowMat("#5FF2E1", 1.1) : M("#6F6680"), 0, 0.8, 0.125).rotation.z = Math.PI / 4;
+        if (on) g.add(this.glowSprite(0, 0.8, 0.2, 1.8, "#5FF2E1", true));
+        break;
+      }
+      case "cache": {
+        add(cyl(0.17, 0.13, 0.3, 10), M("#C9774A"), 0, 0.15, 0); add(cyl(0.12, 0.17, 0.08, 10), M("#B5653C"), 0, 0.34, 0);
+        add(cyl(0.18, 0.18, 0.04, 10), M("#FFD23F", { metalness: 0.4, roughness: 0.3 }), 0, 0.2, 0);
+        g.add(this.glowSprite(0, 0.45, 0, 1.2, "#FFD23F", true)); break;
+      }
+      case "lmpart": return null;
+      case "landmark": this.landmark(g, it.kind, zn, add, { box, cyl, ico, cone, sph, M, r }); break;
       case "page": {
         const tex = this.canvasTex(64, 80, (x2) => { x2.fillStyle = "#FFF6DF"; x2.fillRect(0, 0, 64, 80); x2.strokeStyle = "#C9A06A"; x2.lineWidth = 3; x2.strokeRect(2, 2, 60, 76); x2.fillStyle = "#8A6A40"; for (let k = 0; k < 7; k++) x2.fillRect(9, 14 + k * 8, 30 + (k * 13) % 18, 3); x2.fillStyle = "#B0263A"; x2.font = "bold 18px serif"; x2.fillText("✦", 40, 72); }, "pagetex");
         const p = new THREE.Mesh(this.geo("pageplane", () => new THREE.PlaneGeometry(0.42, 0.52)), new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, emissive: "#FFF2C0", emissiveIntensity: 0.35, roughness: 0.7 }));
@@ -599,6 +624,52 @@ export class World {
     const book = this.mesh(this.geo("wbook", () => new RoundedBoxGeometry(0.2, 0.26, 0.06, 2, 0.02)), M("#B0263A")); book.position.set(0.24, 0.45, 0.12); book.rotation.z = 0.3; g.add(book);
     for (const x of [-0.09, 0.09]) { const f = this.mesh(this.geo("wfoot", () => new THREE.CapsuleGeometry(0.06, 0.06, 4, 8)), M("#2E5A8A")); f.position.set(x, 0.07, 0); g.add(f); }
     g.rotation.y = 0.5;
+  }
+  /** A biome's landmark: a big model standing on a 3 × 3 patch. */
+  landmark(g, kind, zn, add, { box, cyl, ico, cone, sph, M, r }) {
+    switch (kind) {
+      case "oak": {   // the Great Oak
+        add(cyl(0.5, 0.85, 2.6, 9), M("#8A5A33", { flat: true }), 0, 1.3, 0);
+        for (const [x, y, z, s] of [[0, 3.4, 0, 1.5], [0.9, 3.0, 0.3, 1.1], [-0.9, 3.0, -0.2, 1.15], [0.2, 3.1, -0.9, 1.05], [-0.3, 3.0, 0.9, 1.0], [0, 4.2, 0, 0.9]]) add(ico(s, 1), M(["#5DB84A", "#4FA83F", "#6CC657"][Math.floor(r(x * 7 + z) * 3)], { flat: true }), x, y, z);
+        for (let k = 0; k < 7; k++) add(sph(0.12), M("#FF6FA8"), Math.cos(k) * 1.3, 3 + r(k) * 1.1, Math.sin(k) * 1.3);
+        break;
+      }
+      case "arch": {   // a stone sea arch (on the Skyreach Isles, made of cloud-stone)
+        const col = zn === Z.sky ? "#F2EEFF" : "#E3B98A", col2 = zn === Z.sky ? "#D9D1F5" : "#CFA071";
+        for (const x of [-1.05, 1.05]) for (let k = 0; k < 4; k++) add(box(0.75, 0.68, 0.75), M(k % 2 ? col : col2, { flat: true }), x + (r(k + x) - 0.5) * 0.1, 0.34 + k * 0.66, 0);
+        add(box(3.0, 0.6, 0.8), M(col, { flat: true }), 0, 2.95, 0); add(box(2.0, 0.4, 0.7), M(col2, { flat: true }), 0.2, 3.45, 0);
+        g.rotation.y = r(5) * Math.PI; break;
+      }
+      case "toadstool": {   // a giant glowing toadstool
+        add(cyl(0.42, 0.6, 2.4, 12), M("#FFF1DA"), 0, 1.2, 0);
+        const cap = add(this.geo("tcap", () => new THREE.SphereGeometry(1.6, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)), this.mat("#8E72FF", { emissive: "#5A3BE0", emissiveIntensity: 0.1, flatShading: true }), 0, 2.3, 0); cap.scale.y = 0.62;
+        for (let k = 0; k < 9; k++) { const a = k * 0.7, d = 0.5 + r(k) * 0.9; add(sph(0.16), this.glowMat("#C9F7FF", 0.6), Math.cos(a) * d, 2.3 + Math.sqrt(Math.max(0, 1 - (d / 1.6) ** 2)) * 0.99, Math.sin(a) * d); }
+        g.add(this.glowSprite(0, 2.0, 0, 4.5, "#9B8CFF")); break;
+      }
+      case "tower": {   // a tumbledown tower in the swamp
+        for (let k = 0; k < 5; k++) add(cyl(0.95 - k * 0.04, 1.0 - k * 0.04, 0.72, 10), M(k % 2 ? "#8C9A80" : "#7C8A70", { flat: true }), 0, 0.36 + k * 0.72, 0);
+        add(box(0.6, 0.7, 0.5), M("#7C8A70", { flat: true }), 0.55, 3.95, 0.3); add(box(0.5, 0.45, 0.5), M("#8C9A80", { flat: true }), -0.5, 3.8, -0.4);
+        add(box(0.3, 0.5, 0.1), this.glowMat("#FFD27A", 0.5), 0, 2.2, 0.92);
+        for (let k = 0; k < 6; k++) add(box(0.08, 1.4 + r(k) * 1.2, 0.05), M("#4E7F3A"), Math.cos(k * 1.1) * 0.95, 1.2 + r(k + 3), Math.sin(k * 1.1) * 0.95);
+        break;
+      }
+      case "spire": {   // a spire of ice crystals
+        const ice = this.mat("#BFEFFF", { emissive: "#7FD8FF", emissiveIntensity: 0.25, roughness: 0.15, metalness: 0.1, flatShading: true });
+        for (const [x, z, hgt, t] of [[0, 0, 4.2, 0], [0.7, 0.3, 2.6, 0.25], [-0.6, 0.5, 2.2, -0.3], [0.2, -0.75, 2.9, 0.2], [-0.5, -0.5, 1.8, -0.25]]) { const o = add(this.geo("oct", () => new THREE.OctahedronGeometry(0.22, 0)), ice, x, hgt / 2, z, [2.2, hgt * 2.2, 2.2]); o.rotation.z = t; }
+        g.add(this.glowSprite(0, 2.5, 0, 4, "#BDE3FF")); break;
+      }
+      case "bones": {   // the bones of an ancient dragon
+        const bone = M("#F1E9DA");
+        for (let k = 0; k < 5; k++) { const rib = add(this.geo("rib", () => new THREE.TorusGeometry(1.0, 0.11, 6, 18, Math.PI)), bone, -1.1 + k * 0.55, 0.05, 0); rib.rotation.y = Math.PI / 2; rib.scale.setScalar(1 - Math.abs(k - 2) * 0.12); }
+        add(box(3.0, 0.18, 0.18), bone, 0, 0.12, 0); add(ico(0.45, 0), bone, 1.65, 0.4, 0); add(cone(0.12, 0.5, 6), bone, 1.75, 0.85, 0.2);
+        break;
+      }
+      case "pyramid": {   // a sand-stone step pyramid with a letter on top
+        [[2.8, 0.6], [2.1, 0.6], [1.4, 0.6], [0.7, 0.6]].forEach(([w, hgt], k) => add(box(w, hgt, w), M(k % 2 ? "#E8B56A" : "#D9A35A", { flat: true }), 0, 0.3 + k * 0.6, 0));
+        const letter = this.textPlane("W", 0.6, 0.6, { font: "900 380px 'Baloo 2', sans-serif", color: "#7A4E21" }); letter.position.set(0, 2.1, 0.36); g.add(letter);
+        break;
+      }
+    }
   }
   /** Floats over a Lost Page that is still under grey ground or sand, so children know where to look. */
   pageBeacon() {
@@ -999,6 +1070,7 @@ export class World {
       if (u.sway) o.rotation.z = Math.sin(el * 1.3 + o.position.x) * 0.025;
       if (u.flag) u.flag.scale.x = 1 + Math.sin(el * 6) * 0.15;
       if (u.beacon) { const k = Math.sin(el * 3 + o.position.x * 1.7); o.children.forEach(c => { c.position.y = 1.6 + Math.sin(el * 2 + o.position.z) * 0.25; c.material.opacity = 0.7 + 0.3 * k; }); }
+      if (u.spring) { const a = (now - (u.squash || 0)) / 500; const k = a < 1 ? Math.sin(a * Math.PI * 3) * (1 - a) * 0.35 : Math.sin(el * 2.5 + o.position.x) * 0.04; u.spring.scale.set(1 + k * 0.6, 1 - k, 1 + k * 0.6); }
       if (u.page) { u.page.rotation.y = el * 1.4; u.page.position.y = 0.75 + Math.sin(el * 2.2 + o.position.x) * 0.1; }
       if (u.fog) o.children.forEach((c, k) => { c.position.y = 0.45 + k * 0.18 + Math.sin(el * 0.8 + k + o.position.x) * 0.06; });
       if (u.bolt) u.bolt.material.opacity = Math.sin(el * 3 + o.position.x * 7) > 0.97 ? 1 : 0;
@@ -1081,10 +1153,13 @@ export class World {
   stepPlayer(dt, el) {
     const p = this.player, u = p.userData;
     if (u.path.length) {
-      const next = u.path[0], from = this.worldOf(u.at), to = this.worldOf(next), fly = Math.abs(from.y - to.y) > 2;
-      u.t += dt * (fly ? 0.9 : 4.2);
+      const next = u.path[0], from = this.worldOf(u.at), to = this.worldOf(next), far = Math.hypot(to.x - from.x, to.z - from.z), jump = far > 1.5, fly = !jump && Math.abs(from.y - to.y) > 2;
+      if (jump && u.t === 0) { if (this.opts.onJump) this.opts.onJump(u.at); const m = this.itemObjs.get(u.at); if (m) m.userData.squash = performance.now(); }
+      const onPath = this.st.surf[u.at] === S.PATH && this.st.surf[next] === S.PATH;
+      u.t += dt * (jump ? 1.1 : fly ? 0.9 : onPath ? 7 : 4.2);   // paths are quicker to walk
       const k = Math.min(1, u.t);
-      p.position.lerpVectors(from, to, k); p.position.y = lerp(from.y, to.y, fly ? k * k * (3 - 2 * k) : k) + Math.abs(Math.sin(k * Math.PI)) * (fly ? 2 : 0.12);
+      p.position.lerpVectors(from, to, k); p.position.y = lerp(from.y, to.y, fly ? k * k * (3 - 2 * k) : k) + Math.abs(Math.sin(k * Math.PI)) * (jump ? 2 + far * 0.3 : fly ? 2 : 0.12);
+      p.rotation.x = jump ? Math.sin(k * Math.PI * 2) * 0.4 : 0;   // a little flip mid-bounce
       p.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
       if (u.t >= 1) { u.at = next; this.st.player = next; u.path.shift(); u.t = 0; if (this.opts.onStep) this.opts.onStep(next); if (!u.path.length && this.opts.onArrive) this.opts.onArrive(next); }
     } else {

@@ -44,7 +44,7 @@ async function boot() {
   world = new World($("#scene"), st, {
     colour: profile.colour,
     svgFor: (id, shiny) => B.creatureSVG(id, shiny),
-    onTap, onHover, onArrive, onFrame, onStep,
+    onTap, onHover, onArrive, onFrame, onStep, onJump: () => sfx.boing(),
   });
   if (buddy) world.setBuddy(buddy.id);
   for (const id of Object.keys(st.residents)) if (B.byId[id] && !st.residents[id].legend) world.addResident(id, I.residentHome(st, id), st.residents[id].shiny);
@@ -84,6 +84,7 @@ function tone(f, d = 0.12, type = "sine", v = 0.08, when = 0) {
 }
 const sfx = {
   pop: () => { tone(660, 0.1, "triangle"); tone(990, 0.12, "sine", 0.05, 0.05); },
+  boing: () => { tone(196, 0.14, "sine", 0.07); tone(392, 0.18, "triangle", 0.05, 0.07); tone(784, 0.2, "sine", 0.04, 0.15); },
   right: () => [523, 659, 784, 1046].forEach((f, k) => tone(f, 0.18, "triangle", 0.07, k * 0.07)),
   wrong: () => { tone(330, 0.18, "sine", 0.06); tone(262, 0.25, "sine", 0.06, 0.12); },
   no: () => tone(200, 0.12, "square", 0.03),
@@ -199,12 +200,19 @@ async function onTap(hit) {
   }
   if (hit.kind === "resident") { residentCard(hit.id); return; }
   const tile = hit.tile, it = st.items[tile];
-  if (ui.tool === "walk" || (it && ["wren", "shrine", "lexicon", "page", "sparkwell", "lighthouse", "chest"].includes(it.id))) {
+  if (ui.tool === "walk" || (it && ["wren", "shrine", "lexicon", "page", "sparkwell", "lighthouse", "chest", "storystone", "cache", "bouncer"].includes(it.id))) {
     if (it) {
       if (it.id === "chest") { hint(`🎁 <b>The Friendship Chest</b> opens when two explorers stand on its two pink pads at the same time. Visit a friend, or invite one with 👥!`); return; }
       if (it.id === "sparkwell") return goThen(tile, () => sparkCard());
+      if (it.id === "storystone") return goThen(tile, () => { wakeStone(tile); travelCard(tile); });
+      if (it.id === "bouncer") return goThen(tile, () => world.walk([tile, it.to]), true);
+      if (it.id === "cache") {
+        if (visiting()) { toast(`That’s ${ui.visit.hostName}’s secret. Find the caches on your own island!`); return; }
+        return goThen(tile, () => { const n = I.collectCache(st, tile); if (!n) return; world.syncItem(tile); world.burst(tile, "page", 26); sfx.page(); bumpSparks(); toast(`🏺 You found a hidden spark cache! +${n} ✦`, true); persist(); }, true);
+      }
       if (it.id === "wren" || it.id === "lighthouse") return goThen(tile, () => wrenCard());
       if (it.id === "sign" && it.text) toast(`🪧 “${it.text}”`);
+      if (it.id === "landmark" || it.id === "lmpart") { const L = it.id === "lmpart" ? st.items[it.at] : it; if (L) hint(LANDMARKS[L.kind] + " Some say a spark cache is hidden close by…"); }
       if (it.id === "tent") return goThen(tile, () => journal());
       if (it.id === "shrine" || it.id === "lexicon") return goThen(tile, () => shrineCard(it.g));
       if (it.id === "page" && I.pageVisible(st, tile)) {
@@ -240,7 +248,36 @@ function onArrive() {
   chestCheck();
   refreshHUD(); const f = ui.pending; ui.pending = null; if (f) f(); }
 let lastPos = 0;
+const LANDMARKS = {
+  oak: "🌳 <b>The Great Oak</b> · The oldest tree on Wildhaven. Its roots hold the island together.",
+  arch: "🪨 <b>The Story Arch</b> · Sailors say every word that sails away passes under it.",
+  toadstool: "🍄 <b>The Moon Toadstool</b> · It glows brighter when someone nearby reads aloud.",
+  tower: "🏚️ <b>The Old Watchtower</b> · Keeper Wren’s great-grandmother kept her dictionaries here.",
+  spire: "🧊 <b>The Frost Spire</b> · Ice that never melts, full of frozen snowflake numbers.",
+  bones: "🦴 <b>The Dragon’s Rest</b> · An ancient word-dragon that fell asleep and never woke.",
+  pyramid: "🔺 <b>The W Pyramid</b> · Nobody knows who built it, or why it’s shaped like a W from above.",
+};
+// ---------- Story Stones: touch one to wake it, then travel between the ones you've woken ----------
+const stoneName = k => k === "camp" ? "⛺ Camp" : `${ZONES[k].icon} ${ZONES[k].name}`;
+function wakeStone(j) {
+  const s = st.items[j]; if (!s || s.id !== "storystone") return; st.stones = st.stones || {};
+  if (st.stones[s.key]) return;
+  st.stones[s.key] = true; world.syncItem(j); world.burst(j, "page", 22); sfx.rune();
+  toast(`🪨 Story Stone woken: ${stoneName(s.key)}! Tap any Story Stone to travel between the ones you’ve found.`, true); persist();
+}
+function travelCard(from) {
+  const list = Object.entries(st.items).filter(([k, v]) => v.id === "storystone" && st.stones[v.key] && I.isOpen(st, +k));
+  if (list.length < 2) { hint(`🪨 <b>Story Stone</b> · Wake another one and you can travel between them. There’s one at camp and one by every guardian’s shrine.`); return; }
+  const card = openModal(`<h2>🪨 Travel by Story Stone</h2><p class="tries">Where would you like to go?</p><div class="answers">${list.map(([k, v]) => `<button class="ans" data-t="${k}"${+k === from ? " disabled" : ""}><span>${esc(stoneName(v.key))}</span></button>`).join("")}</div>`);
+  card.querySelectorAll(".ans").forEach(b => { b.onclick = () => { closeModal(); travelTo(+b.dataset.t); }; });
+}
+function travelTo(stone) {
+  const [x, z] = I.xz(stone), land = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]].map(([dx, dz]) => I.idx(x + dx, z + dz)).find(j => I.walkable(st, j));
+  if (land == null) return;
+  world.burst(world.player.userData.at, "page", 20); world.placePlayer(land, true); st.player = land; world.burst(land, "page", 26); sfx.page(); onArrive();
+}
 function onStep(tile) {
+  { const [x, z] = I.xz(tile); for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const j = I.idx(x + dx, z + dz), s = st.items[j]; if (s && s.id === "storystone" && !(st.stones || {})[s.key]) wakeStone(j); } }
   const net = ui.host ? ui.host.net : ui.visit ? ui.visit.net : null;
   if (net && performance.now() - lastPos > VISIT.posEveryMs / 2) { lastPos = performance.now(); net.send("pos", { tile }); }
   if (I.LINKS.has(tile) && !world.walking) toast(I.isSky(tile) ? "☁️ Whoosh! Welcome to the Skyreach Isles!" : "🌬️ Back down to the island!");

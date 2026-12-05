@@ -2,8 +2,9 @@
 // place, the habitat recipes that attract creatures, and the guardians of each chapter.
 // Every gameplay number lives here, so it can be tuned without touching the rules.
 
-export const SCALE = 1.3;       // how much bigger than the first island (72 tiles across) every distance is
-export const N = 94;            // the island grid is N × N tiles (72 × SCALE, rounded to even)
+export const SCALE = 2.25;      // how much bigger than the first island (72 tiles across) every distance is: 1.3 × √3, three times v3's land
+export const N = 162;           // the island grid is N × N tiles (72 × SCALE)
+export const CACHE_SPARKS = 5;  // sparks in a hidden spark cache
 export const LEVEL = 0.5;       // height of one land level, in world units
 export const MAX_H = 7;
 export const SKY_Y = 7.5;       // how high the Skyreach Isles float
@@ -79,7 +80,7 @@ export const TRIAL_RETRY_COST = 10;   // sparks to try a trial again, so a retry
 
 // What each chapter asks before its guardian stirs.
 export const CHAPTER_GOALS = {
-  restore: [0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.5],    // part of the biome woken (lower since SCALE: about the same number of Blooms)
+  restore: [0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.2],   // part of the biome woken (lower as SCALE grew: about the same number of Blooms as v2's 60%)
   habitats: [2, 2, 2, 2, 2, 2, 2, 2, 0],                     // habitats made in the biome
   residents: [2, 2, 2, 3, 3, 3, 3, 3, 0],                    // creatures living in the biome
   pages: 3,                                                  // Lost Pages found (not in the Heart Grove)
