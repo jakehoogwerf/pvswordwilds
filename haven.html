@@ -161,11 +161,32 @@ button.tile{cursor:pointer}
 .tabs button.on{background:var(--ink);color:#FFF3C4}
 
 /* ---------- loading and messages ---------- */
-#boot{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#FFF1DC,#F6C48F 70%,#E9A36A);text-align:center;padding:24px}
-#boot .logo{font-family:var(--display);font-weight:800;line-height:.95;color:var(--ink)}
-#boot .logo small{display:block;font-size:1rem;letter-spacing:.3em;color:#A0522D}
-#boot .logo b{display:block;font-size:clamp(3rem,11vw,6rem);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke;text-shadow:0 6px 0 var(--ink)}
-#boot p{max-width:440px;margin:14px auto;font-size:1.05rem}
+/* ---------- loading: a paper-cut island waking up on a paper sea ---------- */
+#boot{position:fixed;inset:0;z-index:50;display:grid;place-items:center;text-align:center;padding:24px;overflow:hidden;background:#1D4E89}
+#boot .sea{position:absolute;inset:0;width:100%;height:100%}
+#boot .sea path{animation:swell 7s ease-in-out infinite alternate}
+#boot .sea path:nth-child(2){animation-duration:9s;animation-delay:-3s}#boot .sea path:nth-child(3){animation-duration:6s;animation-delay:-1s}#boot .sea path:nth-child(4){animation-duration:8s;animation-delay:-5s}
+@keyframes swell{to{transform:translateX(-60px) translateY(8px)}}
+#boot .wrap{position:relative;display:grid;justify-items:center;gap:6px;max-width:520px}
+#boot .isle{width:min(330px,70vw);height:auto;overflow:visible;filter:drop-shadow(0 18px 0 rgba(10,30,70,.35));animation:float 5s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px) rotate(-1deg)}}
+#boot .wedge{fill:#B9B2C6;stroke:#FFF6E6;stroke-width:3;transition:fill .55s cubic-bezier(.3,.9,.3,1.2)}
+#boot .wedge.on{fill:var(--c)}
+#boot .ico{font-size:26px;opacity:.35;transform-box:fill-box;transform-origin:center;transition:opacity .4s,transform .5s cubic-bezier(.3,1.6,.4,1)}
+#boot .ico.on{opacity:1;transform:scale(1.25)}
+#boot .label{position:relative;margin-top:-26px;padding:6px 26px 10px;background:#E2C08F;border-radius:6px;transform:rotate(-2deg);
+  box-shadow:0 2px 0 #C9A06A,0 14px 24px -10px rgba(10,20,50,.6);background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.07) 0 2px,transparent 2px 7px)}
+#boot .label .tape{top:-11px}
+#boot .label b{display:block;font:800 clamp(2.8rem,10vw,4.6rem)/1 var(--display);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke;text-shadow:0 5px 0 var(--ink)}
+#boot .label small{display:block;margin-top:2px;font:700 .95rem var(--display);color:#5A3A1A}
+#boot .status{margin:14px 0 0;font:700 1.1rem var(--display);color:#FFF6E6;min-height:1.6em}
+#boot .tip{max-width:360px;margin:10px auto 0;padding:12px 18px 12px;font-size:.98rem;line-height:1.4;color:var(--ink);transform:rotate(1deg)}
+#boot .tip b{font-family:var(--display)}
+#boot #bootMsg{max-width:440px;margin:14px auto 0;font-size:1.05rem;color:#FFF6E6}
+#boot #bootMsg:empty{display:none}
+#boot #bootMsg b{font-family:var(--display)}
+#boot #bootMsg a{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){#boot .sea path,#boot .isle{animation:none}#boot .wedge,#boot .ico{transition:none}}
 .spin{display:inline-block;font-size:2.2rem;animation:sp 1.6s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hidden{display:none!important}
@@ -407,11 +428,55 @@ mark.clue{background:linear-gradient(transparent 15%,#FFE36B 15% 90%,transparent
 <div id="flash"></div>
 
 <div id="boot">
-  <div>
-    <div class="logo"><small>WORD WILDS 4</small><b>Wildhaven</b><small class="sub">The Lost Lexicon</small></div>
-    <p id="bootMsg"><span class="spin">✦</span><br>Waking up the island…</p>
+  <svg class="sea" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path fill="#245E9E" d="M-100 260 Q 50 220 200 260 T 500 260 T 800 260 T 1100 260 T 1400 260 V 900 H -100Z"/>
+    <path fill="#2E77B8" d="M-100 400 Q 60 360 220 400 T 540 400 T 860 400 T 1180 400 T 1500 400 V 900 H -100Z"/>
+    <path fill="#3F95CF" d="M-100 540 Q 70 500 240 540 T 580 540 T 920 540 T 1260 540 T 1600 540 V 900 H -100Z"/>
+    <path fill="#62B7E2" d="M-100 680 Q 80 640 260 680 T 620 680 T 980 680 T 1340 680 T 1700 680 V 900 H -100Z"/>
+  </svg>
+  <div class="wrap">
+    <svg class="isle" viewBox="-170 -170 340 360" aria-hidden="true"></svg>
+    <div class="label"><span class="tape"></span><b>Wildhaven</b><small>Word Wilds 4: The Lost Lexicon</small></div>
+    <p class="status" aria-live="polite">Waking up the island…</p>
+    <p class="tip paper"></p>
+    <p id="bootMsg"></p>
   </div>
 </div>
+<script>
+// The loading screen: the island's biomes wake one by one, and tips change while Wildhaven loads.
+(() => {
+  const B = [["Sunny Meadow", "🌼", "#8CD35F"], ["Driftwood Beach", "🐚", "#F4D899"], ["Whisperwood", "🌲", "#3F9A55"], ["Murkmire", "🐸", "#6E8F43"],
+    ["Frostfall Peaks", "🏔️", "#DDEBF7"], ["Ember Crater", "🌋", "#E8604C"], ["Mirage Dunes", "🏜️", "#F0B86A"], ["Skyreach Isles", "☁️", "#B9E8F7"]];
+  const svg = document.querySelector("#boot .isle"), R = 150, r0 = 54, ns = "http://www.w3.org/2000/svg";
+  const edge = a => R + Math.sin(a * 5) * 6 + Math.sin(a * 11 + 1) * 3;   // a wobbly coastline
+  const pt = (a, rr) => `${(Math.cos(a) * rr).toFixed(1)} ${(Math.sin(a) * rr).toFixed(1)}`;
+  const coast = []; for (let k = 0; k <= 96; k++) { const a = k / 96 * Math.PI * 2; coast.push(pt(a, edge(a))); }
+  let html = `<defs><clipPath id="coast"><path d="M${coast.join(" L")}Z"/></clipPath></defs>
+    <path d="M${coast.join(" L")}Z" fill="#875D3C" transform="translate(0 22)"/><path d="M${coast.join(" L")}Z" fill="#A0714B" transform="translate(0 11)"/><g clip-path="url(#coast)">`;
+  B.forEach(([, , c], k) => { const a0 = Math.PI / 2 + (k - 0.5) * Math.PI / 4, a1 = a0 + Math.PI / 4;
+    html += `<path class="wedge" style="--c:${c}" d="M${pt(a0, r0)} L${pt(a0, R + 20)} A${R + 20} ${R + 20} 0 0 1 ${pt(a1, R + 20)} L${pt(a1, r0)} A${r0} ${r0} 0 0 0 ${pt(a0, r0)}Z"/>`; });
+  html += `</g><circle class="wedge" style="--c:#FFD86B" r="${r0}"/>`;
+  B.forEach(([, i], k) => { const a = Math.PI / 2 + k * Math.PI / 4; html += `<text class="ico" x="${(Math.cos(a) * 104).toFixed(1)}" y="${(Math.sin(a) * 104 + 9).toFixed(1)}" text-anchor="middle">${i}</text>`; });
+  html += `<text class="ico" x="0" y="11" text-anchor="middle">💛</text>`;
+  svg.innerHTML = html;
+  const wedges = [...svg.querySelectorAll(".wedge")], icons = [...svg.querySelectorAll(".ico")], names = [...B.map(b => b[0]), "Heart Grove"];
+  const status = document.querySelector("#boot .status"), tip = document.querySelector("#boot .tip");
+  const TIPS = ["<b>Tip:</b> tap any water with 👣 Walk to go fishing for letter-fish.", "<b>Tip:</b> a bounce mushroom flings you across rivers. Boing!",
+    "<b>Tip:</b> wake a Story Stone and you can travel back to it any time.", "<b>Tip:</b> creatures love a pat. Tap one at home to say hello.",
+    "<b>Tip:</b> stuck for sparks? The ✦ Spark Well always has questions for you.", "<b>Tip:</b> dress up with the 👒 button, then take a postcard of your island."];
+  let t = Math.floor(Math.random() * TIPS.length); const nextTip = () => { tip.innerHTML = TIPS[t++ % TIPS.length]; }; nextTip();
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still) { wedges.forEach(w => w.classList.add("on")); icons.forEach(i => i.classList.add("on")); return; }
+  let k = 0;
+  const wake = setInterval(() => {
+    if (!document.getElementById("boot")) { clearInterval(wake); return; }
+    if (document.getElementById("bootMsg").textContent) { status.textContent = ""; tip.hidden = true; clearInterval(wake); return; }   // a message replaced the loading
+    if (k < 9) { wedges[k].classList.add("on"); icons[k].classList.add("on"); status.textContent = `Waking up ${names[k]}…`; }
+    else if (k > 11) { wedges.forEach(w => w.classList.remove("on")); icons.forEach(i => i.classList.remove("on")); k = -1; nextTip(); }
+    k++;
+  }, 420);
+})();
+</script>
 
 <script src="online-config.js"></script>
 <script type="module" src="haven/main.js"></script>
