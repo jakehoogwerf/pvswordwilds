@@ -33,13 +33,16 @@ GitHub Actions runs `npm test` on every push to `main` and every pull request
 | Wildhaven: flower bed | Bloom + flowers make a habitat; the visitor is befriended, moves in and is added to the main game's Word Book |
 | Wildhaven: Lost Page | read a page, a wrong answer asks you to reread, the right one saves it and earns 5 sparks |
 | Wildhaven: getting about | a bounce mushroom pair is a one-hop route, a spark cache gives 5 sparks, waking two Story Stones lets you travel between them |
-| Wildhaven: old save | an island saved on a smaller map is rebuilt on the 162-tile map with its progress |
+| Wildhaven: old save | an island saved on a smaller map is rebuilt on the 162-tile map with its progress, and gets the raft rivers and docks |
 | Wildhaven: Guardian Trial | finishing chapter 1 readies Catalogue; its trial asks spelling; winning teaches Shelf Bridge and opens the beach |
 | Wildhaven: letter tiles | a spelling question is built from letter tiles (with undo) and earns sparks |
 | Wildhaven: evolving | a resident whose 3rd request is met evolves and joins the Word Book |
 | Wildhaven: reachability | every guardian shrine can be walked to, and all 24 Lost Pages are placed |
 | Wildhaven: saving | the island comes back after a reload |
 | Wildhaven: visiting | two tabs (`?net=local`): a friend joins with the code, blooms the host's ground with their own sparks, gifts sparks, opens the Friendship Chest together and signs the Visitors' Book |
+| Wildhaven: fishing, merchant, raft | tapping water opens Word Fishing and catching the word's letters in order pays 2 sparks; the merchant sells a rare plan that appears in the Workshop; a raft ride pops a right bubble and lands you ashore; map markers stay over their tile while they bob |
+| Wildhaven: creatures and wardrobe | at night a resident naps and a fallen star pays 3 sparks; pat, snack (1 spark) and take-along work; the companion sniffs a nearby cache; an unlocked hat goes on, a locked one can't, and photo mode makes a PNG postcard |
+| Wildhaven: lost baby | the lost baby follows you to camp, pays 12 sparks and joins the Word Book |
 | Wildhaven button | the main game's world menu opens Wildhaven |
 
 Wildhaven reads the main game's code from `index.html`, so it only runs from a web

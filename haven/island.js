@@ -116,14 +116,16 @@ export function newIsland() {
   }
   // rivers: from high ground in the middle of the island, winding out to the sea
   const [spx, spz] = xz(SPAWN), nearSpecial = (x, z, r) => [SPAWN, UPDRAFT, ...SHRINES].some(t => { const [tx, tz] = xz(t); return Math.max(Math.abs(tx - x), Math.abs(tz - z)) <= r; });
+  const rivers = [];   // each river's water tiles, in order from source to sea (for raft rides)
   for (const [zn, off] of [[Z.peaks, -0.3], [Z.peaks, 0.35], [Z.woods, -0.25], [Z.woods, 0.3], [Z.meadow, -0.38], [Z.swamp, 0.1], [Z.beach, 0.2]]) {
-    let a = Math.PI / 2 + zn * SECT + off * SECT, r = 6.5 * K;
+    let a = Math.PI / 2 + zn * SECT + off * SECT, r = 6.5 * K; const run = []; rivers.push(run);
     for (let k = 0; k < 400; k++) {
       r += 0.45; a += (rnd() - 0.5) * 0.05 + 0.025 * Math.sin(r * 0.35 + zn);
       const x = Math.round(C + Math.cos(a) * r), z = Math.round(C + Math.sin(a) * r); if (!inb(x, z)) break;
       const i = idx(x, z); if (!LAND[i] || radius(Math.atan2(z - C, x - C)) - r < 0.6) break;
       if ([Z.heart, Z.sky, Z.crater, Z.dunes].includes(ZONE[i]) || nearSpecial(x, z, 4) || Math.hypot(x - spx, z - spz) < 7) continue;
       for (const j of r > 12 * K ? [i, idx(x + 1, z)] : [i]) if (LAND[j] && !isSky(j)) surf[j] = S.WATER;
+      if (LAND[i] && !isSky(i) && run[run.length - 1] !== i) run.push(i);
     }
   }
   const clear = (i, r) => { const [x0, z0] = xz(i); for (let z = z0 - r; z <= z0 + r; z++) for (let x = x0 - r; x <= x0 + r; x++) if (inb(x, z)) delete items[idx(x, z)]; };
@@ -276,8 +278,24 @@ export function newIsland() {
       }
     });
   }
+  // raft docks: one at the top of each long, unbroken stretch of river
+  const raftRivers = [], RAFT_MIN = 14;
+  for (const run of rivers) {
+    let seg = [];
+    const done = () => { if (seg.length >= RAFT_MIN) raftRivers.push(seg); seg = []; };
+    for (const i of run) { if (surf[i] !== S.WATER) { done(); continue; } if (seg.length && cheb(seg[seg.length - 1], i) > 1) done(); seg.push(i); }
+    done();
+  }
+  const docks = [];
+  raftRivers.forEach((seg, k) => {
+    const [x0, z0] = xz(seg[0]);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const j = idx(x0 + dx, z0 + dz);
+      if (LAND[j] && !isSky(j) && !items[j] && surf[j] !== S.WATER && surf[j] !== S.LAVA && Math.abs(h[j] - h[seg[0]]) <= 1) { items[j] = { id: "dock", river: k }; docks.push(j); return; }
+    }
+  });
   return {
-    v: 2, sparks: START_SPARKS, known: ["bloom"], craftOpen: CRAFT_START,
+    v: 2, sparks: START_SPARKS, rivers: raftRivers, known: ["bloom"], craftOpen: CRAFT_START,
     surf, h, fade, items, habitats: [], residents: {}, awake: GUARDIANS.map(() => false), pages: {}, trials: {}, stones: {}, caches: {},
     discovered: {}, visitors: [], seen: {},
     stats: { right: 0, asked: 0, streak: 0, best: 0, built: 0, helped: 0 }, clock: 0.32, player: SPAWN, intro: false, ended: false,
@@ -290,14 +308,21 @@ export function load(pid) {
   try {
     const raw = localStorage.getItem(KEY(pid)); if (!raw) return null;
     const st = unpack(JSON.parse(raw)); addChest(st.items);   // islands saved before the chest existed get one
-    return st.surf.length === N * N ? st : resize(st);
+    return addRivers(st.surf.length === N * N ? st : resize(st));
   } catch (e) { return null; }
+}
+/** Islands saved before raft rides get the rivers and their docks (the map is the same every time). */
+function addRivers(st) {
+  if (st.rivers) return st;
+  const fresh = newIsland(); st.rivers = fresh.rivers;
+  for (const [k, it] of Object.entries(fresh.items)) if (it.id === "dock" && !st.items[k]) st.items[k] = it;
+  return st;
 }
 /** An island saved on the smaller map: a fresh bigger map that keeps the player's progress.
  *  Creatures move to camp (their habitats were on the old map); woken biomes stay woken. */
 function resize(old) {
   const st = newIsland();
-  for (const k of ["sparks", "known", "craftOpen", "awake", "pages", "trials", "discovered", "seen", "stats", "clock", "intro", "ended", "stones", "caches"]) if (old[k] !== undefined) st[k] = old[k];
+  for (const k of ["sparks", "known", "craftOpen", "awake", "pages", "trials", "discovered", "seen", "stats", "clock", "intro", "ended", "stones", "caches", "fish", "fun", "outfit", "rare"]) if (old[k] !== undefined) st[k] = old[k];
   for (const [id, r] of Object.entries(old.residents || {})) st.residents[id] = r.legend ? r : { ...r, hab: null, hut: null };
   for (const [k, it] of Object.entries(st.items)) if ((it.id === "page" && st.pages[pageKey(it.z, it.n)]) || (it.id === "cache" && st.caches[it.k])) delete st.items[k];
   for (let i = 0; i < N * N; i++) if (LAND[i] && st.awake[ZONE[i]]) st.fade[i] = 0;
@@ -343,8 +368,9 @@ export const EXTRA_ITEMS = {
   chest: { name: "Friendship Chest", solid: true }, pad: { name: "Friendship pad", solid: false },
   steps: { name: "Stepping stones", solid: false }, bouncer: { name: "Bounce mushroom", solid: false }, storystone: { name: "Story Stone", solid: true },
   landmark: { name: "Landmark", solid: true }, lmpart: { name: "Landmark", solid: true }, cache: { name: "Spark cache", solid: false },
+  dock: { name: "Raft dock", solid: false },
 };
-const FIXED = new Set(["steps", "bouncer", "storystone", "landmark", "lmpart", "cache", "chest", "pad", "tent", "sparkwell", "stump", "wilt", "lighthouse", "wren", "shrine", "lexicon", "updraft", "page", ...Object.keys(OBSTACLES)]);
+const FIXED = new Set(["dock", "steps", "bouncer", "storystone", "landmark", "lmpart", "cache", "chest", "pad", "tent", "sparkwell", "stump", "wilt", "lighthouse", "wren", "shrine", "lexicon", "updraft", "page", ...Object.keys(OBSTACLES)]);
 
 export function walkable(st, i) {
   if (!isLand(st, i) || !isOpen(st, i)) return false;

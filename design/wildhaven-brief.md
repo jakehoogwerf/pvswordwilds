@@ -57,6 +57,11 @@ No losing. A missed question shows the right answer and why, and gives no sparks
 - [x] 9 Guardian Trials, each teaching a legendary power (Shelf Bridge, Ink Tide, Dawnsong, Starstep, Tri-Bridge, Dig Engine, Sunburst, Wordfall, Rainbow)
 - [x] Chunky vinyl-toy creatures and guardians
 - [x] Visit a friend's island live with a 4-letter code: walk together, use your own sparks and powers on their island (the host's game checks every change), emotes, a Visitors' Book
+- [x] v5 fun: word fishing (hear a spelling word, catch its letter-fish in order; a golden word at night; Fish Log in the journal)
+- [x] v5 fun: raft rides down the six long rivers from their docks, popping bubbles of one word class (nouns, verbs, adjectives)
+- [x] v5 fun: creatures nap at night, wave when you come by, and love a pat or a snack; take one along as a companion that sniffs out caches and Lost Pages
+- [x] v5 fun: a daily surprise, the same for the whole class (from the date): meteor shower, Rainbow Day (double Spark Well), travelling merchant (rare craft plans), lost baby to walk home (joins the Word Book)
+- [x] v5 fun: wardrobe of hats and backpack colours unlocked by playing, photo mode postcards, and Keeper Wren's 1–5 star rating
 - [ ] Word Sparks from adaptive questions (the main game's bank, progress and teacher topics)
 - [ ] 8 powers taught by creature types (Bloom, Splash, Sprout, Stonework, Shape, Glow, Craft, Count)
 - [ ] 13 habitats from combinations of tiles and items; creatures visit and are befriended with questions
@@ -85,6 +90,7 @@ No losing. A missed question shows the right answer and why, and gives no sparks
 2. All powers, crafting, huts, the rest of the habitats
 3. Zones, requests, Heart Grove, polish
 4. v2: biomes ring, story and pages, guardian trials and legendary powers, vinyl creatures, island visits
+5. v5: fishing, rafts, living creatures and companions, daily surprises, dress-up and postcards (tuning in `haven/data.js`: FISH_*, WORD_CLASSES, EVENTS, HATS, BAGS, RARE_*). Test a surprise with `haven.html?event=meteor|rainbow|merchant|baby`
 
 ---
 **Who it's for / what they feel:** Pre-primary to Year 6 students in one class; calm pride in an island that is theirs.

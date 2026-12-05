@@ -111,7 +111,13 @@ export const ITEMS = {
   drum:      { name: "Story Drum", icon: "🥁", solid: true,  cost: 3, craft: true, furniture: true },
   windmill:  { name: "Windmill",   icon: "🌬️", solid: true,  cost: 6, craft: true },
   snowman:   { name: "Snow Pal",   icon: "⛄", solid: true,  cost: 2, craft: true, furniture: true },
+  // rare: only the travelling merchant sells the plans for these
+  starlamp:  { name: "Star Lamp",   icon: "🌟", solid: true,  cost: 4, craft: true, rare: true },
+  flowerarch:{ name: "Flower Arch", icon: "💐", solid: false, cost: 5, craft: true, rare: true },
+  lettertotem:{ name: "Letter Totem", icon: "🔠", solid: true, cost: 5, craft: true, rare: true },
 };
+export const RARE_ITEMS = ["starlamp", "flowerarch", "lettertotem"];
+export const RARE_PRICE = 20;
 // Workshop items open in this order: the first five at the start, one more for each new resident
 export const CRAFT_ORDER = ["bench", "fence", "sign", "rug", "potplant", "picnic", "bookshelf", "birdbath", "mailbox", "swing", "snowman", "drum", "well", "windmill"];
 export const CRAFT_START = 5;
@@ -195,3 +201,42 @@ export const REQUESTS = [
 
 // Visiting a friend’s island
 export const VISIT = { codeLength: 4, posEveryMs: 250, maxVisitors: 6, gift: 5, chestReward: 10, chestEveryMs: 5 * 60_000 };
+
+// ---------- the fun stuff: fishing, rafts, daily surprises, dress-up ----------
+// Word fishing: words to fish for when the question bank has no spelling word handy
+export const FISH_WORDS = ["fish", "pond", "splash", "river", "frog", "shell", "wave", "boat", "rain", "cloud", "jump", "swim", "float", "drift", "reed", "stone", "ripple", "bubble", "otter", "beach"];
+export const FISH_SPARKS = 2;            // sparks per letter-fish word
+export const GOLD_FISH_SPARKS = 6;       // the golden fish, only at night
+// River rafts: pop the bubbles that hold the right kind of word
+export const WORD_CLASSES = {
+  nouns: ["otter", "castle", "pencil", "garden", "rocket", "teacher", "island", "puppy", "lantern", "river", "dragon", "apple"],
+  verbs: ["jump", "paddle", "giggle", "splash", "whisper", "climb", "dance", "swim", "shout", "float", "write", "zoom"],
+  adjectives: ["fluffy", "brave", "sparkly", "gigantic", "tiny", "noisy", "gentle", "shiny", "soggy", "grumpy", "bright", "silly"],
+};
+export const RAFT_SPARKS = 1;            // per right bubble
+// Creatures
+export const SNACK_COST = 1;
+export const SNIFF_RANGE = 10;           // how far a companion can smell a cache or a page
+// Daily surprises: everyone in the class gets the same one, picked from the date
+export const EVENTS = {
+  meteor:   { icon: "🌠", name: "Meteor Shower", text: "Stars are falling tonight! Tap the fallen stars for sparks." },
+  rainbow:  { icon: "🌈", name: "Rainbow Day", text: "The Spark Well gives double sparks today!" },
+  merchant: { icon: "🎪", name: "Travelling Merchant", text: "A merchant has come to camp with rare plans to sell." },
+  baby:     { icon: "🍼", name: "Lost Baby", text: "A baby creature is lost on the island. Find it and walk it home to camp!" },
+};
+export const STAR_SPARKS = 3;
+export const BABY_SPARKS = 12;
+// Dress-up: hats and bag colours, unlocked by doing things on the island
+export const HATS = [
+  { id: "cap", icon: "🧢", name: "Explorer Cap", need: null },
+  { id: "flower", icon: "🌸", name: "Flower Crown", need: ["pages", 3, "Find 3 Lost Pages"] },
+  { id: "beanie", icon: "🧶", name: "Cosy Beanie", need: ["fish", 3, "Catch 3 letter-fish words"] },
+  { id: "pirate", icon: "🏴‍☠️", name: "Pirate Hat", need: ["rafts", 1, "Ride a raft to the sea"] },
+  { id: "wizard", icon: "🧙", name: "Wizard Hat", need: ["guardians", 2, "Wake 2 guardians"] },
+  { id: "crown", icon: "👑", name: "Golden Crown", need: ["caches", 5, "Find 5 spark caches"] },
+];
+export const BAGS = [
+  { id: "orange", col: "#F2A93B", need: null }, { id: "teal", col: "#2EC4B6", need: null },
+  { id: "pink", col: "#FF6FA8", need: ["fish", 1, "Catch a letter-fish word"] }, { id: "purple", col: "#8E5BD8", need: ["residents", 3, "Have 3 residents"] },
+  { id: "gold", col: "#FFD23F", need: ["stars", 5, "Collect 5 fallen stars"] }, { id: "black", col: "#2B2140", need: ["guardians", 4, "Wake 4 guardians"] },
+];

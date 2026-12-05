@@ -585,6 +585,31 @@ export class World {
         add(cyl(0.18, 0.18, 0.04, 10), M("#FFD23F", { metalness: 0.4, roughness: 0.3 }), 0, 0.2, 0);
         g.add(this.glowSprite(0, 0.45, 0, 1.2, "#FFD23F", true)); break;
       }
+      case "dock": {   // a little jetty with a raft tied up
+        add(box(0.9, 0.08, 0.7), wood, 0, 0.12, 0); for (const [x, z] of [[-0.38, -0.28], [0.38, -0.28], [-0.38, 0.28], [0.38, 0.28]]) add(cyl(0.05, 0.05, 0.4, 6), woodD, x, 0.1, z);
+        const raft = this.raftModel(); raft.position.set(0, 0.2, 0); raft.scale.setScalar(0.7); g.add(raft); g.userData.sway = true;
+        add(cyl(0.02, 0.02, 0.9, 4), woodD, 0.38, 0.55, 0.28); const fl = add(box(0.3, 0.18, 0.02), M("#E8463A"), 0.53, 0.88, 0.28); g.userData.flag = fl;
+        break;
+      }
+      case "starlamp": {
+        add(cyl(0.05, 0.07, 1.1, 6), M("#3B3060"), 0, 0.55, 0);
+        const star = add(this.geo("star5", () => { const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + Math.PI / 2, rr = k % 2 ? 0.12 : 0.28; sh[k ? "lineTo" : "moveTo"](Math.cos(a) * rr, Math.sin(a) * rr); } return new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 }); }), new THREE.MeshStandardMaterial({ color: "#FFE680", emissive: "#FFC93C", emissiveIntensity: 0.6, roughness: 0.3 }), 0, 1.3, -0.04);
+        g.userData.glow = star.material; g.userData.spinY = star; g.add(this.glowSprite(0, 1.3, 0, 2.8, "#FFE680")); break;
+      }
+      case "flowerarch": {
+        const arch = add(this.geo("arch", () => new THREE.TorusGeometry(0.55, 0.06, 6, 16, Math.PI)), M("#7FB548"), 0, 0.05, 0);
+        if (it.r % 2) arch.rotation.y = Math.PI / 2;
+        for (let k = 0; k <= 8; k++) { const a = k / 8 * Math.PI, x = Math.cos(a) * 0.55, y = 0.05 + Math.sin(a) * 0.55; const f = add(ico(0.07, 0), M(FLOWER_COLS[k % FLOWER_COLS.length]), it.r % 2 ? 0 : x, y, it.r % 2 ? x : 0); f.rotation.y = k; }
+        break;
+      }
+      case "lettertotem": {
+        const cols = ["#E8463A", "#3F6FD8", "#3FA34F", "#F2A93B"];
+        for (let k = 0; k < 3; k++) {
+          add(box(0.34, 0.34, 0.34), M(cols[(k + (it.col || 0)) % 4]), 0, 0.17 + k * 0.36, 0).rotation.y = (r(k) - 0.5) * 0.4 + (it.r || 0) * Math.PI / 2;
+          const t = this.textPlane("ABCDEFGHIJKLMNOPRSTUW"[Math.floor(r(k + 5) * 21)], 0.26, 0.26, { color: "#FFF6DF", font: "900 380px 'Baloo 2', sans-serif" }); t.position.set(0, 0.17 + k * 0.36, 0.175); g.add(t);
+        }
+        break;
+      }
       case "lmpart": return null;
       case "landmark": this.landmark(g, it.kind, zn, add, { box, cyl, ico, cone, sph, M, r }); break;
       case "page": {
@@ -899,14 +924,119 @@ export class World {
     for (const x of [-0.08, 0.08]) { const e = this.mesh(this.geo("peye", () => new THREE.SphereGeometry(0.032, 8, 8)), M("#2B2140"), false); e.position.set(x, 0.77, 0.2); p.add(e); }
     const bag = this.mesh(this.geo("pbag", () => new RoundedBoxGeometry(0.26, 0.26, 0.12, 2, 0.04)), M("#F2A93B")); bag.position.set(0, 0.42, -0.2); p.add(bag);
     for (const x of [-0.09, 0.09]) { const f = this.mesh(this.geo("pfoot", () => new THREE.CapsuleGeometry(0.06, 0.06, 4, 8)), M("#4A3B52")); f.position.set(x, 0.07, 0); p.add(f); }
+    p.parts = { hat, brim, bag, col };
     return p;
+  }
+  /** Dress-up: swaps the explorer's hat and bag colour. outfit = { hat, bag } (ids from HATS, colours from BAGS). */
+  setOutfit(outfit = {}, o = this.player) {
+    const P = o.parts; if (!P) return;
+    if (P.extra) { o.remove(P.extra); P.extra = null; }
+    P.bag.material = this.mat(outfit.bagCol || "#F2A93B");
+    const cap = !outfit.hat || outfit.hat === "cap"; P.hat.visible = P.brim.visible = cap;
+    if (cap) return;
+    const g = new THREE.Group(), M = c => this.mat(c), add = (geo, m, x, y, z) => { const k = this.mesh(geo, m); k.position.set(x, y, z); g.add(k); return k; };
+    switch (outfit.hat) {
+      case "crown": add(this.geo("crownB", () => new THREE.CylinderGeometry(0.2, 0.18, 0.12, 10, 1, true)), this.mat("#FFD23F", { metalness: 0.5, roughness: 0.3 }), 0, 1.0, 0);
+        for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; add(this.geo("crownP", () => new THREE.ConeGeometry(0.045, 0.1, 4)), this.mat("#FFD23F", { metalness: 0.5, roughness: 0.3 }), Math.cos(a) * 0.18, 1.1, Math.sin(a) * 0.18); }
+        add(this.geo("gem", () => new THREE.OctahedronGeometry(0.04, 0)), this.glowMat("#E8463A", 0.6), 0, 1.0, 0.2); break;
+      case "flower": add(this.geo("fring", () => new THREE.TorusGeometry(0.19, 0.035, 6, 18)), M("#7FB548"), 0, 0.97, 0).rotation.x = Math.PI / 2;
+        for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; add(this.geo("fbud", () => new THREE.IcosahedronGeometry(0.055, 0)), M(FLOWER_COLS[k % FLOWER_COLS.length]), Math.cos(a) * 0.19, 0.99, Math.sin(a) * 0.19); } break;
+      case "wizard": add(this.geo("wizC", () => new THREE.ConeGeometry(0.22, 0.6, 14)), M("#4B3BB0"), 0, 1.2, 0).rotation.x = -0.15;
+        add(this.geo("wizB", () => new THREE.CylinderGeometry(0.33, 0.33, 0.03, 18)), M("#4B3BB0"), 0, 0.92, 0);
+        add(this.geo("wizS", () => new THREE.OctahedronGeometry(0.05, 0)), this.glowMat("#FFE680", 0.8), 0.06, 1.2, 0.17); break;
+      case "pirate": add(this.geo("pirB", () => new THREE.CylinderGeometry(0.3, 0.3, 0.05, 3)), M("#2B2140"), 0, 0.95, 0).rotation.y = Math.PI / 2;
+        add(this.geo("pirT", () => new THREE.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)), M("#2B2140"), 0, 0.96, 0);
+        add(this.geo("pirX", () => new THREE.SphereGeometry(0.04, 8, 6)), M("#FFFFFF"), 0, 1.08, 0.16); break;
+      case "beanie": add(this.geo("bean", () => new THREE.SphereGeometry(0.24, 18, 10, 0, Math.PI * 2, 0, Math.PI / 1.8)), M("#E8463A"), 0, 0.84, 0);
+        add(this.geo("beanR", () => new THREE.TorusGeometry(0.22, 0.04, 6, 18)), M("#FFF4DC"), 0, 0.86, 0).rotation.x = Math.PI / 2;
+        add(this.geo("pom", () => new THREE.IcosahedronGeometry(0.08, 1)), M("#FFF4DC"), 0, 1.1, 0); break;
+    }
+    o.add(g); P.extra = g;
+  }
+  raftModel() {
+    const g = new THREE.Group(), wood = this.mat("#B07A4A"), dark = this.mat("#8A5A33");
+    for (let k = -2; k <= 2; k++) { const l = this.mesh(this.geo("log", () => new THREE.CylinderGeometry(0.1, 0.1, 1.1, 8)), k % 2 ? dark : wood); l.rotation.x = Math.PI / 2; l.position.set(k * 0.2, 0, 0); g.add(l); }
+    for (const z of [-0.38, 0.38]) { const b = this.mesh(this.geo("rope", () => new THREE.BoxGeometry(1.05, 0.05, 0.08)), this.mat("#E9D6A8")); b.position.set(0, 0.09, z); g.add(b); }
+    return g;
   }
   buildPlayer(colour) { const p = this.chibi(colour); p.userData = { path: [], at: this.st.player, t: 0 }; this.player = p; this.scene.add(p); }
   async setBuddy(id) {
     if (this.buddy) this.scene.remove(this.buddy);
+    this.buddy = null; this.buddyId = id;
     if (!id) return;
-    this.buddy = await this.makeCreature(id, false, 0.95); this.buddy.position.copy(this.player.position).add(new THREE.Vector3(0.8, 0, 0.6));
+    const b = await this.makeCreature(id, false, 0.95); if (this.buddyId !== id) return; this.buddy = b; this.buddy.position.copy(this.player.position).add(new THREE.Vector3(0.8, 0, 0.6));
     this.scene.add(this.buddy);
+  }
+  // ---------- daily surprises ----------
+  get funObjs() { return this._fun || (this._fun = new Map()); }
+  /** Puts a tappable thing (a fallen star, the merchant, a lost baby) on a tile. Every mesh in it reports that tile when tapped. */
+  addFun(key, tile, obj) {
+    this.removeFun(key); obj.position.copy(this.worldOf(tile)); obj.traverse(c => { if (c.isMesh) c.userData.tile = tile; });
+    obj.userData.funTile = tile; obj.userData.born = performance.now(); this.scene.add(obj); this.funObjs.set(key, obj); return obj;
+  }
+  removeFun(key) { const o = this.funObjs.get(key); if (o) { this.scene.remove(o); this.funObjs.delete(key); } }
+  fallenStar() {
+    const g = new THREE.Group();
+    const star = this.mesh(this.geo("star5", () => { const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + Math.PI / 2, rr = k % 2 ? 0.12 : 0.28; sh[k ? "lineTo" : "moveTo"](Math.cos(a) * rr, Math.sin(a) * rr); } return new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 }); }), new THREE.MeshStandardMaterial({ color: "#FFE680", emissive: "#FFC93C", emissiveIntensity: 1.2, roughness: 0.3 }));
+    star.position.y = 0.6; g.add(star); g.add(this.glowSprite(0, 0.6, 0, 2.2, "#FFE680", true)); g.userData.spinStar = star; return g;
+  }
+  async merchantStall(id) {
+    const g = new THREE.Group(), add = (geo, m, x, y, z) => { const k = this.mesh(geo, m); k.position.set(x, y, z); g.add(k); return k; };
+    add(new RoundedBoxGeometry(1.3, 0.5, 0.6, 2, 0.06), this.mat("#B07A4A"), 0, 0.25, 0.3);
+    for (const x of [-0.6, 0.6]) add(this.geo("c0.04,0.04,1.4,6", () => new THREE.CylinderGeometry(0.04, 0.04, 1.4, 6)), this.mat("#8A5A33"), x, 0.7, 0.55);
+    for (let k = 0; k < 6; k++) add(this.geo("awn", () => new THREE.BoxGeometry(0.24, 0.05, 0.9)), this.mat(k % 2 ? "#FFF4DC" : "#E8463A"), -0.6 + k * 0.24, 1.42, 0.3).rotation.x = 0.25;
+    for (let k = 0; k < 3; k++) add(this.geo("ware", () => new THREE.IcosahedronGeometry(0.1, 0)), this.glowMat(["#FFE680", "#FF6FA8", "#5FF2E1"][k], 0.5), -0.35 + k * 0.35, 0.58, 0.4);
+    const c = await this.makeCreature(id, false, 0.9); c.position.set(0, 0, -0.35); g.add(c); g.userData.critter = c;
+    return g;
+  }
+  /** Rainbow Day: a huge rainbow over the island. */
+  setRainbow(on) {
+    if (this.rainbowArc) { this.scene.remove(this.rainbowArc); this.rainbowArc = null; }
+    if (!on) return;
+    const g = new THREE.Group();
+    RAINBOW.forEach((col, k) => { const m = new THREE.Mesh(new THREE.TorusGeometry(22 - k * 0.9, 0.48, 6, 64, Math.PI), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false, fog: false })); m.renderOrder = 2; g.add(m); });
+    this.scene.add(g); this.rainbowArc = g;   // it stays in the distance behind whatever you look at (see frame)
+  }
+  /** Meteor shower: shooting stars streak across the night sky. */
+  stepMeteors(dt) {
+    if (!this.meteors || this.night < 0.45) return;
+    this.meteorList = this.meteorList || [];
+    if (Math.random() < dt * 1.5) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.canvasTex(128, 16, (g) => { const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(1, "#FFF6C8"); g.fillStyle = gr; g.fillRect(0, 5, 128, 6); }, "meteor"), transparent: true, depthWrite: false, fog: false }));
+      const c = this.controls.target; s.scale.set(9, 1, 1); s.position.set(c.x + (Math.random() - 0.5) * 70, 28 + Math.random() * 14, c.z - 20 - Math.random() * 30);
+      s.material.rotation = -0.5; s.userData.v = new THREE.Vector3(-26, -13, 0); s.userData.life = 1.1; this.scene.add(s); this.meteorList.push(s);
+    }
+    for (const m of [...this.meteorList]) { m.position.addScaledVector(m.userData.v, dt); m.userData.life -= dt; m.material.opacity = Math.min(1, m.userData.life * 2); if (m.userData.life <= 0) { this.scene.remove(m); this.meteorList.splice(this.meteorList.indexOf(m), 1); } }
+  }
+  /** A lost baby creature that follows you (null to send it away). */
+  async setBaby(id) {
+    if (this.baby) { this.scene.remove(this.baby); this.baby = null; }
+    this.babyId = id; if (!id) return;
+    this.babyId = id; const b = await this.makeCreature(id, false, 0.6); if (this.babyId !== id) return; b.position.copy(this.player.position); this.scene.add(b); this.baby = b;
+  }
+  /** Floats the explorer down a river on a raft. tiles: water tiles in order. onTile(k) is called at each one. Resolves at the end. */
+  ride(tiles, onTile) {
+    return new Promise(done => {
+      const raft = this.raftModel(); raft.position.y = -0.6; this.player.add(raft);
+      this.riding = { tiles, k: 0, t: 0, raft, onTile, done };
+    });
+  }
+  stepRide(dt, el) {
+    const R = this.riding, p = this.player, a = R.tiles[R.k], b = R.tiles[R.k + 1];
+    const top = i => { const v = this.worldOf(i); v.y = this.st.h[i] * L - 0.12 + this.lift(i) + 0.62; return v; };
+    if (b == null || this.st.surf[b] !== S.WATER) {   // the end of the river (or someone dammed it)
+      p.remove(R.raft); this.riding = null; R.done(a); return;
+    }
+    const drop = this.st.h[a] - this.st.h[b];
+    R.t += dt * (drop > 0 ? 3.4 : 2.6);
+    const k = Math.min(1, R.t), A = top(a), Bv = top(b);
+    p.position.lerpVectors(A, Bv, k); p.position.y = lerp(A.y, Bv.y, drop > 0 ? k * k : k) + Math.sin(el * 5) * 0.04;
+    p.rotation.y = Math.atan2(Bv.x - A.x, Bv.z - A.z); p.rotation.z = Math.sin(el * 3) * 0.06; p.rotation.x = 0;
+    if (R.t >= 1) {
+      R.t = 0; R.k++; p.userData.at = b; this.st.player = b;
+      if (drop > 0) { this.burst(b, "splash", 16); this.shake(250, 0.12); }
+      if (R.onTile) R.onTile(R.k);
+    }
   }
   placePlayer(i, snap) {
     const p = this.player; p.userData.at = i; p.userData.path = [];
@@ -928,10 +1058,12 @@ export class World {
     if (info.emote) this.emote(o, info.emote);
   }
   removeRemote(pid) { const o = this.remotes.get(pid); if (o) { this.scene.remove(o); this.remotes.delete(pid); } }
-  emote(o, text) {
+  /** A resident reacts to a pat or a snack: a big hop and a heart. */
+  cheer(id, text = "💛") { const o = this.residentObjs.get(id) || (this.buddyId === id ? this.buddy : null); if (!o) return; o.userData.hop = performance.now(); o.userData.greeted = performance.now(); this.emote(o, text); this.burstAt(o.position.clone().add(new THREE.Vector3(0, 0.8, 0)), ["#FF6FA8", "#FFD23F", "#FFFFFF"], 16); }
+  emote(o, text, keep = false) {
     if (o.userData.emoteObj) o.remove(o.userData.emoteObj);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.canvasTex(96, 96, (g) => { g.fillStyle = "#fff"; g.beginPath(); g.arc(48, 44, 40, 0, Math.PI * 2); g.fill(); g.font = "52px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 48, 46); }, "emote" + text), transparent: true, depthWrite: false }));
-    s.scale.set(0.8, 0.8, 1); s.position.y = 1.9; o.add(s); o.userData.emoteObj = s; o.userData.emoteT = performance.now();
+    s.scale.set(0.8, 0.8, 1); s.position.y = o.parts ? 1.9 : 1.5; s.userData.keep = keep; o.add(s); o.userData.emoteObj = s; o.userData.emoteT = performance.now();
   }
   playerEmote(text) { this.emote(this.player, text); }
 
@@ -1003,7 +1135,7 @@ export class World {
     const pick = e => {
       const r = this.canvas.getBoundingClientRect(); v.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
       ray.setFromCamera(v, this.camera);
-      const targets = [...this.sightObjs.values(), ...this.residentObjs.values(), ...this.itemObjs.values(), this.tiles];
+      const targets = [...this.sightObjs.values(), ...this.residentObjs.values(), ...this.funObjs.values(), ...this.itemObjs.values(), this.tiles];
       for (const h of ray.intersectObjects(targets, true)) {
         const u = h.object.userData;
         if (h.object.isSprite || h.object.isPoints) continue;
@@ -1101,11 +1233,18 @@ export class World {
     this.stepRemotes(dt, el, now);
     for (const s of this.sightObjs.values()) { s.userData.star.rotation.y += dt * 2; s.userData.star.position.y = 1.9 + Math.sin(el * 2.4) * 0.12; s.userData.sil.position.y = Math.abs(Math.sin(el * 3)) * 0.1; }
     this.stepParticles(dt);
+    this.stepMeteors(dt);
+    if (this.rainbowArc) { const t = this.controls.target, a = Math.atan2(this.camera.position.x - t.x, this.camera.position.z - t.z); this.rainbowArc.position.set(t.x - Math.sin(a) * 8, t.y - 2, t.z - Math.cos(a) * 8); this.rainbowArc.rotation.set(0, a, 0); this.rainbowArc.rotateX(-0.95); }
+    for (const o of this.funObjs.values()) {
+      const u = o.userData; if (u.spinStar) { u.spinStar.rotation.y += dt * 2.4; u.spinStar.position.y = 0.6 + Math.sin(el * 3) * 0.12; }
+      if (u.critter) u.critter.userData.body.position.y = Math.abs(Math.sin(el * 3)) * 0.08;
+      if (u.born) { const k = (now - u.born) / 380; if (k < 1) o.scale.setScalar(0.3 + 0.7 * k); else { o.scale.setScalar(1); u.born = 0; } }
+    }
     // creatures turn to look at you, with a little wobble
     const camA = Math.atan2(this.camera.position.x - this.controls.target.x, this.camera.position.z - this.controls.target.z);
     const face = (o, extra = 0) => { if (!o || !o.userData.body) return; const u = o.userData; const want = (u.moving != null ? u.moving : camA + Math.sin(el * 0.6 + (u.size || 1) * 9) * 0.35) + extra;
       let d = want - u.face; d = Math.atan2(Math.sin(d), Math.cos(d)); u.face += d * Math.min(1, dt * 5); u.body.rotation.y = u.face - o.rotation.y; };
-    this.residentObjs.forEach(o => face(o)); this.sightObjs.forEach(s => face(s.userData.sil)); face(this.buddy);
+    this.residentObjs.forEach(o => face(o)); this.sightObjs.forEach(s => face(s.userData.sil)); face(this.buddy); face(this.baby);
     // the camera: follow the player, or a cinematic focus, or a flying guardian
     if (this.flight) this.stepFlight(now);
     const want = this.focus ? this.focus.pos.clone() : this.player.position.clone(); if (!this.focus) want.y = Math.max(0.5, want.y);
@@ -1152,7 +1291,8 @@ export class World {
   }
   stepPlayer(dt, el) {
     const p = this.player, u = p.userData;
-    if (u.path.length) {
+    if (this.riding) this.stepRide(dt, el);
+    else if (u.path.length) {
       const next = u.path[0], from = this.worldOf(u.at), to = this.worldOf(next), far = Math.hypot(to.x - from.x, to.z - from.z), jump = far > 1.5, fly = !jump && Math.abs(from.y - to.y) > 2;
       if (jump && u.t === 0) { if (this.opts.onJump) this.opts.onJump(u.at); const m = this.itemObjs.get(u.at); if (m) m.userData.squash = performance.now(); }
       const onPath = this.st.surf[u.at] === S.PATH && this.st.surf[next] === S.PATH;
@@ -1166,15 +1306,19 @@ export class World {
       p.position.copy(this.worldOf(u.at)); p.position.y += Math.abs(Math.sin(el * 2)) * 0.015;
     }
     if (p.userData.emoteObj && performance.now() - p.userData.emoteT > 2500) { p.remove(p.userData.emoteObj); p.userData.emoteObj = null; }
-    if (this.buddy) {
-      const b = this.buddy, behind = new THREE.Vector3(Math.sin(p.rotation.y) * -0.9 + 0.35, 0, Math.cos(p.rotation.y) * -0.9);
+    if (this.riding) { if (this.buddy) this.buddy.position.copy(p.position).add(new THREE.Vector3(0.25, -0.1, -0.2)); if (this.baby) this.baby.position.copy(p.position).add(new THREE.Vector3(-0.25, -0.1, 0.2)); return; }
+    const follow = (b, side, back) => {
+      const behind = new THREE.Vector3(Math.sin(p.rotation.y) * -back + side, 0, Math.cos(p.rotation.y) * -back);
       const want = p.position.clone().add(behind); want.y = p.position.y;
       const before = b.position.clone();
       b.position.lerp(want, Math.min(1, dt * 4)); const moving = this.walking;
-      b.position.y = p.position.y + Math.abs(Math.sin(el * 7)) * (moving ? 0.16 : 0.0);
+      b.position.y = p.position.y + Math.abs(Math.sin(el * 7 + side)) * (moving ? 0.16 : 0.0) + (b.userData.hop && performance.now() - b.userData.hop < 500 ? Math.sin((performance.now() - b.userData.hop) / 500 * Math.PI) * 0.6 : 0);
       b.userData.moving = moving ? Math.atan2(b.position.x - before.x, b.position.z - before.z) : null;
       const sq = moving ? Math.abs(Math.cos(el * 7)) * 0.1 : Math.sin(el * 2.2) * 0.02; b.userData.body.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
-    }
+      if (b.userData.emoteObj && performance.now() - b.userData.emoteT > 2500) { b.remove(b.userData.emoteObj); b.userData.emoteObj = null; }
+    };
+    if (this.buddy) follow(this.buddy, 0.35, 0.9);
+    if (this.baby) follow(this.baby, -0.45, 1.5);
   }
   stepResidents(dt, el) {
     const st = this.st;
@@ -1188,8 +1332,15 @@ export class World {
         u.moving = Math.atan2(u.to.x - u.from.x, u.to.z - u.from.z);
       } else {
         u.moving = null;
-        const br = Math.sin(el * 2.2 + id.length) * 0.025; u.body.scale.set(1 - br * 0.5, 1 + br, 1 - br * 0.5);
-        o.position.y = u.to.y;
+        const now = performance.now(), nap = this.night > 0.7, pd = o.position.distanceTo(this.player.position);
+        if (nap !== !!u.napping) { u.napping = nap; if (nap) this.emote(o, "💤", true); else if (u.emoteObj) { o.remove(u.emoteObj); u.emoteObj = null; } }
+        const br = nap ? Math.sin(el * 1.2 + id.length) * 0.05 : Math.sin(el * 2.2 + id.length) * 0.025; u.body.scale.set(1 - br * 0.5, 1 + br, 1 - br * 0.5);
+        const hop = u.hop && now - u.hop < 600 ? Math.sin((now - u.hop) / 600 * Math.PI) * 0.7 : 0;
+        o.position.y = u.to.y + hop;
+        if (u.emoteObj && !u.emoteObj.userData.keep && now - u.emoteT > 2500) { o.remove(u.emoteObj); u.emoteObj = null; }
+        if (!nap && pd < 2.6 && now - (u.greeted || 0) > 45000) { u.greeted = now; u.hop = now; this.emote(o, "👋"); }   // you came to visit!
+        if (!nap && pd < 4) u.moving = Math.atan2(this.player.position.x - o.position.x, this.player.position.z - o.position.z);
+        if (nap) continue;
         u.wait -= dt;
         if (u.wait <= 0) {
           u.wait = 2.5 + Math.random() * 5;
