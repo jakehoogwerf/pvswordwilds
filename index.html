@@ -627,9 +627,25 @@ table.prog th,table.prog td{border-bottom-color:rgba(255,255,255,.1)}
 .tlogo{margin-top:auto;padding-top:60px}   /* free space splits above and below the logo */
 .tlogo .tiles{gap:clamp(4px,1.2vmin,10px)}
 .tlogo .tl{width:clamp(48px,10.5vmin,100px);font-size:clamp(1.9rem,7vmin,3.7rem);border:3px solid #3A2A00;border-radius:clamp(10px,2vmin,18px);
-  box-shadow:0 6px 0 #3A2A00,inset 0 -6px 0 var(--tile-edge),inset 0 5px 0 rgba(255,255,255,.6),0 14px 24px rgba(58,42,0,.22);animation:tdrop .75s cubic-bezier(.3,1.5,.5,1) backwards var(--d),tfloat 3.2s ease-in-out calc(.9s + var(--d)) infinite}
+  box-shadow:0 6px 0 #3A2A00,inset 0 -6px 0 var(--tile-edge),inset 0 5px 0 rgba(255,255,255,.6),0 14px 24px rgba(58,42,0,.22);animation:tdrop .7s var(--m-ease-enter) backwards var(--d)}
 .tlogo .tl small{font-size:clamp(.7rem,1.7vmin,1rem)}
-@keyframes tdrop{from{transform:translateY(-70vh) rotate(-25deg);opacity:0}}
+@keyframes tdrop{from{transform:translateY(28px);opacity:0}}
+/* taste-skill motion layer: one entrance a visit, then the screen stands; buttons step on hover and press on click */
+.tstage{--m-in:150ms;--m-out:120ms;--m-press:90ms;--ease:cubic-bezier(.2,.8,.2,1);--m-ease-enter:cubic-bezier(.22,1,.36,1)}
+.tcard>*{animation:tup .52s var(--m-ease-enter) backwards var(--d,.35s)}
+.tcard>:nth-child(2){--d:.41s}.tcard>:nth-child(3){--d:.47s}.tcard>:nth-child(4){--d:.53s}
+.tcast{animation:tsettle .9s var(--m-ease-enter) backwards}
+@keyframes tup{from{transform:translateY(12px);opacity:0}}
+@keyframes tsettle{from{transform:scale(.98);opacity:0}}
+.tstage.seen .tl,.tstage.seen .tcard>*,.tstage.seen .tcast{animation-name:none}
+.tplay,.tbtn2,.tteach{transition:transform var(--m-out) var(--ease),box-shadow var(--m-out) var(--ease),background-color var(--m-out) var(--ease)}
+@media (hover:hover) and (pointer:fine){
+  .tplay:hover{transform:translateY(-2px);transition-duration:var(--m-in)}
+  .tbtn2:hover,.tteach:hover{transform:translateY(-1px);background-color:#EDE7F2;transition-duration:var(--m-in)}
+  .thaven:hover{background:linear-gradient(180deg,#3786BC 0 55%,#286AA6 55%)}
+  .tlink:hover{color:#3F6FD8}}
+.tplay:active,.tbtn2:active,.tteach:active{transition-duration:var(--m-press)}
+.tteach:active{transform:translateY(3px) scale(.985);box-shadow:0 1px 0 #2B2140}
 .tcast{margin-top:auto;height:min(30vh,280px,30vw);display:flex;align-items:flex-end;justify-content:center;gap:2vmin;margin-bottom:-2vh}
 .tcast>div{height:76%;animation:thop 4.5s ease-in-out infinite;transform-origin:50% 100%}
 .tcast>div:nth-child(3){animation-delay:-1.3s} .tcast .lead{height:100%;animation-delay:-.6s}
@@ -639,10 +655,8 @@ table.prog th,table.prog td{border-bottom-color:rgba(255,255,255,.1)}
   box-shadow:0 8px 0 #2B2140,0 22px 40px rgba(20,40,10,.35),inset 0 -7px 0 rgba(224,184,120,.45)}
 .tcard .tagline{color:#2B2140;opacity:1;margin:0 0 14px;font-size:1.02rem;line-height:1.4}
 .tplay{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:74px;cursor:pointer;font:800 2.1rem/1 "Baloo 2",system-ui,sans-serif;color:#3A2A00;background:var(--tile);
-  border:4px solid #2B2140;border-radius:22px;box-shadow:0 7px 0 #2B2140,inset 0 -9px 0 var(--tile-edge),inset 0 6px 0 rgba(255,255,255,.6);transition:transform .15s,box-shadow .15s;animation:tpulse 2.4s ease-in-out infinite}
-.tplay:hover{transform:translateY(-2px) scale(1.02)}
-.tplay:active{transform:translateY(5px);box-shadow:0 2px 0 #2B2140,inset 0 -6px 0 var(--tile-edge)}
-@keyframes tpulse{50%{box-shadow:0 7px 0 #2B2140,inset 0 -9px 0 var(--tile-edge),inset 0 6px 0 rgba(255,255,255,.6),0 0 0 8px rgba(255,212,71,.45)}}
+  border:4px solid #2B2140;border-radius:22px;box-shadow:0 7px 0 #2B2140,inset 0 -9px 0 var(--tile-edge),inset 0 6px 0 rgba(255,255,255,.6);}
+.tplay:active{transform:translateY(5px) scale(.985);box-shadow:0 2px 0 #2B2140,inset 0 -6px 0 var(--tile-edge)}
 .tlink{min-height:44px;margin-top:8px;padding:6px 14px;background:none;border:0;cursor:pointer;color:#2B2140;font:800 1.15rem "Baloo 2",system-ui,sans-serif;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
 .tteach{position:absolute;z-index:3;top:max(12px,env(safe-area-inset-top));right:12px;min-height:44px;padding:6px 16px;cursor:pointer;border-radius:999px;color:#2B2140;background:rgba(255,248,231,.94);
   border:3px solid #2B2140;box-shadow:0 4px 0 #2B2140;font-weight:800;font-size:.95rem}
@@ -655,16 +669,15 @@ table.prog th,table.prog td{border-bottom-color:rgba(255,255,255,.1)}
 .tbubbles span{position:absolute;bottom:-60px;left:var(--x);width:38px;height:38px;display:grid;place-items:center;border-radius:9px;font:800 1.4rem "Baloo 2",system-ui,sans-serif;color:#3A2A00;
   background:var(--tile);border:2px solid #3A2A00;box-shadow:0 3px 0 #3A2A00;opacity:0;animation:trise var(--t) linear var(--dl) infinite}
 @keyframes trise{0%{transform:translateY(0) rotate(-10deg);opacity:0}10%{opacity:.85}50%{transform:translateY(-50vh) rotate(12deg) translateX(20px)}90%{opacity:.85}100%{transform:translateY(-105vh) rotate(-8deg);opacity:0}}
-@keyframes tfloat{50%{translate:0 -7px}}
 @keyframes thop{0%,60%,100%{translate:0 0;scale:1}66%{scale:1.08 .9}74%{translate:0 -16%;scale:.95 1.06}82%{translate:0 0;scale:1.06 .94}88%{scale:1}}
 .trow{display:flex;gap:10px;width:100%;margin-top:12px}
-.tbtn2{flex:1;min-height:52px;cursor:pointer;border-radius:16px;border:3px solid #2B2140;background:#fff;color:#2B2140;font:800 1.15rem "Baloo 2",system-ui,sans-serif;box-shadow:0 4px 0 #2B2140;transition:transform .15s}
-.tbtn2:active{transform:translateY(3px);box-shadow:0 1px 0 #2B2140}
+.tbtn2{flex:1;min-height:52px;cursor:pointer;border-radius:16px;border:3px solid #2B2140;background:#fff;color:#2B2140;font:800 1.15rem "Baloo 2",system-ui,sans-serif;box-shadow:0 4px 0 #2B2140}
+.tbtn2:active{transform:translateY(3px) scale(.985);box-shadow:0 1px 0 #2B2140}
 .thaven{display:flex;align-items:center;justify-content:center;gap:8px;color:#FFF6E6;line-height:1;text-align:left;
   background:linear-gradient(180deg,#3F95CF 0 55%,#2E77B8 55%);background-size:100% 100%}
 .thaven small{display:block;font:700 .78rem "Atkinson Hyperlegible",system-ui,sans-serif;opacity:.85;margin-top:3px}
-.thaven .minisle{width:38px;height:42px;flex:none;transition:transform .35s cubic-bezier(.3,1.6,.4,1)}
-.thaven:hover .minisle,.thaven:focus-visible .minisle{transform:rotate(-12deg) scale(1.1)}
+.thaven .minisle{width:38px;height:42px;flex:none;transition:transform var(--m-out) var(--ease)}
+.thaven:hover .minisle,.thaven:focus-visible .minisle{transform:translateY(-3px);transition-duration:var(--m-in)}
 @media (max-width:420px){.tbtn2{font-size:.98rem;white-space:nowrap;padding:0 6px}.thaven .minisle{width:30px;height:34px}}
 .tplay{font-size:clamp(1.5rem,5.5vmin,2.1rem)}
 .tstage :focus-visible{outline:4px solid #3F6FD8;outline-offset:4px}
@@ -6698,25 +6711,27 @@ function navbar(active) {
 }
 
 /* ---------- title ---------- */
+let titleSeen = false; // the entrance plays once a visit
 function showTitle() {
+  setTimeout(() => { titleSeen = true; }, 1200);
   app.dataset.screen = "title"; setMusic("town");
-  let n = 0; const tile = (l, p) => `<span class="tl" style="--d:${0.08 * n++}s">${l}<small>${p}</small></span>`;
+  let n = 0; const tile = (l, p, w = 0) => `<span class="tl" style="--d:${(w * 0.08 + 0.03 * (w ? n++ - 4 : n++)).toFixed(2)}s">${l}<small>${p}</small></span>`;
   const z = ZONE.emus, rnd2 = seeded(7);
   // store directly: this runs before the profile helpers further down are defined
   const id = store.get("activeProfile", null), me = id && store.get("profiles", []).find(p => p.id === id);
   const bubbles = Array.from({ length: 9 }, (_, k) => `<span style="--x:${4 + k * 11 + rnd2() * 5}%;--t:${11 + rnd2() * 8}s;--dl:${-rnd2() * 18}s">${"abcdefghijklmnoprstuwy"[Math.floor(rnd2() * 22)]}</span>`).join("");
-  app.innerHTML = `<section class="tstage">
+  app.innerHTML = `<section class="tstage${titleSeen ? " seen" : ""}">
     <h1 class="sr">Word Wilds</h1>
     <div class="scene-bg">${zoneSceneSVG(z)}</div>
     <div class="tsky" aria-hidden="true"><i class="tcloud"></i><i class="tcloud"></i><i class="tcloud"></i></div>
     <div class="tbubbles" aria-hidden="true">${bubbles}</div>
     <button class="tteach" data-act="settings">⚙️ Teacher settings</button>
     <div class="tlogo" aria-hidden="true"><div class="tiles">${tile("W", 4)}${tile("O", 1)}${tile("R", 1)}${tile("D", 2)}</div>
-      <div class="tiles">${tile("W", 4)}${tile("I", 1)}${tile("L", 1)}${tile("D", 2)}${tile("S", 1)}</div></div>
+      <div class="tiles">${tile("W", 4, 1)}${tile("I", 1, 1)}${tile("L", 1, 1)}${tile("D", 2, 1)}${tile("S", 1, 1)}</div></div>
     <div class="flyer2" aria-hidden="true">${creatureSVG(SPECIES.echoo)}</div>
     <div class="tcast" aria-hidden="true"><div>${creatureSVG(SPECIES.commakit)}</div><div class="lead">${creatureSVG(SPECIES.letterpup)}</div><div>${creatureSVG(SPECIES.verbit)}</div></div>
     <div class="tcard">
-      <p class="tagline">Explore the Wilds, answer English questions to make friends with word creatures, and fill your Word Book!</p>
+      <p class="tagline">Explore the Wilds, answer English questions to make friends with word creatures, and fill your Word Book.</p>
       ${me ? `<button class="tplay" data-act="pickProfile" data-arg="${esc(me.id)}">▶ Continue as ${esc(me.name)}</button>
       <div class="trow"><button class="tbtn2" data-act="play">👥 Switch player</button><button class="tbtn2 thaven" data-act="haven"><svg class="minisle" viewBox="-24 -24 48 54" aria-hidden="true"><ellipse cy="9" rx="21" ry="19" fill="#875D3C"/><circle r="20" fill="#A0714B" cy="4"/><circle r="20" fill="#8CD35F"/><path d="M0 0L0-20A20 20 0 0 1 17.3-10Z" fill="#F4D899"/><path d="M0 0L17.3-10A20 20 0 0 1 17.3 10Z" fill="#3F9A55"/><path d="M0 0L17.3 10A20 20 0 0 1 0 20Z" fill="#E8604C"/><path d="M0 0L-17.3 10A20 20 0 0 1-17.3-10Z" fill="#F0B86A"/><circle r="7" fill="#FFD86B"/></svg><span>Wildhaven<small>3D island</small></span></button></div>`
       : `<button class="tplay" data-act="play">▶ Play</button>`}

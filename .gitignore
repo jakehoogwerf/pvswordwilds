@@ -176,3 +176,4 @@ $RECYCLE.BIN/
 
 # Playwright HTML report (CI uploads it as an artifact)
 /playwright-report/
+.taste-skill/
