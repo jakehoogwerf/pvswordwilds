@@ -6,7 +6,7 @@ import { connect } from "./bridge.js";
 import { World } from "./world.js";
 import { POWERS, LEGEND_POWERS, ALL_POWERS, POWER_ORDER, POWER_FOR_TYPE, ITEMS, CRAFT_ORDER, HABITATS, HAB_BY_ID, HEARTS, SPARKS_PER_RIGHT, SPARKS_PER_PAGE,
   ZONES, Z, GUARDIANS, GUARDIAN_BY_ID, TRIAL_RETRY_COST, OBSTACLES, MATH_TYPES, REQUEST_REWARD, EVOLVE_HEARTS, VISIT, S,
-  FISH_WORDS, FISH_SPARKS, GOLD_FISH_SPARKS, WORD_CLASSES, RAFT_SPARKS, SNACK_COST, SNIFF_RANGE, EVENTS, STAR_SPARKS, BABY_SPARKS, HATS, BAGS, RARE_ITEMS, RARE_PRICE } from "./data.js";
+  FISH_WORDS, FISH_SPARKS, GOLD_FISH_SPARKS, WORD_CLASSES, RAFT_SPARKS, SNACK_COST, SNIFF_RANGE, EVENTS, STAR_SPARKS, BABY_SPARKS, HATS, BAGS, RARE_ITEMS, RARE_PRICE, HELP } from "./data.js";
 import { PROLOGUE, CHAPTERS, PAGES, TRIAL_LINES, ENDING, PAGE_HINTS, WREN_SVG, KEEPER } from "./story.js";
 import * as I from "./island.js";
 import { joinIsland, newCode, cleanCode, useLocal } from "./net.js";
@@ -428,7 +428,7 @@ function speak(text) { try { speechSynthesis.cancel(); const u = new SpeechSynth
 function askInto(box, q) {
   if (q.cat === "spelling" && /^[A-Za-z]{3,12}$/.test(q.a)) return tilesInto(box, q);
   return new Promise(resolve => {
-    const opts = [q.a, ...q.w].sort(() => Math.random() - 0.5);
+    const opts = [q.a, ...(extraHelp() ? q.w.slice(0, 2) : q.w)].sort(() => Math.random() - 0.5);   // extra help: three choices, not four
     const topic = B.topicName(q.cat), col = (B.typeInfo[q.cat] || {}).color || "#3F6FD8";
     box.innerHTML = `<div class="qmeta"><span class="ribbon" style="--c:${col}">${esc(topic)} ${"★".repeat(q.stars || 0)}</span>
       <button class="speak" aria-label="Read the question aloud">🔊</button></div>
@@ -437,6 +437,7 @@ function askInto(box, q) {
       <div class="answers${opts.some(o => o.length > 26) ? " one" : ""}">${opts.map((o, k) => `<button class="ans" data-k="${k}"><span class="k">${k + 1}</span><span>${esc(o)}</span></button>`).join("")}</div>
       <div class="fbbox"></div>`;
     box.querySelector(".speak").onclick = () => speak(q.q + ". " + opts.join(", "));
+    if (readAloud()) setTimeout(() => speak(q.q + ". " + opts.join(", ")), 250);
     box.querySelectorAll(".ans").forEach(b => b.onclick = () => {
       const pick = opts[+b.dataset.k], ok = pick === q.a;
       box.querySelectorAll(".ans").forEach(x => { x.disabled = true; const v = opts[+x.dataset.k]; if (v === q.a) x.classList.add("right"); else if (x === b) x.classList.add("wrong"); });
@@ -449,7 +450,7 @@ function askInto(box, q) {
 function marked(box, q, ok) {
   const up = B.record(q, ok);
   (ok ? sfx.right : sfx.wrong)();
-  me.stats.asked++; if (ok) me.stats.right++;
+  me.stats.asked++; if (ok) me.stats.right++; me.stats.recent = [...(me.stats.recent || []), ok ? 1 : 0].slice(-HELP.window);
   box.querySelector(".fbbox").innerHTML = ok
     ? `<div class="fb ok"><b>Yes! ✓</b> ${esc(q.why || "")}${up ? `<br>⭐ You levelled up in ${esc(B.topicName(up.cat))}!` : ""}</div>`
     : `<div class="fb no"><b>Not quite.</b> The answer is <b>${esc(q.a)}</b>. ${esc(q.why || "")}</div>`;
@@ -464,10 +465,16 @@ function tilesInto(box, q) {
       <button class="speak" aria-label="Hear the word">🔊</button></div>
       <div class="qtext">🔤 <b>Build the word.</b> Tap 🔊 to hear it, then tap the letters in order.</div>
       <div class="slots" aria-live="polite"></div><div class="letters">${letters.map((c, k) => `<button class="ltr" data-k="${k}">${esc(c)}</button>`).join("")}</div>
-      <div class="row" style="margin-top:8px"><button class="btn ghost undo">⌫ Undo</button></div><div class="fbbox"></div>`;
+      <div class="row" style="margin-top:8px"><button class="btn ghost undo">⌫ Undo</button>${extraHelp() ? `<button class="btn ghost tip">💡 Next letter</button>` : ""}</div><div class="fbbox"></div>`;
     const draw = () => { box.querySelector(".slots").innerHTML = letters.map((_, k) => `<span class="slot">${built[k] != null ? esc(letters[built[k]]) : ""}</span>`).join(""); };
     box.querySelector(".speak").onclick = () => speak(q.a);
     box.querySelector(".undo").onclick = () => { const k = built.pop(); if (k != null) box.querySelector(`.ltr[data-k="${k}"]`).disabled = false; draw(); };
+    const tip = box.querySelector(".tip");
+    if (tip) tip.onclick = () => {   // take back any wrong letters, then show the next right one
+      while (built.length && letters[built[built.length - 1]] !== q.a[built.length - 1]) box.querySelector(".undo").onclick();
+      if (built.some((k, n) => letters[k] !== q.a[n])) return;
+      const b = [...box.querySelectorAll(".ltr")].find(x => !x.disabled && letters[+x.dataset.k] === q.a[built.length]); if (b) { b.classList.add("glow"); b.click(); }
+    };
     box.querySelectorAll(".ltr").forEach(b => b.onclick = () => {
       built.push(+b.dataset.k); b.disabled = true; draw();
       if (built.length < letters.length) return;
@@ -504,7 +511,8 @@ async function sparkCard() {
 async function befriend(key) {
   const h = st.habitats[key]; if (!h || !h.sight) return;
   const sp = B.byId[h.sight.sp], hab = HAB_BY_ID[h.id];
-  const [need, tries] = HEARTS[sp.rarity] || [2, 3];
+  const [need0, tries0] = HEARTS[sp.rarity] || [2, 3], ex = extraHelp();
+  const need = ex ? Math.max(1, need0 - 1) : need0, tries = ex ? tries0 + 1 : tries0;
   const card = openModal(`<div class="critter">${art(sp.id, true)}<div><span class="ribbon" style="--c:#2B2140">${hab.icon} ${esc(hab.name)}</span><h2>Who’s that?</h2>
     <p>A shy creature came to see your ${esc(hab.name.toLowerCase())}. Answer <b>${need}</b> questions right to make friends!</p></div></div>
     <div class="row"><button class="btn next">Let’s try! ▸</button></div>`);
@@ -617,8 +625,14 @@ function pageCard(tile) {
     <h2>${esc(P.t)}</h2><button class="speak" aria-label="Read the page aloud">🔊</button><p class="story">${esc(P.text)}</p></div>
     <div class="qbox"><p class="qtext"><b>${esc(P.q[0])}</b></p><div class="answers one">${shuffle(P.q.slice(1)).map((o, k) => `<button class="ans" data-v="${esc(o)}"><span class="k">${k + 1}</span><span>${esc(o)}</span></button>`).join("")}</div><div class="fbbox"></div></div>`, null, "page");
   card.querySelector(".speak").onclick = () => speak(P.t + ". " + P.text + " " + P.q[0]);
+  if (readAloud()) setTimeout(() => speak(P.t + ". " + P.text + " " + P.q[0]), 300);
   card.querySelectorAll(".ans").forEach(b => b.onclick = () => {
-    if (b.dataset.v !== P.q[1]) { b.disabled = true; b.classList.add("wrong"); sfx.wrong(); card.querySelector(".fbbox").innerHTML = `<div class="fb no"><b>Not quite.</b> Read the page again: the answer is in there!</div>`; return; }
+    if (b.dataset.v !== P.q[1]) {
+      b.disabled = true; b.classList.add("wrong"); sfx.wrong();
+      const clue = extraHelp() && clueSentence(P.text, P.q[1]);
+      if (clue) { card.querySelector(".story").innerHTML = esc(P.text).replace(esc(clue), `<mark class="clue">${esc(clue)}</mark>`); speak(clue); }
+      card.querySelector(".fbbox").innerHTML = `<div class="fb no"><b>Not quite.</b> ${clue ? "Look at the bright sentence: the answer is in there!" : "Read the page again: the answer is in there!"}</div>`; return;
+    }
     b.classList.add("right"); card.querySelectorAll(".ans").forEach(x => x.disabled = true); sfx.page();
     const got = I.collectPage(st, tile); world.syncItem(tile); world.burst(tile, "page", 30); bumpSparks();
     const n = I.pagesFound(st, got.z);
@@ -647,12 +661,13 @@ function shrineCard(z) {
 const trialTopic = g => g.maths ? "Maths" : g.cat ? B.topicName(g.cat) : "Every topic";
 async function startTrial(z) {
   const g = GUARDIANS[z], sp = B.byId[g.id], tries = st.trials[z] || 0;
-  if (tries && me.sparks < TRIAL_RETRY_COST) { closeModal(); toast(`Gather ${TRIAL_RETRY_COST} ✦ at the Spark Well, then try again. Practice makes you stronger!`); return; }
-  if (tries) { me.sparks -= TRIAL_RETRY_COST; bumpSparks(); }
+  const retry = extraHelp() ? Math.ceil(TRIAL_RETRY_COST / 2) : TRIAL_RETRY_COST;
+  if (tries && me.sparks < retry) { closeModal(); toast(`Gather ${retry} ✦ at the Spark Well, then try again. Practice makes you stronger!`); return; }
+  if (tries) { me.sparks -= retry; bumpSparks(); }
   st.trials[z] = tries + 1; persist();
   closeModal(); ui.busy = true; ui.tool = "walk"; buildTray(); renderSubbar();
   document.body.classList.add("cine");
-  const [total, need] = g.trial, allowed = total - need;
+  const ex = extraHelp(), need = ex ? Math.max(2, g.trial[1] - 1) : g.trial[1], allowed = g.trial[0] - g.trial[1] + (ex ? 1 : 0), total = need + allowed;
   sfx.rumble(); world.trialStart(z, need); world.shake(900, 0.2);
   await sleep(1800);
   let right = 0, wrong = 0;
@@ -753,11 +768,14 @@ function journal(tab = "story") {
       (words.length ? `<div class="fishlog">${words.map(([w, n]) => `<span class="fw">🐟 <b>${esc(w)}</b>${n > 1 ? ` ×${n}` : ""}</span>`).join("")}</div>` : `<p>No fish yet! Walk to any water and tap it.</p>`);
   } else {
     body = `<p>Right answers here: <b>${me.stats.right}</b> · Best streak: <b>${me.stats.best}</b> · Things made: <b>${me.stats.built}</b> · Helped friends: <b>${me.stats.helped || 0}</b></p><div class="grid">${ZONES.map((z, k) => `<div class="tile${I.zoneOpen(st, k) ? "" : " unknown"}"><span class="ti">${I.zoneOpen(st, k) ? z.icon : "☁️"}</span><b>${esc(z.name)}</b><small>${I.zoneOpen(st, k) ? `${Math.round(I.zoneProgress(st, k) * 100)}% awake` : `Opens when the guardian before it wakes`}</small></div>`).join("")}</div>
+      <h3>🧭 Help level</h3><p class="tries">Wildhaven gives extra help (read aloud, three choices, easier trials, letter hints) when answers have been tricky lately, and less when they’re easy. Right now: <b>${{ extra: "extra help", normal: "standard", stretch: "a bit harder" }[helpLevel()]}</b>.</p>
+      <div class="tabs helpmode">${[["auto", "🧭 Automatic"], ["extra", "💡 Always extra help"], ["normal", "Standard"]].map(([k, v]) => `<button class="${(me.helpMode || "auto") === k ? "on" : ""}" data-help="${k}">${v}</button>`).join("")}</div>
       <h3>🖊️ Visitors’ Book</h3>${(st.visitors || []).length ? `<ul class="vbook">${st.visitors.slice(-12).reverse().map(v => `<li><b>${esc(v.name)}</b>: “${esc(v.msg)}”</li>`).join("")}</ul>` : `<p class="tries">No visitors yet. Open your island with the 👥 button so friends can come!</p>`}`;
   }
   const card = openModal(`<h2>📖 Island Journal</h2><div class="tabs" role="tablist">${Object.entries(tabs).map(([k, v]) => `<button role="tab" class="${k === tab ? "on" : ""}" data-tab="${k}" aria-selected="${k === tab}">${v}</button>`).join("")}</div>${body}`);
   card.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => journal(b.dataset.tab));
   card.querySelectorAll("[data-res]").forEach(b => b.onclick = () => residentCard(b.dataset.res));
+  card.querySelectorAll("[data-help]").forEach(b => b.onclick = () => { me.helpMode = b.dataset.help; persist(); journal("island"); });
 }
 
 function intro() {
@@ -937,11 +955,11 @@ function fishWord() {
 }
 function fishCard() {
   const gold = world.night > 0.6 && Math.random() < 0.5, { word, q } = fishWord();
-  const decoys = shuffle([..."abcdefghilmnoprstuw"].filter(c => !word.includes(c))).slice(0, word.length > 5 ? 2 : 3);
+  const lvl = helpLevel(), decoys = shuffle([..."abcdefghilmnoprstuw"].filter(c => !word.includes(c))).slice(0, lvl === "extra" ? 0 : lvl === "stretch" ? 4 : word.length > 5 ? 2 : 3);
   const fish = shuffle([...word, ...decoys]);
   let at = 0, misses = 0;
   const card = openModal(`<h2>🎣 Word Fishing</h2><p class="tries">Tap 🔊 to hear the word, then catch the letter-fish <b>in order</b>.${gold ? " 🌙 <b>A golden word!</b>" : ""}</p>
-    <div class="slots fishslots">${[...word].map(() => `<span class="slot"></span>`).join("")}</div>
+    <div class="slots fishslots">${[...word].map(c => `<span class="slot${lvl === "extra" ? " ghost" : ""}" data-g="${esc(c)}"></span>`).join("")}</div>
     <div class="pond${gold ? " gold" : ""}">${fish.map((c, n) => `<button class="lfish" data-c="${esc(c)}" style="--x:${8 + (n % 4) * 23}%;--y:${14 + Math.floor(n / 4) * 38 + (n % 2) * 10}%;--d:${2.4 + Math.random() * 2}s;--dl:-${(Math.random() * 3).toFixed(2)}s;--sw:${(n % 2 ? -1 : 1) * (18 + Math.random() * 26)}px">${esc(c)}</button>`).join("")}<i class="ripple"></i><i class="ripple r2"></i></div>
     <div class="row" style="margin-top:12px"><button class="btn ghost hear">🔊 Hear it</button><button class="btn ghost next">Stop fishing</button></div>`, null, "fishing");
   const hear = () => speak(word);
@@ -1167,4 +1185,30 @@ async function postcard(shot) {
   { const words = `“${R.says}”`.split(" "); let line = "", y = 470; for (const w of words) { if (g.measureText(line + w).width > 230) { g.fillText(line.trim(), 1235, y); line = ""; y += 28; } line += w + " "; } g.fillText(line.trim(), 1235, y); }
   g.textAlign = "left";
   return c.toDataURL("image/png");
+}
+
+// =====================================================================
+// Adapting to each explorer: more help when answers have been tricky, a bit more stretch when easy
+// =====================================================================
+let skillCache = null, skillAt = 0;
+function mainSkill() { if (!skillCache || performance.now() - skillAt > 60000) { try { skillCache = B.skill(); } catch (e) { skillCache = null; } skillAt = performance.now(); } return skillCache; }
+/** "extra", "normal" or "stretch", from the explorer's recent answers (a teacher can fix it in the journal). */
+function helpLevel() {
+  if (me.helpMode === "extra" || me.helpMode === "normal") return me.helpMode;
+  let h = me.stats.recent || [];
+  if (h.length < HELP.minAnswers) { const s = mainSkill(); if (s && s.hist.length >= HELP.minAnswers) h = s.hist; }
+  if (h.length < HELP.minAnswers) return "normal";
+  const acc = h.reduce((a, b) => a + b, 0) / h.length;
+  return acc < HELP.extraBelow ? "extra" : acc >= HELP.stretchFrom && h.length >= HELP.stretchMinAnswers ? "stretch" : "normal";
+}
+const extraHelp = () => helpLevel() === "extra";
+const readAloud = () => extraHelp() || !!(mainSkill() || {}).autoRead;
+/** The sentence of a Lost Page that holds the answer: the one sharing the most of the answer's words. */
+const STOP = new Set(["the", "and", "was", "were", "with", "for", "that", "this", "they", "them", "she", "her", "his", "had", "has", "have", "one", "all", "but", "not", "are", "you", "its", "into", "from", "word", "words"]);
+function clueSentence(text, answer) {
+  const sens = text.match(/[^.!?]+[.!?]+["”’]?/g) || [text], lows = sens.map(x => x.toLowerCase());
+  const words = (answer.toLowerCase().match(/[a-z']{3,}/g) || []).filter(w => !STOP.has(w));
+  let best = null, bn = 0;   // rarer, longer words count for more
+  sens.forEach((sen, k) => { const n = words.reduce((a, w) => a + (lows[k].includes(w) ? w.length / lows.filter(l => l.includes(w)).length : 0), 0); if (n > bn) { bn = n; best = sen.trim(); } });
+  return best;
 }

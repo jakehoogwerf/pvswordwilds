@@ -367,6 +367,12 @@ img.postcard{width:100%;border-radius:6px;box-shadow:0 10px 24px -8px rgba(60,30
 #photobar .btn.ghost{background:#fff;color:var(--ink);box-shadow:0 4px 0 #ccc}
 body.photo #where,body.photo #quest,body.photo #tray,body.photo #getSparks,body.photo #topright,body.photo #hint,body.photo #markers,body.photo #subbar,body.photo #visitbar,body.photo #hostchip,body.photo #eventchip,body.photo #toasts{opacity:0;pointer-events:none;transition:opacity .4s}
 @media (max-width:640px){ #eventchip{top:auto;bottom:calc(150px + var(--safe-b))} .bubble{width:104px;height:104px;font-size:1rem} #photobar span{display:none} }
+
+/* adapting to each explorer */
+.slot.ghost:empty::before{content:attr(data-g);color:rgba(43,33,64,.22)}
+mark.clue{background:linear-gradient(transparent 15%,#FFE36B 15% 90%,transparent 90%);color:inherit;padding:0 2px;border-radius:3px;animation:cluein .6s ease-out}
+@keyframes cluein{from{background-size:0 100%}to{background-size:100% 100%}}
+.ltr.glow{box-shadow:0 0 0 4px var(--gold),0 0 16px var(--gold)}
 </style>
 </head>
 <body>

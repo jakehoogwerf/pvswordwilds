@@ -91,6 +91,7 @@ No losing. A missed question shows the right answer and why, and gives no sparks
 3. Zones, requests, Heart Grove, polish
 4. v2: biomes ring, story and pages, guardian trials and legendary powers, vinyl creatures, island visits
 5. v5: fishing, rafts, living creatures and companions, daily surprises, dress-up and postcards (tuning in `haven/data.js`: FISH_*, WORD_CLASSES, EVENTS, HATS, BAGS, RARE_*). Test a surprise with `haven.html?event=meteor|rainbow|merchant|baby`
+6. v6: adapts to each explorer: after tricky answers (under 60% of the last 12, or the main game's history until there are 5 here) Wildhaven reads questions and pages aloud, offers three choices, lights up the Lost Page sentence with the answer, gives a 💡 next-letter hint on letter tiles, shows ghost letters with no decoy fish when fishing, needs one fewer right answer to befriend (with one more try) and in trials (with one more courage), and halves the trial retry cost. At 85%+ fishing adds decoys. The main game already picks easier or harder questions per topic. Teachers can fix the level in the journal's Island tab; the main game's "read every question aloud" setting is honoured. Tuning: `HELP` in `haven/data.js`
 
 ---
 **Who it's for / what they feel:** Pre-primary to Year 6 students in one class; calm pride in an island that is theirs.

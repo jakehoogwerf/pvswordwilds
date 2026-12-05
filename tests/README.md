@@ -40,6 +40,7 @@ GitHub Actions runs `npm test` on every push to `main` and every pull request
 | Wildhaven: reachability | every guardian shrine can be walked to, and all 24 Lost Pages are placed |
 | Wildhaven: saving | the island comes back after a reload |
 | Wildhaven: visiting | two tabs (`?net=local`): a friend joins with the code, blooms the host's ground with their own sparks, gifts sparks, opens the Friendship Chest together and signs the Visitors' Book |
+| Wildhaven: extra help | after mostly wrong answers the Spark Well shows three choices, a wrong Lost Page answer lights up the sentence with the answer, the journal says "extra help", and choosing Standard brings back four choices |
 | Wildhaven: fishing, merchant, raft | tapping water opens Word Fishing and catching the word's letters in order pays 2 sparks; the merchant sells a rare plan that appears in the Workshop; a raft ride pops a right bubble and lands you ashore; map markers stay over their tile while they bob |
 | Wildhaven: creatures and wardrobe | at night a resident naps and a fallen star pays 3 sparks; pat, snack (1 spark) and take-along work; the companion sniffs a nearby cache; an unlocked hat goes on, a locked one can't, and photo mode makes a PNG postcard |
 | Wildhaven: lost baby | the lost baby follows you to camp, pays 12 sparks and joins the Word Book |

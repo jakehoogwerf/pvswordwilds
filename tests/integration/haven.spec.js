@@ -323,6 +323,34 @@ test('a friend visits: they join with the code, help with their own sparks and s
   await ctx.close();
 });
 
+test('after tricky answers Wildhaven gives extra help, and a teacher can switch it off in the journal', async ({ page }) => {
+  const errors = await newPlayerThenHaven(page);
+  await skipIntro(page);
+  await knownQuestions(page);
+  await page.evaluate(() => { window.__haven.me.stats.recent = [0, 1, 0, 0, 1, 0]; });   // mostly wrong lately
+  // three choices instead of four
+  await page.getByRole('button', { name: /Get sparks/ }).click();
+  await expect(page.locator('#modal .ans')).toHaveCount(3);
+  await rightAnswer(page).click();
+  await page.locator('#modal .x').click();
+  // a wrong answer on a Lost Page lights up the sentence with the answer
+  const tile = await page.evaluate(() => { const st = window.__haven.st; return +Object.keys(st.items).find(k => st.items[k].id === 'page' && st.items[k].z === 0 && st.items[k].n === 0); });
+  await page.evaluate(t => window.__haven.readPage(t), tile);
+  const right = await page.evaluate(async () => (await import('./haven/story.js')).PAGES[0][0].q[1]);
+  await page.locator('#modal .ans').filter({ hasNotText: right }).first().click();
+  await expect(page.locator('#modal mark.clue')).toHaveText('The shape said: hello.');
+  await page.locator('#modal .x').dispatchEvent('click');   // the page card scrolls, so the close button can sit out of reach of a real click
+  // the journal shows the help level; Standard brings back four choices
+  await page.locator('#btnJournal').click();
+  await page.locator('#modal [data-tab="island"]').click();
+  await expect(page.locator('#modal')).toContainText('Right now: extra help');
+  await page.locator('#modal [data-help="normal"]').click();
+  await page.locator('#modal .x').click();
+  await page.getByRole('button', { name: /Get sparks/ }).click();
+  await expect(page.locator('#modal .ans')).toHaveCount(4);
+  expect(errors).toEqual([]);
+});
+
 // ---------- the fun stuff: fishing, rafts, creatures, daily surprises, dress-up ----------
 const standBy = (page, tile) => page.evaluate(t => { const H = window.__haven, I = H.I, [x, z] = I.xz(t);
   const j = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => I.idx(x + a, z + b)).find(j => I.walkable(H.st, j) && H.st.surf[j] !== 5);
@@ -367,7 +395,7 @@ test('word fishing, the travelling merchant and a raft ride all pay out sparks',
   // a raft ride to the sea: pop one right bubble on the way
   await page.evaluate(() => { const H = window.__haven; H.pick('walk'); const [d] = Object.entries(H.st.items).find(([, v]) => v.id === 'dock'); H.world.placePlayer(+d, true); H.world.opts.onTap({ kind: 'tile', tile: +d }); });
   await expect(page.locator('#raftbar .bubble').first()).toBeVisible();
-  await page.locator('#raftbar .bubble[data-ok="1"]').first().click({ force: true });
+  await page.locator('#raftbar .bubble[data-ok="1"]').first().dispatchEvent('click');   // bubbles float, so a click by position can miss
   await page.waitForFunction(() => !window.__haven.ui.busy, null, { timeout: 90_000 });
   const end = await page.evaluate(() => { const H = window.__haven; return { rafts: H.me.fun.rafts, onLand: H.I.walkable(H.st, H.world.player.userData.at), sparks: H.me.sparks }; });
   expect(end).toEqual({ rafts: 1, onLand: true, sparks: 31 });

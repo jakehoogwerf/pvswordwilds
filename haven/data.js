@@ -240,3 +240,8 @@ export const BAGS = [
   { id: "pink", col: "#FF6FA8", need: ["fish", 1, "Catch a letter-fish word"] }, { id: "purple", col: "#8E5BD8", need: ["residents", 3, "Have 3 residents"] },
   { id: "gold", col: "#FFD23F", need: ["stars", 5, "Collect 5 fallen stars"] }, { id: "black", col: "#2B2140", need: ["guardians", 4, "Wake 4 guardians"] },
 ];
+
+// ---------- adapting to each explorer ----------
+// The help level comes from the last HELP_WINDOW answers (in Wildhaven, or the main game's until there are enough here).
+// A teacher can also fix it in the journal's Island tab.
+export const HELP = { window: 12, minAnswers: 5, extraBelow: 0.6, stretchFrom: 0.85, stretchMinAnswers: 8 };
