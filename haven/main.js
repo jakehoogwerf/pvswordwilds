@@ -3,7 +3,7 @@
 // the paper UI around them.
 
 import { connect } from "./bridge.js";
-import { World } from "./world.js";
+import { World, loadHero } from "./world.js";
 import { POWERS, LEGEND_POWERS, ALL_POWERS, POWER_ORDER, POWER_FOR_TYPE, ITEMS, CRAFT_ORDER, HABITATS, HAB_BY_ID, HEARTS, SPARKS_PER_RIGHT, SPARKS_PER_PAGE,
   ZONES, Z, GUARDIANS, GUARDIAN_BY_ID, TRIAL_RETRY_COST, OBSTACLES, MATH_TYPES, REQUEST_REWARD, EVOLVE_HEARTS, VISIT, S,
   FISH_WORDS, FISH_SPARKS, GOLD_FISH_SPARKS, WORD_CLASSES, RAFT_SPARKS, SNACK_COST, SNIFF_RANGE, EVENTS, STAR_SPARKS, BABY_SPARKS, HATS, BAGS, RARE_ITEMS, RARE_PRICE, HELP } from "./data.js";
@@ -42,6 +42,7 @@ async function boot() {
   const code = cleanCode(params.get("visit"));
   if (code) { st = await visitBoot(code); if (!st) return; }
   else st = me;
+  await loadHero();
   world = new World($("#scene"), st, {
     colour: profile.colour,
     svgFor: (id, shiny) => B.creatureSVG(id, shiny),

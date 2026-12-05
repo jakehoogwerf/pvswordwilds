@@ -1,0 +1,96 @@
+{
+  "asset": "CH_Wizard",
+  "generated": "2026-12-05T22:32:29",
+  "blender": "5.2.5 LTS",
+  "source": "/tmp/claude-0/s/714995178017/scratchpad/hero/CH_Wizard/CH_Wizard_master.blend",
+  "target_engine": "three.js",
+  "units": {
+    "system": "METRIC",
+    "scale_length": 1.0,
+    "authoring_up": "Z",
+    "authoring_forward": "-Y",
+    "export_up": "Y",
+    "export_forward": "+Z",
+    "note": "glTF converts Z up to Y up; a subject facing -Y in Blender faces +Z in glTF"
+  },
+  "target_height_m": 0.94,
+  "bounds_m": {
+    "min": [
+      -0.275,
+      -0.264,
+      -0.0098
+    ],
+    "max": [
+      0.275,
+      0.3361,
+      1.1439
+    ],
+    "size": [
+      0.55,
+      0.6001,
+      1.1537
+    ]
+  },
+  "files": {
+    "all": "CH_Wizard/delivery/CH_Wizard.glb"
+  },
+  "lods": [
+    {
+      "level": 0,
+      "objects": [
+        "CH_Wizard_BootL",
+        "CH_Wizard_BootR",
+        "CH_Wizard_Robe",
+        "CH_Wizard_Belt",
+        "CH_Wizard_Star",
+        "CH_Wizard_HandL",
+        "CH_Wizard_HandR",
+        "CH_Wizard_Head",
+        "CH_Wizard_Hair",
+        "CH_Wizard_EyeL",
+        "CH_Wizard_ShineL",
+        "CH_Wizard_BlushL",
+        "CH_Wizard_EyeR",
+        "CH_Wizard_ShineR",
+        "CH_Wizard_BlushR",
+        "CH_Wizard_Mouth",
+        "CH_Wizard_HatBrim",
+        "CH_Wizard_HatBand",
+        "CH_Wizard_HatCone",
+        "CH_Wizard_HatDot"
+      ],
+      "tris": 4096
+    }
+  ],
+  "materials": [
+    "MAT_Wizard_Blush",
+    "MAT_Wizard_Boot",
+    "MAT_Wizard_Gold",
+    "MAT_Wizard_Hair",
+    "MAT_Wizard_Ink",
+    "MAT_Wizard_Robe",
+    "MAT_Wizard_RobeDark",
+    "MAT_Wizard_Skin",
+    "MAT_Wizard_White"
+  ],
+  "textures": [],
+  "texture_contract": {
+    "basecolor": "sRGB",
+    "normal": "Non-Color, tangent space, OpenGL +Y",
+    "roughness": "Non-Color",
+    "metallic": "Non-Color",
+    "ao": "Non-Color",
+    "packed_channels": "none by default; document any ORM packing here"
+  },
+  "skeleton": [],
+  "sockets": [],
+  "colliders": [],
+  "animation_contract": "animation-contract.json",
+  "inferred_from_no_reference": [
+    "HatCone tip",
+    "robe depth",
+    "hat back",
+    "hat tilt"
+  ],
+  "dependencies": []
+}

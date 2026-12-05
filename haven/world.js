@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { N, SCALE as K, S, ZONES, Z, MAX_H, SKY_Y, PROFILE_COLOURS, GUARDIANS } from "./data.js";
 import { idx, xz, ZONE, LAND, isOpen, zoneOpen, isSky, SHRINES, UPDRAFT, UPDRAFT_TOP, pageVisible } from "./island.js";
 
@@ -26,7 +27,25 @@ const SIDES = [["#A0714B", "#875D3C"], ["#D9B77A", "#C9A468"], ["#7E5A3A", "#6B4
 export const FLOWER_COLS = ["#FF6FA8", "#FFD23F", "#A77BFF", "#FF8C42", "#FFFFFF"];
 const HUT_COLS = ["#E8604C", "#3F6FD8", "#3FA34F", "#F2A93B"];
 const CRYSTAL_COLS = ["#2EC4B6", "#9B5DE5", "#F15BB5", "#FEE440"];
+const NO_SHADOW = new Set(["wilt", "thorns", "bramble", "flowers", "stump", "fogbank", "dunepile", "stormcloud"]);   // tiny or misty: real shadows cost more than they show
 const RAINBOW = ["#FF4D4D", "#FF9F1C", "#FFE14D", "#4CD964", "#36B5FF", "#5B6CFF", "#B45BFF"];
+
+// The explorer: Word Wilds' young wizard, modelled in Blender from the game's own sprite (haven/models/wizard.glb).
+let HERO = null;
+/** Loads the explorer model once; if it cannot load, explorers keep the simple built-in figure. */
+export async function loadHero() {
+  const gl = new GLTFLoader();
+  try { HERO = (await gl.loadAsync("haven/models/wizard.glb")).scene; } catch (e) { HERO = null; }
+  await Promise.all(Object.keys(BUDDY_PIVOTS).map(id => gl.loadAsync("haven/models/" + id + ".glb").then(g => { BUDDY_GLB[id] = g.scene; }, () => {})));
+}
+// Buddies modelled in Blender (assets/models/CR_*): parts that move, and the point each one swings from.
+// Each moving part: [mesh names, pivot in glTF metres, axis, swing in radians, speed, one-way (only swings one side), phase].
+const BUDDY_PIVOTS = {
+  letterpup: { tail: [/Tail$/, [0.114, 0.105, -0.09], "y", 0.45, 10], earL: [/EarL$|EarLineL/, [-0.143, 0.553, 0], "z", -0.18, 2.4, 1], earR: [/EarR$|EarLineR|EarMark/, [0.143, 0.553, 0], "z", 0.18, 2.4, 1, 0.6] },
+  commakit: { tail: [/Tail/, [0.114, 0.095, -0.08], "y", 0.35, 6], paw: [/Paw/, [-0.133, 0.248, 0.12], "x", 0.6, 4, 1] },
+  nounlet: { earL: [/EarL$/, [-0.105, 0.48, 0.02], "z", 0.3, 3, 1], earR: [/EarR$/, [0.105, 0.48, 0.02], "z", -0.3, 3, 1, 0.5], leaf: [/Leaf/, [0, 0.648, 0], "z", 0.25, 5] },
+};
+const BUDDY_GLB = {};
 
 export class World {
   constructor(canvas, st, opts) {
@@ -90,7 +109,7 @@ export class World {
   buildLights() {
     this.hemi = new THREE.HemisphereLight("#FFF6E5", "#7C6A9E", 1.25); this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight("#FFE2B8", 2.4);
-    this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.castShadow = true; const touch = window.matchMedia && matchMedia("(pointer: coarse)").matches; this.sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048);
     Object.assign(this.sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 160 });
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.03;
     this.scene.add(this.sun, this.sun.target);
@@ -135,7 +154,7 @@ export class World {
   // ---------- the tiles ----------
   buildTiles() {
     const cap = N * N * (MAX_H + 1);
-    this.tiles = new THREE.InstancedMesh(new RoundedBoxGeometry(1.0, L, 1.0, 1, 0.045), new THREE.MeshStandardMaterial({ roughness: 0.86, metalness: 0 }), cap);
+    this.tiles = new THREE.InstancedMesh(this.paperBlock(1.0, L, 0.06), new THREE.MeshStandardMaterial({ map: this.paperGrain(), roughness: 0.86, metalness: 0 }), cap);
     this.tiles.castShadow = true; this.tiles.receiveShadow = true;
     this.instTile = new Int32Array(cap);
     this.scene.add(this.tiles);
@@ -153,7 +172,47 @@ export class World {
     // under the sky isles: hanging rock
     this.under = new THREE.InstancedMesh(new THREE.ConeGeometry(0.72, 1, 5), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), N * N);
     this.under.castShadow = true; this.scene.add(this.under);
+    this.buildTufts();
     this.rebuildTiles();
+  }
+  /** A block with cut, flat-shaded edges: catches the light like folded card. */
+  paperBlock(w, h, c) {
+    const sh = new THREE.Shape(), a = w / 2 - c; sh.moveTo(-a, -a); sh.lineTo(a, -a); sh.lineTo(a, a); sh.lineTo(-a, a); sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth: h - 2 * c, bevelEnabled: true, bevelThickness: c, bevelSize: c, bevelSegments: 1 });
+    g.rotateX(-Math.PI / 2); g.center(); return g;
+  }
+  /** Soft paper fibres: one small shared texture; each tile's own colour tints it. */
+  paperGrain() {
+    const t = this.canvasTex(128, 128, (g) => {
+      g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, 128, 128);
+      for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(70,50,30,${0.02 + hash(k, 31) * 0.05})`; g.fillRect(hash(k, 32) * 128, hash(k, 33) * 128, 1 + hash(k, 34) * 2, 1); }
+      g.strokeStyle = "rgba(90,70,40,.06)"; g.lineWidth = 1;
+      for (let k = 0; k < 40; k++) { const x = hash(k, 35) * 128, y = hash(k, 36) * 128, an = hash(k, 37) * 6.28, l = 4 + hash(k, 38) * 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); g.stroke(); }
+      const e = g.createLinearGradient(0, 0, 0, 128); e.addColorStop(0, "rgba(255,255,255,.18)"); e.addColorStop(0.08, "rgba(255,255,255,0)"); e.addColorStop(0.92, "rgba(0,0,0,0)"); e.addColorStop(1, "rgba(60,40,20,.08)"); g.fillStyle = e; g.fillRect(0, 0, 128, 128);
+    }, "paper");
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.offset.set(0.5, 0.5); t.anisotropy = 4; return t;
+  }
+  /** Grass tufts on awake meadow tiles: one instanced draw, swaying in the wind, no shadows. */
+  buildTufts() {
+    const pos = [], nor = [];
+    for (let b = 0; b < 5; b++) {
+      const an = b / 5 * Math.PI * 2 + 0.4, r = 0.05 + (b % 2) * 0.03, hgt = 0.16 + (b % 3) * 0.05, cx = Math.cos(an) * r, cz = Math.sin(an) * r, px = -Math.sin(an) * 0.035, pz = Math.cos(an) * 0.035, lean = 0.05;
+      const a0 = [cx - px, 0, cz - pz], a1 = [cx + px, 0, cz + pz], tip = [cx * 1.8 + Math.cos(an) * lean, hgt, cz * 1.8 + Math.sin(an) * lean];
+      pos.push(...a0, ...a1, ...tip, ...a1, ...a0, ...tip);   // both faces, so neither side turns dark
+      for (let v = 0; v < 6; v++) nor.push(0, 1, 0);   // lit from above, like a soft lawn
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    const m = new THREE.MeshStandardMaterial({ roughness: 1 });
+    this.windT = { value: 0 };
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uWind = this.windT;
+      sh.vertexShader = "uniform float uWind;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        vec4 tuftAt = instanceMatrix * vec4(0., 0., 0., 1.);
+        float sway = sin(uWind * 1.7 + tuftAt.x * 0.6 + tuftAt.z * 0.45) * 0.045 * transformed.y / 0.2;
+        transformed.x += sway; transformed.z += sway * 0.5;`);
+    };
+    this.tufts = new THREE.InstancedMesh(g, m, N * N * 2); this.tufts.receiveShadow = true; this.tufts.count = 0;
+    this.scene.add(this.tufts);
   }
   surfColour(i) {
     const st = this.st, s = st.surf[i], z = ZONE[i], zone = ZONES[z], v = hash(i);
@@ -169,7 +228,7 @@ export class World {
   }
   rebuildTiles() {
     const st = this.st, m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-    let n = 0, w = 0, lv = 0, u = 0; const now = performance.now();
+    let n = 0, w = 0, lv = 0, u = 0, tu = 0; const now = performance.now(), tq = new THREE.Quaternion(), yAx = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < N * N; i++) {
       if (!LAND[i] || st.surf[i] === S.SEA) continue;
       const [x, z] = W(i), h = st.h[i], s = st.surf[i], lift = this.lift(i), zn = ZONE[i];
@@ -189,6 +248,14 @@ export class World {
         if (!top && st.fade[i]) col.lerp(C("#8E8792"), 0.55);
         if (!top && !isOpen(st, i)) col.lerp(C("#5A5270"), 0.5).multiplyScalar(0.75);
         this.tiles.setColorAt(n, col); this.instTile[n] = i; n++;
+        if (top && s === S.GRASS && !lift && !st.fade[i] && !st.items[i] && isOpen(st, i) && hash(i, 21) < 0.5) {
+          const yTop = y + L * sy / 2, tc = col.clone().offsetHSL(0.02, 0.14, -0.07);
+          for (let t = 0, nt = hash(i, 22) < 0.45 ? 2 : 1; t < nt; t++) {
+            const ts = 0.8 + hash(i, 23 + t) * 0.6; tq.setFromAxisAngle(yAx, hash(i, 25 + t) * 6.28);
+            p.set(x + (hash(i, 27 + t) - 0.5) * 0.7, yTop, z + (hash(i, 29 + t) - 0.5) * 0.7); sc.set(ts, ts, ts);
+            this.tufts.setMatrixAt(tu, m.compose(p, tq, sc)); this.tufts.setColorAt(tu, tc); tu++;
+          }
+        }
       }
       if (s === S.WATER) {
         p.set(x, h * L - 0.12 + lift, z); sc.set(1, 1, 1); m.compose(p, q, sc); this.water.setMatrixAt(w, m);
@@ -200,7 +267,7 @@ export class World {
         sc.set(1, len, 1); m.compose(p, q, sc); this.under.setMatrixAt(u, m); this.under.setColorAt(u, C(hash(i, 2) < 0.5 ? "#B7A9C6" : "#9E90B0")); u++; q.identity();
       }
     }
-    for (const [mesh, count] of [[this.tiles, n], [this.water, w], [this.lava, lv], [this.under, u]]) {
+    for (const [mesh, count] of [[this.tiles, n], [this.water, w], [this.lava, lv], [this.under, u], [this.tufts, tu]]) {
       mesh.count = count; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.computeBoundingSphere();
     }
     this.tilesDirty = this.anims.size > 0;
@@ -221,19 +288,19 @@ export class World {
     for (let z = 1; z < ZONES.length; z++) {
       const grp = new THREE.Group(); grp.userData.zone = z; grp.userData.mat = m.clone();
       const tiles = []; for (let i = 0; i < N * N; i++) if (LAND[i] && ZONE[i] === z) tiles.push(i);
-      const count = Math.min(36, Math.round((z === Z.heart ? 8 : 16) * K * K));   // capped: each puff is four meshes
+      const count = Math.min(36, Math.round((z === Z.heart ? 8 : 16) * K * K));
+      // every ball of every puff in the zone is one instance: one draw call a zone (was four meshes a puff)
+      const inst = new THREE.InstancedMesh(g, grp.userData.mat, count * 4), balls = [], mm = new THREE.Matrix4(), q = new THREE.Quaternion();
       for (let k = 0; k < count; k++) {
         const i = tiles[Math.floor(hash(k, z * 7) * tiles.length)]; const [x, wz] = W(i);
-        const puff = new THREE.Group();
+        const py = (z === Z.sky ? SKY_Y + 1.5 : 5.2) + hash(k, z) * 1.8, phase = hash(k, z + 3) * 6;
         for (let b = 0; b < 4; b++) {
-          const s = 0.9 + hash(k, b + z * 11) * 1.0;
-          const o = new THREE.Mesh(g, grp.userData.mat);
-          o.scale.set(s * 1.15, s * 0.62, s * 0.95); o.position.set((b - 1.5) * 0.85, hash(k, b) * 0.35, hash(b, k) - 0.5);
-          puff.add(o);
+          const sc = 0.9 + hash(k, b + z * 11) * 1.0;
+          const ball = { p: new THREE.Vector3(x + (b - 1.5) * 0.85, py + hash(k, b) * 0.35, wz + hash(b, k) - 0.5), s: new THREE.Vector3(sc * 1.15, sc * 0.62, sc * 0.95), phase };
+          inst.setMatrixAt(balls.length, mm.compose(ball.p, q, ball.s)); balls.push(ball);
         }
-        puff.position.set(x, (z === Z.sky ? SKY_Y + 1.5 : 5.2) + hash(k, z) * 1.8, wz); puff.userData.phase = hash(k, z + 3) * 6;
-        grp.add(puff);
       }
+      inst.computeBoundingSphere(); grp.add(inst); grp.userData.inst = inst; grp.userData.balls = balls;
       grp.visible = !zoneOpen(this.st, z);
       this.scene.add(grp); this.clouds.push(grp);
     }
@@ -327,17 +394,40 @@ export class World {
   // ---------- items ----------
   syncAllItems() { for (const k of Object.keys(this.st.items)) this.syncItem(+k); }
   syncItem(i) {
-    const old = this.itemObjs.get(i); if (old) { this.scene.remove(old); this.itemObjs.delete(i); }
+    const old = this.itemObjs.get(i); if (old) { this.scene.remove(old); this.itemObjs.delete(i); old.traverse(c => { if (c.userData.merged) c.geometry.dispose(); }); }
     const it = this.st.items[i]; if (!it) return;
     const hidden = it.id === "page" && !pageVisible(this.st, i);
     if (hidden && !isOpen(this.st, i)) return;
-    const o = hidden ? this.pageBeacon() : this.makeItem(it, i); if (!o) return;   // a hidden page: a twinkle says "Bloom here!"
+    const o = hidden ? this.pageBeacon() : this.mergeStatic(this.makeItem(it, i)); if (!o) return;   // a hidden page: a twinkle says "Bloom here!"
     const [x, z] = W(i); o.position.set(x, this.tileTop(i) + (it.id === "bridge" ? (this.st.surf[i] === S.LAVA ? 0.06 : 0.16) : 0), z);
     o.rotation.y = (it.r || 0) * Math.PI / 2;
     o.traverse(c => { c.userData.tile = i; });
     o.userData.born = performance.now(); o.userData.kind = it.id;
+    if (NO_SHADOW.has(it.id)) o.traverse(c => { c.castShadow = false; });
     this.scene.add(o); this.itemObjs.set(i, o);
     if (it.id === "shrine" || it.id === "lexicon") this.dressShrine(o, it.g);
+  }
+  /** Joins a still prop's meshes into one per material: fewer draw calls. Props with moving parts are left alone. */
+  mergeStatic(g) {
+    if (!g || g.userData.fog || Object.values(g.userData).some(v => v && (v.isObject3D || Array.isArray(v)))) return g;   // fog layers move one by one
+    const meshes = []; let ok = true;
+    g.traverse(c => { if (c === g) return; if (c.isMesh && !c.isInstancedMesh && !c.isSkinnedMesh && !Array.isArray(c.material) && !Object.keys(c.userData).length) meshes.push(c); else if (!c.isGroup) ok = false; });
+    if (!ok || meshes.length < 2) return g;
+    g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), byMat = new Map();
+    for (const c of meshes) { const k = c.material.uuid; if (!byMat.has(k)) byMat.set(k, []); byMat.get(k).push(c); }
+    const out = new THREE.Group(); out.userData = g.userData;
+    for (const list of byMat.values()) {
+      const uv = list.every(c => c.geometry.attributes.uv), parts = list.map(c => { let q = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); q.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, c.matrixWorld)); return q; });
+      const geo = new THREE.BufferGeometry();
+      for (const [name, size] of [["position", 3], ["normal", 3], ...(uv ? [["uv", 2]] : [])]) {
+        const arr = new Float32Array(parts.reduce((n, q) => n + q.attributes[name].count * size, 0)); let o = 0;
+        for (const q of parts) { arr.set(q.attributes[name].array, o); o += q.attributes[name].array.length; }
+        geo.setAttribute(name, new THREE.BufferAttribute(arr, size));
+      }
+      parts.forEach(q => q.dispose()); geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, list[0].material); m.castShadow = list.some(c => c.castShadow); m.receiveShadow = true; m.userData.merged = true; out.add(m);
+    }
+    return out;
   }
   makeItem(it, i) {
     const g = new THREE.Group(), r = k => hash(i, k), M = (c, o) => this.mat(c, o);
@@ -798,15 +888,31 @@ export class World {
   }
   /** A vinyl creature, `size` units wide, in a group whose origin is at its feet. */
   async makeCreature(id, shiny, size = 1.15, matOverride = null) {
-    const { geo, mat } = await this.puffy(id, shiny);
     const grp = new THREE.Group(), body = new THREE.Group();
-    const m = this.mesh(geo, matOverride || mat); m.scale.setScalar(size); body.add(m);
+    let m;
+    if (BUDDY_GLB[id]) { m = this.buddyModel(id, shiny, matOverride, grp); }
+    else { const { geo, mat } = await this.puffy(id, shiny); m = this.mesh(geo, matOverride || mat); }
+    m.scale.setScalar(size); body.add(m);
     grp.add(body); grp.userData.body = body; grp.userData.toy = m; grp.userData.size = size;
     // a soft round shadow, so it feels grounded even in shade
     const sh = new THREE.Mesh(this.geo("blob", () => new THREE.CircleGeometry(0.5, 20)), new THREE.MeshBasicMaterial({ map: this.canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(30,20,40,.35)"); gr.addColorStop(1, "rgba(30,20,40,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }, "blobtex"), transparent: true, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.scale.setScalar(size * 0.9); grp.add(sh);
     grp.userData.face = 0; grp.userData.squash = 0;
     return grp;
+  }
+  /** A Blender-modelled buddy: shiny ones are hue-turned like the sprite's shiny filter; moving parts get pivots in grp.userData.wag. */
+  buddyModel(id, shiny, matOverride, grp) {
+    const toy = new THREE.Group(), src = BUDDY_GLB[id].clone(true), wag = {};
+    for (const [k, [, at]] of Object.entries(BUDDY_PIVOTS[id])) { const g = new THREE.Group(); g.position.fromArray(at); toy.add(g); wag[k] = g; }
+    for (const o of [...src.children]) {
+      if (!o.isMesh) continue;
+      if (matOverride) o.material = matOverride;
+      else if (shiny) { o.material = o.material.clone(); o.material.color.offsetHSL(150 / 360, 0, 0); }
+      o.castShadow = !/Eye|Pupil|Shine|Blush|Mouth|Tongue|Nose|Line|Mark|Letter/.test(o.name); o.receiveShadow = true;
+      const hit = Object.entries(BUDDY_PIVOTS[id]).find(([, [re]]) => re.test(o.name));
+      if (hit) { o.position.sub(wag[hit[0]].position); wag[hit[0]].add(o); } else toy.add(o);
+    }
+    grp.userData.wag = Object.entries(wag).map(([k, g]) => [g, BUDDY_PIVOTS[id][k]]); return toy;
   }
   async addResident(id, tile, shiny) {
     if (this.residentObjs.has(id)) return;
@@ -915,6 +1021,7 @@ export class World {
   // ---------- the player, their buddy, and friends visiting ----------
   chibi(colour) {
     const col = PROFILE_COLOURS[colour] || colour || "#3E5BD8";
+    if (HERO) return this.wizard(col);
     const p = new THREE.Group(), M = c => this.mat(c);
     const body = this.mesh(this.geo("pbody", () => new THREE.CapsuleGeometry(0.2, 0.22, 4, 12)), M(col)); body.position.y = 0.36; p.add(body);
     const belt = this.mesh(this.geo("pbelt", () => new THREE.CylinderGeometry(0.215, 0.215, 0.06, 16)), M("#4A3B52")); belt.position.y = 0.32; p.add(belt);
@@ -927,11 +1034,41 @@ export class World {
     p.parts = { hat, brim, bag, col };
     return p;
   }
+  /** The wizard explorer in this player's colour: robe and hat take their colour, the gold belt takes the bag colour. */
+  wizard(col) {
+    const p = new THREE.Group(), hat = new THREE.Group(), src = HERO.clone(true), dark = C(col).offsetHSL(0, 0, -0.14);
+    let brim = null, belt = null; const anim = {};
+    hat.position.y = 0.75;   // the hat's pivot is the brim (HAT_Z in assets/models/CH_Wizard), so it sways from the head
+    for (const o of [...src.children]) {
+      if (!o.isMesh) continue;
+      const role = (o.material.name || "").replace("MAT_Wizard_", "");
+      if (role === "Robe") o.material = this.mat(col); else if (role === "RobeDark") o.material = this.mat("#" + dark.getHexString());
+      o.castShadow = !/Eye|Shine|Blush|Mouth/.test(o.name); o.receiveShadow = true;
+      if (/HatBrim/.test(o.name)) brim = o;
+      if (/Belt/.test(o.name)) belt = o;
+      const m = /(Hand|Boot)(L|R)$/.exec(o.name); if (m) anim[m[1].toLowerCase() + m[2]] = { o, base: o.position.clone() };
+      if (/HatCone|HatBand|HatDot/.test(o.name)) { o.position.y -= 0.75; hat.add(o); } else p.add(o);
+    }
+    p.add(hat);
+    p.parts = { hat, brim: brim || hat, bag: belt || hat, col, hatDrop: -0.17, anim };   // wardrobe hats sit lower: the wizard's head is lower
+    return p;
+  }
+  /** The wizard's parts move about their pivots (rigid parts, so no rig): hands swing and boots step while walking, the hat flops. */
+  animateWizard(p, el, walking) {
+    const A = p.parts && p.parts.anim; if (!A || !A.handL) return;
+    const w = (p.userData.walkMix || 0) + ((walking ? 1 : 0) - (p.userData.walkMix || 0)) * 0.15; p.userData.walkMix = w;   // ease between idle and walk
+    const ph = el * 11, sw = Math.sin(ph), br = Math.sin(el * 2.2) * 0.006;
+    for (const [k, s] of [["L", 1], ["R", -1]]) {
+      const h = A["hand" + k]; h.o.position.set(h.base.x, h.base.y + br * (1 - w) + Math.abs(sw) * 0.012 * w, h.base.z + s * sw * 0.07 * w);
+      const b = A["boot" + k]; b.o.position.set(b.base.x, b.base.y + Math.max(0, -s * sw) * 0.04 * w, b.base.z - s * sw * 0.035 * w);
+    }
+    const hat = p.parts.hat; hat.rotation.set(-0.1 * w + Math.sin(ph * 2) * 0.03 * w, 0, Math.sin(el * 1.4) * 0.05 * (1 - w) + sw * 0.05 * w);
+  }
   /** Dress-up: swaps the explorer's hat and bag colour. outfit = { hat, bag } (ids from HATS, colours from BAGS). */
   setOutfit(outfit = {}, o = this.player) {
     const P = o.parts; if (!P) return;
     if (P.extra) { o.remove(P.extra); P.extra = null; }
-    P.bag.material = this.mat(outfit.bagCol || "#F2A93B");
+    P.bag.material = this.mat(outfit.bagCol || (P.hatDrop ? "#FFD447" : "#F2A93B"));
     const cap = !outfit.hat || outfit.hat === "cap"; P.hat.visible = P.brim.visible = cap;
     if (cap) return;
     const g = new THREE.Group(), M = c => this.mat(c), add = (geo, m, x, y, z) => { const k = this.mesh(geo, m); k.position.set(x, y, z); g.add(k); return k; };
@@ -951,7 +1088,7 @@ export class World {
         add(this.geo("beanR", () => new THREE.TorusGeometry(0.22, 0.04, 6, 18)), M("#FFF4DC"), 0, 0.86, 0).rotation.x = Math.PI / 2;
         add(this.geo("pom", () => new THREE.IcosahedronGeometry(0.08, 1)), M("#FFF4DC"), 0, 1.1, 0); break;
     }
-    o.add(g); P.extra = g;
+    g.position.y = P.hatDrop || 0; o.add(g); P.extra = g;
   }
   raftModel() {
     const g = new THREE.Group(), wood = this.mat("#B07A4A"), dark = this.mat("#8A5A33");
@@ -959,7 +1096,12 @@ export class World {
     for (const z of [-0.38, 0.38]) { const b = this.mesh(this.geo("rope", () => new THREE.BoxGeometry(1.05, 0.05, 0.08)), this.mat("#E9D6A8")); b.position.set(0, 0.09, z); g.add(b); }
     return g;
   }
-  buildPlayer(colour) { const p = this.chibi(colour); p.userData = { path: [], at: this.st.player, t: 0 }; this.player = p; this.scene.add(p); }
+  buildPlayer(colour) {
+    const p = this.chibi(colour); p.userData = { path: [], at: this.st.player, t: 0 }; this.player = p; this.scene.add(p);
+    // a ring in the explorer's own colour, so a child always finds themselves on the island
+    this.playerRing = new THREE.Mesh(this.geo("pring", () => new THREE.RingGeometry(0.3, 0.5, 32).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ color: PROFILE_COLOURS[colour] || colour || "#3E5BD8", transparent: true, opacity: 0.7, depthWrite: false }));
+    this.playerRing.position.y = 0.04; this.playerRing.renderOrder = 3; p.add(this.playerRing);
+  }
   async setBuddy(id) {
     if (this.buddy) this.scene.remove(this.buddy);
     this.buddy = null; this.buddyId = id;
@@ -1086,6 +1228,10 @@ export class World {
       wordfall: ["#B0263A", "#FFC93C", "#FFF6DF"], rainbow: RAINBOW }[kind] || ["#FFFFFF"];
     const pos = this.worldOf(tile); pos.y += 0.4;
     this.burstAt(pos, cols, n);
+    if (n >= 18) {
+      if (!this.ripple) { this.ripple = new THREE.Mesh(this.geo("ripple", () => new THREE.RingGeometry(0.8, 1, 48).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); this.ripple.renderOrder = 3; this.scene.add(this.ripple); }
+      this.ripple.material.color.set(cols[0]); this.ripple.position.set(pos.x, pos.y - 0.36, pos.z); this.ripple.userData.t0 = performance.now(); this.ripple.visible = true;
+    }
   }
   burstAt(pos, cols, n) {
     for (let k = 0; k < n; k++) {
@@ -1175,6 +1321,9 @@ export class World {
     this.timer.update(t); const dt = Math.min(this.timer.getDelta(), 0.1), el = this.timer.getElapsed(), st = this.st, now = performance.now();
     // day and night
     st.clock = (st.clock + dt / 480) % 1;
+    if (this.windT) this.windT.value = el;
+    if (this.playerRing) { const k = Math.sin(el * 3); this.playerRing.scale.setScalar(1 + k * 0.07); this.playerRing.material.opacity = 0.8 + k * 0.15; }
+    if (this.ripple && this.ripple.visible) { const k = (now - this.ripple.userData.t0) / 700; if (k >= 1) this.ripple.visible = false; else { this.ripple.scale.setScalar(0.4 + 2.8 * (1 - (1 - k) * (1 - k))); this.ripple.material.opacity = 0.9 * (1 - k); } }
     const sunA = (st.clock - 0.25) * Math.PI * 2, sunH = Math.sin(sunA);
     const day = smooth(-0.12, 0.3, sunH), dusk = smooth(0.35, 0, Math.abs(sunH)) * 0.9;
     this.tint.amt += (this.tint.want - this.tint.amt) * Math.min(1, dt * 2.2);
@@ -1219,10 +1368,12 @@ export class World {
     // clouds drift, and leave when a zone opens
     for (const grp of this.clouds) {
       if (!grp.visible) continue;
-      grp.children.forEach(p => { p.position.y += Math.sin(el * 0.5 + p.userData.phase) * 0.002; });
+      { const u = grp.userData, mm = this._cm || (this._cm = new THREE.Matrix4()), v = this._cv || (this._cv = new THREE.Vector3()), q = this._cq || (this._cq = new THREE.Quaternion());
+        u.balls.forEach((b, k) => { v.copy(b.p); v.y -= Math.cos(el * 0.5 + b.phase) * 0.24; u.inst.setMatrixAt(k, mm.compose(v, q, b.s)); });
+        u.inst.instanceMatrix.needsUpdate = true; }
       if (grp.userData.leaving) {
         const k = (now - grp.userData.leaving) / 2400;
-        grp.children.forEach(p => { p.position.y += dt * 3; }); grp.userData.mat.opacity = Math.max(0, 0.95 * (1 - k));
+        grp.position.y += dt * 3; grp.userData.mat.opacity = Math.max(0, 0.95 * (1 - k));
         if (k >= 1) grp.visible = false;
       }
     }
@@ -1243,7 +1394,8 @@ export class World {
     // creatures turn to look at you, with a little wobble
     const camA = Math.atan2(this.camera.position.x - this.controls.target.x, this.camera.position.z - this.controls.target.z);
     const face = (o, extra = 0) => { if (!o || !o.userData.body) return; const u = o.userData; const want = (u.moving != null ? u.moving : camA + Math.sin(el * 0.6 + (u.size || 1) * 9) * 0.35) + extra;
-      let d = want - u.face; d = Math.atan2(Math.sin(d), Math.cos(d)); u.face += d * Math.min(1, dt * 5); u.body.rotation.y = u.face - o.rotation.y; };
+      let d = want - u.face; d = Math.atan2(Math.sin(d), Math.cos(d)); u.face += d * Math.min(1, dt * 5); u.body.rotation.y = u.face - o.rotation.y;
+      if (u.wag) { const t = el + (u.size || 1) * 7; for (const [g, [, , ax, amp, sp, one, ph]] of u.wag) { const v = Math.sin(t * sp + (ph || 0)); g.rotation[ax] = (one ? Math.max(0, v) : v) * amp; } } };
     this.residentObjs.forEach(o => face(o)); this.sightObjs.forEach(s => face(s.userData.sil)); face(this.buddy); face(this.baby);
     // the camera: follow the player, or a cinematic focus, or a flying guardian
     if (this.flight) this.stepFlight(now);
@@ -1263,6 +1415,8 @@ export class World {
     if (now < this.shakeT) { const k = (this.shakeT - now) / 500 * (this.shakeAmt || 0.25); this.camera.position.x += (Math.random() - 0.5) * k; this.camera.position.y += (Math.random() - 0.5) * k; }
     this.sun.target.position.copy(this.controls.target); this.sun.position.add(this.controls.target);
     this.r.render(this.scene, this.camera);
+    // renderer counts for the graphics checks (threejs-qa-release inspector reads this)
+    const ri = this.r.info; window.__THREE_GAME_DIAGNOSTICS__ = { renderer: { calls: ri.render.calls, triangles: ri.render.triangles, geometries: ri.memory.geometries, textures: ri.memory.textures } };
     return dt;
   }
   stepGuardian(o, dt, el, now) {
@@ -1305,6 +1459,7 @@ export class World {
     } else {
       p.position.copy(this.worldOf(u.at)); p.position.y += Math.abs(Math.sin(el * 2)) * 0.015;
     }
+    this.animateWizard(p, el, u.path.length > 0 && !this.riding);
     if (p.userData.emoteObj && performance.now() - p.userData.emoteT > 2500) { p.remove(p.userData.emoteObj); p.userData.emoteObj = null; }
     if (this.riding) { if (this.buddy) this.buddy.position.copy(p.position).add(new THREE.Vector3(0.25, -0.1, -0.2)); if (this.baby) this.baby.position.copy(p.position).add(new THREE.Vector3(-0.25, -0.1, 0.2)); return; }
     const follow = (b, side, back) => {

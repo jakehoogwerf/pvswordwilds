@@ -1,0 +1,118 @@
+{
+  "asset": "CR_Letterpup",
+  "generated": "2026-12-05T22:44:44",
+  "blender": "5.2.5 LTS",
+  "source": "/tmp/claude-0/s/714995178017/scratchpad/hero/CR_Letterpup/CR_Letterpup_master.blend",
+  "target_engine": "three.js",
+  "units": {
+    "system": "METRIC",
+    "scale_length": 1.0,
+    "authoring_up": "Z",
+    "authoring_forward": "-Y",
+    "export_up": "Y",
+    "export_forward": "+Z",
+    "note": "glTF converts Z up to Y up; a subject facing -Y in Blender faces +Z in glTF"
+  },
+  "target_height_m": 0.66,
+  "bounds_m": {
+    "min": [
+      -0.2684,
+      -0.235,
+      -0.0036
+    ],
+    "max": [
+      0.2988,
+      0.1758,
+      0.648
+    ],
+    "size": [
+      0.5672,
+      0.4109,
+      0.6517
+    ]
+  },
+  "files": {
+    "all": "CR_Letterpup/delivery/CR_Letterpup.glb"
+  },
+  "lods": [
+    {
+      "level": 0,
+      "objects": [
+        "CR_Letterpup_Body",
+        "CR_Letterpup_Belly",
+        "CR_Letterpup_FootL",
+        "CR_Letterpup_FootR",
+        "CR_Letterpup_Tail",
+        "CR_Letterpup_Book",
+        "CR_Letterpup_BookSpine",
+        "CR_Letterpup_LetterB",
+        "CR_Letterpup_PawL",
+        "CR_Letterpup_PawR",
+        "CR_Letterpup_Collar",
+        "CR_Letterpup_Tag",
+        "CR_Letterpup_LetterA",
+        "CR_Letterpup_Head",
+        "CR_Letterpup_Muzzle",
+        "CR_Letterpup_Nose",
+        "CR_Letterpup_Mouth",
+        "CR_Letterpup_Tongue",
+        "CR_Letterpup_EyeRimL",
+        "CR_Letterpup_EyeWhiteL",
+        "CR_Letterpup_PupilL",
+        "CR_Letterpup_ShineL",
+        "CR_Letterpup_BlushL",
+        "CR_Letterpup_EyeRimR",
+        "CR_Letterpup_EyeWhiteR",
+        "CR_Letterpup_PupilR",
+        "CR_Letterpup_ShineR",
+        "CR_Letterpup_BlushR",
+        "CR_Letterpup_Tuft",
+        "CR_Letterpup_EarL",
+        "CR_Letterpup_EarLineL0",
+        "CR_Letterpup_EarLineL1",
+        "CR_Letterpup_EarLineL2",
+        "CR_Letterpup_EarR",
+        "CR_Letterpup_EarLineR0",
+        "CR_Letterpup_EarLineR1",
+        "CR_Letterpup_EarLineR2",
+        "CR_Letterpup_EarMark"
+      ],
+      "tris": 4220
+    }
+  ],
+  "materials": [
+    "MAT_Letterpup_Blush",
+    "MAT_Letterpup_Book",
+    "MAT_Letterpup_BookDark",
+    "MAT_Letterpup_Brown",
+    "MAT_Letterpup_Collar",
+    "MAT_Letterpup_Cream",
+    "MAT_Letterpup_Fur",
+    "MAT_Letterpup_Gold",
+    "MAT_Letterpup_Ink",
+    "MAT_Letterpup_Paper",
+    "MAT_Letterpup_PaperLine",
+    "MAT_Letterpup_TagInk",
+    "MAT_Letterpup_Tongue",
+    "MAT_Letterpup_White"
+  ],
+  "textures": [],
+  "texture_contract": {
+    "basecolor": "sRGB",
+    "normal": "Non-Color, tangent space, OpenGL +Y",
+    "roughness": "Non-Color",
+    "metallic": "Non-Color",
+    "ao": "Non-Color",
+    "packed_channels": "none by default; document any ORM packing here"
+  },
+  "skeleton": [],
+  "sockets": [],
+  "colliders": [],
+  "animation_contract": "animation-contract.json",
+  "inferred_from_no_reference": [
+    "depth of body and head",
+    "back of ears",
+    "tail depth"
+  ],
+  "dependencies": []
+}
