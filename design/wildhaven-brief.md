@@ -97,6 +97,7 @@ No losing. A missed question shows the right answer and why, and gives no sparks
 9. v10: the explorer is now Word Wilds' young wizard (the main game's own hero), modelled in Blender from its sprite with the blender-image-to-3d skill (`assets/models/CH_Wizard/`) and loaded as `haven/models/wizard.glb` (three.js GLTFLoader in `haven/vendor/loaders/`). Robe and hat take the player's colour, the belt takes the wardrobe's bag colour, wardrobe hats replace the wizard hat; if the model cannot load, the old explorer is drawn
 10. v11: the wizard walks: hands swing, boots step and the hat sways while moving, and breathes gently when standing (code-driven in `World.animateWizard`, no rig)
 11. v12: Letterpup is the first buddy modelled in Blender (`assets/models/CR_Letterpup/`, `haven/models/letterpup.glb`): it holds its B book, wags its tail and flops its paper ears; shiny pups are hue-turned like the sprite. Other creatures stay puffy cards, and Letterpup falls back to its card if the model cannot load
+12. v13: Commakit (comma tail swishes, raised paw beckons) and Nounlet (ears flop, leaf flutters) join Letterpup as Blender-modelled buddies (`assets/models/CR_Commakit/`, `CR_Nounlet/`); the three starter buddies are all 3D now. Moving parts are a table in `haven/world.js` (`BUDDY_PIVOTS`)
 
 ---
 **Who it's for / what they feel:** Pre-primary to Year 6 students in one class; calm pride in an island that is theirs.

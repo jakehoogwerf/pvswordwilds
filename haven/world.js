@@ -39,7 +39,12 @@ export async function loadHero() {
   await Promise.all(Object.keys(BUDDY_PIVOTS).map(id => gl.loadAsync("haven/models/" + id + ".glb").then(g => { BUDDY_GLB[id] = g.scene; }, () => {})));
 }
 // Buddies modelled in Blender (assets/models/CR_*): parts that move, and the point each one swings from.
-const BUDDY_PIVOTS = { letterpup: { tail: [/Tail$/, [0.114, 0.105, -0.09]], earL: [/EarL$|EarLineL/, [-0.143, 0.553, 0]], earR: [/EarR$|EarLineR|EarMark/, [0.143, 0.553, 0]] } };
+// Each moving part: [mesh names, pivot in glTF metres, axis, swing in radians, speed, one-way (only swings one side), phase].
+const BUDDY_PIVOTS = {
+  letterpup: { tail: [/Tail$/, [0.114, 0.105, -0.09], "y", 0.45, 10], earL: [/EarL$|EarLineL/, [-0.143, 0.553, 0], "z", -0.18, 2.4, 1], earR: [/EarR$|EarLineR|EarMark/, [0.143, 0.553, 0], "z", 0.18, 2.4, 1, 0.6] },
+  commakit: { tail: [/Tail/, [0.114, 0.095, -0.08], "y", 0.35, 6], paw: [/Paw/, [-0.133, 0.248, 0.12], "x", 0.6, 4, 1] },
+  nounlet: { earL: [/EarL$/, [-0.105, 0.48, 0.02], "z", 0.3, 3, 1], earR: [/EarR$/, [0.105, 0.48, 0.02], "z", -0.3, 3, 1, 0.5], leaf: [/Leaf/, [0, 0.648, 0], "z", 0.25, 5] },
+};
 const BUDDY_GLB = {};
 
 export class World {
@@ -907,7 +912,7 @@ export class World {
       const hit = Object.entries(BUDDY_PIVOTS[id]).find(([, [re]]) => re.test(o.name));
       if (hit) { o.position.sub(wag[hit[0]].position); wag[hit[0]].add(o); } else toy.add(o);
     }
-    grp.userData.wag = wag; return toy;
+    grp.userData.wag = Object.entries(wag).map(([k, g]) => [g, BUDDY_PIVOTS[id][k]]); return toy;
   }
   async addResident(id, tile, shiny) {
     if (this.residentObjs.has(id)) return;
@@ -1390,7 +1395,7 @@ export class World {
     const camA = Math.atan2(this.camera.position.x - this.controls.target.x, this.camera.position.z - this.controls.target.z);
     const face = (o, extra = 0) => { if (!o || !o.userData.body) return; const u = o.userData; const want = (u.moving != null ? u.moving : camA + Math.sin(el * 0.6 + (u.size || 1) * 9) * 0.35) + extra;
       let d = want - u.face; d = Math.atan2(Math.sin(d), Math.cos(d)); u.face += d * Math.min(1, dt * 5); u.body.rotation.y = u.face - o.rotation.y;
-      const w = u.wag; if (w) { const t = el + (u.size || 1) * 7; w.tail.rotation.y = Math.sin(t * 10) * 0.45; w.earL.rotation.z = -Math.max(0, Math.sin(t * 2.4)) * 0.18; w.earR.rotation.z = Math.max(0, Math.sin(t * 2.4 + 0.6)) * 0.18; } };
+      if (u.wag) { const t = el + (u.size || 1) * 7; for (const [g, [, , ax, amp, sp, one, ph]] of u.wag) { const v = Math.sin(t * sp + (ph || 0)); g.rotation[ax] = (one ? Math.max(0, v) : v) * amp; } } };
     this.residentObjs.forEach(o => face(o)); this.sightObjs.forEach(s => face(s.userData.sil)); face(this.buddy); face(this.baby);
     // the camera: follow the player, or a cinematic focus, or a flying guardian
     if (this.flight) this.stepFlight(now);
