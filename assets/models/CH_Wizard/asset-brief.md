@@ -20,7 +20,7 @@ TARGET     Wildhaven (three.js r186), GLB, low tier (under 3,000 triangles), gam
 
 RESULT     Built with the blender-image-to-3d skill (Blender 5.2.5 as the bpy Python module). Rebuild:
            init_master.py --out CH_Wizard_master.blend --name CH_Wizard --height 0.94 --ref-front ref/front.png --ref-left ref/side.png --subject-frac 0.99 --ground-frac 0.01 --cell 1.0 --cam-elev 50 --cam-az 30 --cam-dist 14 --cam-lens 45
-           build/03_forms.py -- --master CH_Wizard_master.blend; export_delivery.py --collections LOW --format GLB -> haven/models/wizard.glb
+           phases/03_forms.py -- --master CH_Wizard_master.blend; export_delivery.py --collections LOW --format GLB -> haven/models/wizard.glb
 GATE       front silhouette IoU 0.883 (blockout 0.85 passed; forms 0.90 not reached), side 0.868, compared inside the sprite's 0.94 m window
 DEVIATIONS the brim band reads 0.16 narrow: the sprite draws the brim from above, which an orthographic front view cannot match (reference conflict);
            side-view boots read narrow: the sprite shows both boots from the side (reference conflict);
