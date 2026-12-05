@@ -376,11 +376,11 @@ export class World {
   // ---------- items ----------
   syncAllItems() { for (const k of Object.keys(this.st.items)) this.syncItem(+k); }
   syncItem(i) {
-    const old = this.itemObjs.get(i); if (old) { this.scene.remove(old); this.itemObjs.delete(i); }
+    const old = this.itemObjs.get(i); if (old) { this.scene.remove(old); this.itemObjs.delete(i); old.traverse(c => { if (c.userData.merged) c.geometry.dispose(); }); }
     const it = this.st.items[i]; if (!it) return;
     const hidden = it.id === "page" && !pageVisible(this.st, i);
     if (hidden && !isOpen(this.st, i)) return;
-    const o = hidden ? this.pageBeacon() : this.makeItem(it, i); if (!o) return;   // a hidden page: a twinkle says "Bloom here!"
+    const o = hidden ? this.pageBeacon() : this.mergeStatic(this.makeItem(it, i)); if (!o) return;   // a hidden page: a twinkle says "Bloom here!"
     const [x, z] = W(i); o.position.set(x, this.tileTop(i) + (it.id === "bridge" ? (this.st.surf[i] === S.LAVA ? 0.06 : 0.16) : 0), z);
     o.rotation.y = (it.r || 0) * Math.PI / 2;
     o.traverse(c => { c.userData.tile = i; });
@@ -388,6 +388,28 @@ export class World {
     if (NO_SHADOW.has(it.id)) o.traverse(c => { c.castShadow = false; });
     this.scene.add(o); this.itemObjs.set(i, o);
     if (it.id === "shrine" || it.id === "lexicon") this.dressShrine(o, it.g);
+  }
+  /** Joins a still prop's meshes into one per material: fewer draw calls. Props with moving parts are left alone. */
+  mergeStatic(g) {
+    if (!g || g.userData.fog || Object.values(g.userData).some(v => v && (v.isObject3D || Array.isArray(v)))) return g;   // fog layers move one by one
+    const meshes = []; let ok = true;
+    g.traverse(c => { if (c === g) return; if (c.isMesh && !c.isInstancedMesh && !c.isSkinnedMesh && !Array.isArray(c.material) && !Object.keys(c.userData).length) meshes.push(c); else if (!c.isGroup) ok = false; });
+    if (!ok || meshes.length < 2) return g;
+    g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), byMat = new Map();
+    for (const c of meshes) { const k = c.material.uuid; if (!byMat.has(k)) byMat.set(k, []); byMat.get(k).push(c); }
+    const out = new THREE.Group(); out.userData = g.userData;
+    for (const list of byMat.values()) {
+      const uv = list.every(c => c.geometry.attributes.uv), parts = list.map(c => { let q = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); q.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, c.matrixWorld)); return q; });
+      const geo = new THREE.BufferGeometry();
+      for (const [name, size] of [["position", 3], ["normal", 3], ...(uv ? [["uv", 2]] : [])]) {
+        const arr = new Float32Array(parts.reduce((n, q) => n + q.attributes[name].count * size, 0)); let o = 0;
+        for (const q of parts) { arr.set(q.attributes[name].array, o); o += q.attributes[name].array.length; }
+        geo.setAttribute(name, new THREE.BufferAttribute(arr, size));
+      }
+      parts.forEach(q => q.dispose()); geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, list[0].material); m.castShadow = list.some(c => c.castShadow); m.receiveShadow = true; m.userData.merged = true; out.add(m);
+    }
+    return out;
   }
   makeItem(it, i) {
     const g = new THREE.Group(), r = k => hash(i, k), M = (c, o) => this.mat(c, o);
@@ -1009,7 +1031,12 @@ export class World {
     for (const z of [-0.38, 0.38]) { const b = this.mesh(this.geo("rope", () => new THREE.BoxGeometry(1.05, 0.05, 0.08)), this.mat("#E9D6A8")); b.position.set(0, 0.09, z); g.add(b); }
     return g;
   }
-  buildPlayer(colour) { const p = this.chibi(colour); p.userData = { path: [], at: this.st.player, t: 0 }; this.player = p; this.scene.add(p); }
+  buildPlayer(colour) {
+    const p = this.chibi(colour); p.userData = { path: [], at: this.st.player, t: 0 }; this.player = p; this.scene.add(p);
+    // a ring in the explorer's own colour, so a child always finds themselves on the island
+    this.playerRing = new THREE.Mesh(this.geo("pring", () => new THREE.RingGeometry(0.3, 0.5, 32).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ color: PROFILE_COLOURS[colour] || colour || "#3E5BD8", transparent: true, opacity: 0.7, depthWrite: false }));
+    this.playerRing.position.y = 0.04; this.playerRing.renderOrder = 3; p.add(this.playerRing);
+  }
   async setBuddy(id) {
     if (this.buddy) this.scene.remove(this.buddy);
     this.buddy = null; this.buddyId = id;
@@ -1136,6 +1163,10 @@ export class World {
       wordfall: ["#B0263A", "#FFC93C", "#FFF6DF"], rainbow: RAINBOW }[kind] || ["#FFFFFF"];
     const pos = this.worldOf(tile); pos.y += 0.4;
     this.burstAt(pos, cols, n);
+    if (n >= 18) {
+      if (!this.ripple) { this.ripple = new THREE.Mesh(this.geo("ripple", () => new THREE.RingGeometry(0.8, 1, 48).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); this.ripple.renderOrder = 3; this.scene.add(this.ripple); }
+      this.ripple.material.color.set(cols[0]); this.ripple.position.set(pos.x, pos.y - 0.36, pos.z); this.ripple.userData.t0 = performance.now(); this.ripple.visible = true;
+    }
   }
   burstAt(pos, cols, n) {
     for (let k = 0; k < n; k++) {
@@ -1226,6 +1257,8 @@ export class World {
     // day and night
     st.clock = (st.clock + dt / 480) % 1;
     if (this.windT) this.windT.value = el;
+    if (this.playerRing) { const k = Math.sin(el * 3); this.playerRing.scale.setScalar(1 + k * 0.07); this.playerRing.material.opacity = 0.8 + k * 0.15; }
+    if (this.ripple && this.ripple.visible) { const k = (now - this.ripple.userData.t0) / 700; if (k >= 1) this.ripple.visible = false; else { this.ripple.scale.setScalar(0.4 + 2.8 * (1 - (1 - k) * (1 - k))); this.ripple.material.opacity = 0.9 * (1 - k); } }
     const sunA = (st.clock - 0.25) * Math.PI * 2, sunH = Math.sin(sunA);
     const day = smooth(-0.12, 0.3, sunH), dusk = smooth(0.35, 0, Math.abs(sunH)) * 0.9;
     this.tint.amt += (this.tint.want - this.tint.amt) * Math.min(1, dt * 2.2);
