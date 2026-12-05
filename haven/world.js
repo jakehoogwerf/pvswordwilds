@@ -34,8 +34,13 @@ const RAINBOW = ["#FF4D4D", "#FF9F1C", "#FFE14D", "#4CD964", "#36B5FF", "#5B6CFF
 let HERO = null;
 /** Loads the explorer model once; if it cannot load, explorers keep the simple built-in figure. */
 export async function loadHero() {
-  try { HERO = (await new GLTFLoader().loadAsync("haven/models/wizard.glb")).scene; } catch (e) { HERO = null; }
+  const gl = new GLTFLoader();
+  try { HERO = (await gl.loadAsync("haven/models/wizard.glb")).scene; } catch (e) { HERO = null; }
+  await Promise.all(Object.keys(BUDDY_PIVOTS).map(id => gl.loadAsync("haven/models/" + id + ".glb").then(g => { BUDDY_GLB[id] = g.scene; }, () => {})));
 }
+// Buddies modelled in Blender (assets/models/CR_*): parts that move, and the point each one swings from.
+const BUDDY_PIVOTS = { letterpup: { tail: [/Tail$/, [0.114, 0.105, -0.09]], earL: [/EarL$|EarLineL/, [-0.143, 0.553, 0]], earR: [/EarR$|EarLineR|EarMark/, [0.143, 0.553, 0]] } };
+const BUDDY_GLB = {};
 
 export class World {
   constructor(canvas, st, opts) {
@@ -878,15 +883,31 @@ export class World {
   }
   /** A vinyl creature, `size` units wide, in a group whose origin is at its feet. */
   async makeCreature(id, shiny, size = 1.15, matOverride = null) {
-    const { geo, mat } = await this.puffy(id, shiny);
     const grp = new THREE.Group(), body = new THREE.Group();
-    const m = this.mesh(geo, matOverride || mat); m.scale.setScalar(size); body.add(m);
+    let m;
+    if (BUDDY_GLB[id]) { m = this.buddyModel(id, shiny, matOverride, grp); }
+    else { const { geo, mat } = await this.puffy(id, shiny); m = this.mesh(geo, matOverride || mat); }
+    m.scale.setScalar(size); body.add(m);
     grp.add(body); grp.userData.body = body; grp.userData.toy = m; grp.userData.size = size;
     // a soft round shadow, so it feels grounded even in shade
     const sh = new THREE.Mesh(this.geo("blob", () => new THREE.CircleGeometry(0.5, 20)), new THREE.MeshBasicMaterial({ map: this.canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(30,20,40,.35)"); gr.addColorStop(1, "rgba(30,20,40,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }, "blobtex"), transparent: true, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.scale.setScalar(size * 0.9); grp.add(sh);
     grp.userData.face = 0; grp.userData.squash = 0;
     return grp;
+  }
+  /** A Blender-modelled buddy: shiny ones are hue-turned like the sprite's shiny filter; moving parts get pivots in grp.userData.wag. */
+  buddyModel(id, shiny, matOverride, grp) {
+    const toy = new THREE.Group(), src = BUDDY_GLB[id].clone(true), wag = {};
+    for (const [k, [, at]] of Object.entries(BUDDY_PIVOTS[id])) { const g = new THREE.Group(); g.position.fromArray(at); toy.add(g); wag[k] = g; }
+    for (const o of [...src.children]) {
+      if (!o.isMesh) continue;
+      if (matOverride) o.material = matOverride;
+      else if (shiny) { o.material = o.material.clone(); o.material.color.offsetHSL(150 / 360, 0, 0); }
+      o.castShadow = !/Eye|Pupil|Shine|Blush|Mouth|Tongue|Nose|Line|Mark|Letter/.test(o.name); o.receiveShadow = true;
+      const hit = Object.entries(BUDDY_PIVOTS[id]).find(([, [re]]) => re.test(o.name));
+      if (hit) { o.position.sub(wag[hit[0]].position); wag[hit[0]].add(o); } else toy.add(o);
+    }
+    grp.userData.wag = wag; return toy;
   }
   async addResident(id, tile, shiny) {
     if (this.residentObjs.has(id)) return;
@@ -1368,7 +1389,8 @@ export class World {
     // creatures turn to look at you, with a little wobble
     const camA = Math.atan2(this.camera.position.x - this.controls.target.x, this.camera.position.z - this.controls.target.z);
     const face = (o, extra = 0) => { if (!o || !o.userData.body) return; const u = o.userData; const want = (u.moving != null ? u.moving : camA + Math.sin(el * 0.6 + (u.size || 1) * 9) * 0.35) + extra;
-      let d = want - u.face; d = Math.atan2(Math.sin(d), Math.cos(d)); u.face += d * Math.min(1, dt * 5); u.body.rotation.y = u.face - o.rotation.y; };
+      let d = want - u.face; d = Math.atan2(Math.sin(d), Math.cos(d)); u.face += d * Math.min(1, dt * 5); u.body.rotation.y = u.face - o.rotation.y;
+      const w = u.wag; if (w) { const t = el + (u.size || 1) * 7; w.tail.rotation.y = Math.sin(t * 10) * 0.45; w.earL.rotation.z = -Math.max(0, Math.sin(t * 2.4)) * 0.18; w.earR.rotation.z = Math.max(0, Math.sin(t * 2.4 + 0.6)) * 0.18; } };
     this.residentObjs.forEach(o => face(o)); this.sightObjs.forEach(s => face(s.userData.sil)); face(this.buddy); face(this.baby);
     // the camera: follow the player, or a cinematic focus, or a flying guardian
     if (this.flight) this.stepFlight(now);
