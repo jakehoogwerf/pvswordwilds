@@ -57,6 +57,14 @@ export async function connect() {
       })()`);
     },
 
+    /** How the player is doing in the main game: recent right (1) / wrong (0) answers, their topic levels, and the teacher's read-aloud setting. */
+    skill() {
+      return run(`(() => { try {
+        const cats = Object.values(prog.cats || {}), seen = cats.filter(c => c.n > 0);
+        return { hist: cats.flatMap(c => c.hist || []), lvl: seen.length ? seen.reduce((a, c) => a + c.lvl, 0) / seen.length : 1, autoRead: !!settings.autoRead };
+      } catch (e) { return null; } })()`);
+    },
+
     creatureSVG(id, shiny = false) {
       const k = id + (shiny ? "*" : "");
       if (!svgCache.has(k)) svgCache.set(k, run(`creatureSVG(SPECIES[${JSON.stringify(id)}], { shiny: ${shiny} })`));

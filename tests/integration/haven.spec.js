@@ -216,6 +216,34 @@ test('every guardian shrine can be reached once its biome is open', async ({ pag
   expect(r.pages).toBe(24);
 });
 
+test('getting about: a bounce mushroom jumps, a spark cache pays out, Story Stones wake and carry you', async ({ page }) => {
+  const errors = await newPlayerThenHaven(page);
+  await skipIntro(page);
+  const r = await page.evaluate(() => {
+    const H = window.__haven, st = H.st, I = H.I, items = Object.entries(st.items).map(([k, v]) => [+k, v]);
+    const [b, bo] = items.find(([k, v]) => v.id === 'bouncer' && I.ZONE[k] === 0);
+    const jump = I.findPath(st, b, bo.to);
+    const [c] = items.find(([k, v]) => v.id === 'cache' && I.ZONE[k] === 0);
+    const [x, z] = I.xz(c); H.world.placePlayer(I.idx(x, z + 1), true); H.world.placePlayer([I.idx(x, z + 1), I.idx(x + 1, z), I.idx(x - 1, z), I.idx(x, z - 1)].find(j => I.walkable(st, j)), true);
+    return { jump: jump && jump.length, cache: c, sparks: st.sparks, stones: items.filter(([, v]) => v.id === 'storystone').map(([k, v]) => ({ k, key: v.key })) };
+  });
+  expect(r.jump).toBe(2);                                                    // one hop from mushroom to mushroom
+  await page.evaluate(t => window.__haven.world.opts.onTap({ kind: 'tile', tile: t }), r.cache);
+  await expect.poll(() => page.evaluate(() => window.__haven.st.sparks), { timeout: 30_000 }).toBe(r.sparks + 5);
+  // wake the camp stone and the meadow shrine's stone, then travel from one to the other
+  const camp = r.stones.find(s => s.key === 'camp').k, meadow = r.stones.find(s => s.key === 0).k;
+  for (const s of [meadow, camp]) {
+    await page.evaluate(s => { const H = window.__haven, I = H.I, [x, z] = I.xz(s); H.world.placePlayer([I.idx(x, z + 1), I.idx(x + 1, z), I.idx(x - 1, z), I.idx(x, z - 1)].find(j => I.walkable(H.st, j)), true); H.world.opts.onTap({ kind: 'tile', tile: s }); }, s);
+    await page.waitForTimeout(300);
+  }
+  await expect(page.locator('#modal h2')).toContainText('Travel by Story Stone');
+  await page.locator('#modal .ans:not([disabled])').first().click();
+  const at = await page.evaluate(s => { const H = window.__haven, [ax, az] = H.I.xz(H.world.player.userData.at), [sx, sz] = H.I.xz(s); return { stones: H.st.stones, near: Math.max(Math.abs(ax - sx), Math.abs(az - sz)) }; }, meadow);
+  expect(at.stones).toEqual({ camp: true, 0: true });
+  expect(at.near).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 test('the island is saved and comes back after a reload', async ({ page }) => {
   await newPlayerThenHaven(page);
   await skipIntro(page);
@@ -243,7 +271,9 @@ test('an island saved on the old smaller map keeps its progress on the bigger on
   await page.reload();
   await page.waitForFunction(() => window.__haven, null, { timeout: 90_000 });
   const st = await page.evaluate(() => { const st = window.__haven.st; return { tiles: st.surf.length, sparks: st.sparks, page: st.pages['0-0'], pageStillOnMap: Object.values(st.items).some(v => v.id === 'page' && v.z === 0 && v.n === 0), res: st.residents.x }; });
-  expect(st).toEqual({ tiles: 94 * 94, sparks: 77, page: true, pageStillOnMap: false, res: { hab: null, hut: null, shiny: false, hearts: 2, req: null } });
+  expect(st).toEqual({ tiles: 162 * 162, sparks: 77, page: true, pageStillOnMap: false, res: { hab: null, hut: null, shiny: false, hearts: 2, req: null } });
+  const rafts = await page.evaluate(() => { const st = window.__haven.st; return { rivers: st.rivers.length, docks: Object.values(st.items).filter(v => v.id === 'dock').length }; });
+  expect(rafts).toEqual({ rivers: 6, docks: 6 });   // older saves get the raft rivers too
 });
 
 test('a friend visits: they join with the code, help with their own sparks and sign the book', async ({ browser }) => {
@@ -291,6 +321,138 @@ test('a friend visits: they join with the code, help with their own sparks and s
   expect(hostErrors).toEqual([]);
   expect(guestErrors).toEqual([]);
   await ctx.close();
+});
+
+test('after tricky answers Wildhaven gives extra help, and a teacher can switch it off in the journal', async ({ page }) => {
+  const errors = await newPlayerThenHaven(page);
+  await skipIntro(page);
+  await knownQuestions(page);
+  await page.evaluate(() => { window.__haven.me.stats.recent = [0, 1, 0, 0, 1, 0]; });   // mostly wrong lately
+  // three choices instead of four
+  await page.getByRole('button', { name: /Get sparks/ }).click();
+  await expect(page.locator('#modal .ans')).toHaveCount(3);
+  await rightAnswer(page).click();
+  await page.locator('#modal .x').click();
+  // a wrong answer on a Lost Page lights up the sentence with the answer
+  const tile = await page.evaluate(() => { const st = window.__haven.st; return +Object.keys(st.items).find(k => st.items[k].id === 'page' && st.items[k].z === 0 && st.items[k].n === 0); });
+  await page.evaluate(t => window.__haven.readPage(t), tile);
+  const right = await page.evaluate(async () => (await import('./haven/story.js')).PAGES[0][0].q[1]);
+  await page.locator('#modal .ans').filter({ hasNotText: right }).first().click();
+  await expect(page.locator('#modal mark.clue')).toHaveText('The shape said: hello.');
+  await page.locator('#modal .x').dispatchEvent('click');   // the page card scrolls, so the close button can sit out of reach of a real click
+  // the journal shows the help level; Standard brings back four choices
+  await page.locator('#btnJournal').click();
+  await page.locator('#modal [data-tab="island"]').click();
+  await expect(page.locator('#modal')).toContainText('Right now: extra help');
+  await page.locator('#modal [data-help="normal"]').click();
+  await page.locator('#modal .x').click();
+  await page.getByRole('button', { name: /Get sparks/ }).click();
+  await expect(page.locator('#modal .ans')).toHaveCount(4);
+  expect(errors).toEqual([]);
+});
+
+// ---------- the fun stuff: fishing, rafts, creatures, daily surprises, dress-up ----------
+const standBy = (page, tile) => page.evaluate(t => { const H = window.__haven, I = H.I, [x, z] = I.xz(t);
+  const j = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => I.idx(x + a, z + b)).find(j => I.walkable(H.st, j) && H.st.surf[j] !== 5);
+  H.world.placePlayer(j, true); return j; }, tile);
+
+test('word fishing, the travelling merchant and a raft ride all pay out sparks', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = await newPlayerThenHaven(page, 'Ava', '?event=merchant');
+  await skipIntro(page);
+  // map markers stay over their tile while they bob (they used to swing to the corner)
+  const drift = await page.evaluate(async () => {
+    const H = window.__haven, m = [...document.querySelectorAll('#markers .mark')].find(e => /Shop/.test(e.textContent)); let worst = 0;
+    for (let k = 0; k < 8; k++) { await new Promise(r => setTimeout(r, 200)); const p = H.world.worldOf(H.ui.merchant); p.y += 2.4; const s = H.world.screenOf(p), b = m.getBoundingClientRect(); worst = Math.max(worst, Math.abs((b.left + b.right) / 2 - s.x)); }
+    return worst;
+  });
+  expect(drift).toBeLessThan(30);
+  // fishing: tap water beside you, then catch the letters of the word in order
+  const water = await page.evaluate(() => {
+    const H = window.__haven, st = H.st, I = H.I, [sx, sz] = I.xz(I.SPAWN); H.pick('walk');
+    H.B.question = () => ({ id: 'test', cat: 'spelling', q: 'Which word is spelt correctly?', a: 'river', w: ['rivver'], stars: 1 });
+    let best = null, bd = 1e9;
+    for (let i = 0; i < st.surf.length; i++) if (st.surf[i] === 5 && I.isOpen(st, i) && !I.walkable(st, i)) { const [x, z] = I.xz(i), d = Math.hypot(x - sx, z - sz); if (d < bd) { bd = d; best = i; } }
+    return best;
+  });
+  await standBy(page, water);
+  const s0 = await page.evaluate(() => window.__haven.me.sparks);
+  await page.evaluate(t => window.__haven.world.opts.onTap({ kind: 'tile', tile: t }), water);
+  await expect(page.locator('#modal h2')).toContainText('Word Fishing');
+  for (const c of 'river') await page.locator(`#modal .lfish[data-c="${c}"]:not([disabled])`).first().click({ force: true });
+  await expect(page.locator('#modal .row')).toContainText('river');
+  expect(await page.evaluate(() => ({ fish: window.__haven.me.fish, sparks: window.__haven.me.sparks }))).toEqual({ fish: { river: 1 }, sparks: s0 + 2 });
+  await page.locator('#modal .btn.next').click();
+  // the merchant sells a rare plan, which then shows in the Workshop
+  await page.evaluate(() => { window.__haven.me.sparks = 50; });
+  await standBy(page, await page.evaluate(() => window.__haven.ui.merchant));
+  await page.evaluate(() => window.__haven.world.opts.onTap({ kind: 'tile', tile: window.__haven.ui.merchant }));
+  await page.locator('#modal [data-id="starlamp"]').click();
+  expect(await page.evaluate(() => ({ rare: window.__haven.me.rare, sparks: window.__haven.me.sparks }))).toEqual({ rare: { starlamp: true }, sparks: 30 });
+  await page.locator('#modal .btn.next').click();
+  await page.evaluate(() => window.__haven.pick('craft'));
+  await expect(page.locator('#subbar [data-v="starlamp"]')).toBeEnabled();
+  // a raft ride to the sea: pop one right bubble on the way
+  await page.evaluate(() => { const H = window.__haven; H.pick('walk'); const [d] = Object.entries(H.st.items).find(([, v]) => v.id === 'dock'); H.world.placePlayer(+d, true); H.world.opts.onTap({ kind: 'tile', tile: +d }); });
+  await expect(page.locator('#raftbar .bubble').first()).toBeVisible();
+  await page.locator('#raftbar .bubble[data-ok="1"]').first().dispatchEvent('click');   // bubbles float, so a click by position can miss
+  await page.waitForFunction(() => !window.__haven.ui.busy, null, { timeout: 90_000 });
+  const end = await page.evaluate(() => { const H = window.__haven; return { rafts: H.me.fun.rafts, onLand: H.I.walkable(H.st, H.world.player.userData.at), sparks: H.me.sparks }; });
+  expect(end).toEqual({ rafts: 1, onLand: true, sparks: 31 });
+  expect(errors).toEqual([]);
+});
+
+test('creatures nap, love pats and snacks, and a companion sniffs out a cache; the wardrobe makes a postcard', async ({ page }) => {
+  test.setTimeout(200_000);
+  const errors = await newPlayerThenHaven(page, 'Ava', '?event=meteor');
+  await skipIntro(page);
+  const id = await page.evaluate(() => { const H = window.__haven, st = H.st, I = H.I, id = H.B.species.find(s => s.stage === 1).id;
+    st.residents[id] = { hab: null, hut: null, hearts: 1 }; H.world.addResident(id, I.residentHome(st, id)); H.pick('walk'); st.clock = 0.93; return id; });
+  // night: the resident naps, and fallen stars give sparks
+  await page.waitForFunction(() => window.__haven.ui.stars.size > 0, null, { timeout: 40_000 });
+  expect(await page.evaluate(id => window.__haven.world.residentObjs.get(id).userData.napping, id)).toBe(true);
+  const s0 = await page.evaluate(() => window.__haven.me.sparks);
+  await page.evaluate(() => { const H = window.__haven, [t] = [...H.ui.stars.keys()]; H.world.opts.onTap({ kind: 'tile', tile: t }); });
+  await expect.poll(() => page.evaluate(() => window.__haven.me.fun.stars), { timeout: 30_000 }).toBe(1);
+  expect(await page.evaluate(() => window.__haven.me.sparks)).toBe(s0 + 3);
+  // pat, snack, take along
+  await page.evaluate(id => window.__haven.world.opts.onTap({ kind: 'resident', id }), id);
+  await page.locator('#modal .pat').click();
+  await page.locator('#modal .snack').click();
+  await expect(page.locator('#modal .say')).toContainText(/!/);
+  await page.locator('#modal .along').click();
+  expect(await page.evaluate(() => ({ c: window.__haven.me.companion, sparks: window.__haven.me.sparks, res: window.__haven.world.residentObjs.size }))).toEqual({ c: id, sparks: s0 + 2, res: 0 });
+  // the companion smells a cache nearby
+  await page.evaluate(() => { const H = window.__haven, st = H.st, I = H.I, [c] = Object.entries(st.items).find(([k, v]) => v.id === 'cache' && I.ZONE[+k] === 0), [x, z] = I.xz(+c);
+    const s = [[6, 0], [-6, 0], [0, 6], [0, -6], [5, 5], [-5, -5]].map(([a, b]) => I.idx(x + a, z + b)).find(j => I.walkable(st, j)); H.world.placePlayer(s, true); H.world.opts.onStep(s); });
+  await expect(page.locator('#hint')).toContainText(/sniffs a hidden spark cache to the/);
+  // the wardrobe: an unlocked hat goes on, then a postcard
+  await page.evaluate(() => { window.__haven.me.caches = { a: 1, b: 1, c: 1, d: 1, e: 1 }; });
+  await page.locator('#btnWardrobe').click();
+  await expect(page.locator('#modal [data-hat="wizard"]')).toBeDisabled();
+  await page.locator('#modal [data-hat="crown"]').click();
+  expect(await page.evaluate(() => window.__haven.me.outfit.hat)).toBe('crown');
+  await page.locator('#modal .btn.photo').click();
+  await page.locator('#photobar .snap').click();
+  await expect(page.locator('#modal img.postcard')).toHaveAttribute('src', /^data:image\/png/);
+  expect(errors).toEqual([]);
+});
+
+test('a lost baby creature follows you home to camp and joins the Word Book', async ({ page }) => {
+  const errors = await newPlayerThenHaven(page, 'Ava', '?event=baby');
+  await skipIntro(page);
+  await page.waitForFunction(() => window.__haven.ui.baby, null, { timeout: 20_000 });
+  const baby = await page.evaluate(() => window.__haven.ui.baby.id);
+  await standBy(page, await page.evaluate(() => window.__haven.ui.baby.tile));
+  await page.evaluate(() => window.__haven.world.opts.onTap({ kind: 'tile', tile: window.__haven.ui.baby.tile }));
+  await page.waitForFunction(() => window.__haven.ui.baby.tile == null, null, { timeout: 20_000 });
+  const s0 = await page.evaluate(() => window.__haven.me.sparks);
+  await page.evaluate(() => { const H = window.__haven, I = H.I, [x, z] = I.xz(I.SPAWN); H.world.walk(I.findPath(H.st, H.world.player.userData.at, I.idx(x, z + 1))); });
+  await expect(page.locator('#modal h2')).toContainText('Home safe', { timeout: 90_000 });
+  expect(await page.evaluate(() => window.__haven.me.sparks)).toBe(s0 + 12);
+  const dex = await page.evaluate(id => { const pid = JSON.parse(localStorage.getItem('wordwilds:activeProfile')); return JSON.parse(localStorage.getItem('wordwilds:save:' + pid)).dex[id]; }, baby);
+  expect(dex).toBe(true);
+  expect(errors).toEqual([]);
 });
 
 test('Word Wilds has a button to Wildhaven', async ({ page }) => {

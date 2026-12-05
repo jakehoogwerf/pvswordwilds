@@ -2,7 +2,7 @@
 // Lost Pages and saving. No drawing here: world.js draws whatever this says.
 
 import { N, SCALE as K, S, GROUND, SOIL, ZONES, Z, COST_MULT, POWERS, LEGEND_POWERS, ITEMS, OBSTACLES, HABITATS, HAB_CAPACITY, CRAFT_START, CRAFT_ORDER,
-  START_SPARKS, MAX_H, POWER_FOR_TYPE, REQUESTS, GUARDIANS, CHAPTER_GOALS, MATH_TYPES, SPARKS_PER_PAGE } from "./data.js";
+  START_SPARKS, CACHE_SPARKS, MAX_H, POWER_FOR_TYPE, REQUESTS, GUARDIANS, CHAPTER_GOALS, MATH_TYPES, SPARKS_PER_PAGE } from "./data.js";
 
 export const idx = (x, z) => z * N + x;
 export const xz = i => [i % N, Math.floor(i / N)];
@@ -16,6 +16,9 @@ const C = (N - 1) / 2;
 const TAU = Math.PI * 2, SECT = TAU / 7;
 const radius = a => K * (22 + 1.6 * Math.sin(3 * a + 0.5) + 1.0 * Math.sin(5 * a + 2) + 0.6 * Math.sin(9 * a + 1));
 /** The middle of a ring biome (zones 0–6), at distance r from the island's centre. */
+// gentle rolling hills: how many extra levels each biome's hills reach
+const HILLS = [2, 1, 3, 0, 0, 0, 1, 0, 0];
+const fbm = (x, z) => { let v = 0, a = 1, f = 0.05; for (let o = 0; o < 3; o++) { v += a * Math.sin(x * f + o * 1.7 + Math.sin(z * f * 0.8 + o)) * Math.cos(z * f * 1.1 - o * 2.3 + Math.sin(x * f * 0.6)); a *= 0.5; f *= 2.1; } return v; };
 export function zoneCentre(z, r = 13 * K) { const a = Math.PI / 2 + z * SECT; return idx(Math.round(C + Math.cos(a) * r), Math.round(C + Math.sin(a) * r)); }
 const SKY_R = 29.4 * K, SKY_A = [Math.PI * 1.5 - 0.43, Math.PI * 1.5, Math.PI * 1.5 + 0.43], SKY_BLOB = 3.5 * K;
 
@@ -92,13 +95,14 @@ export function newIsland() {
       case Z.sky: ht = 1; s = S.CLOUD; break;
       case Z.heart: ht = 2; break;
     }
+    if (HILLS[zone]) ht = Math.min(MAX_H - 2, ht + Math.max(0, Math.round(fbm(x, z) * HILLS[zone])));
     if (zone !== Z.sky && zone !== Z.heart && edge < 1.4) {
       s = zone === Z.swamp ? S.MUD : zone === Z.peaks ? S.ROCK : zone === Z.crater ? S.BASALT : zone === Z.dunes ? S.DUNE : S.SAND; ht = 1;
     }
     surf[i] = s; h[i] = ht; fade[i] = 1;
   }
   // smooth away cliffs, so every part of the island can be walked to (water and lava aside)
-  for (let pass = 0; pass < 8; pass++) {
+  for (let pass = 0; pass < 60; pass++) {
     let changed = false;
     for (let i = 0; i < N * N; i++) {
       if (!LAND[i]) continue; const [x, z] = xz(i);
@@ -110,18 +114,33 @@ export function newIsland() {
     }
     if (!changed) break;
   }
+  // rivers: from high ground in the middle of the island, winding out to the sea
+  const [spx, spz] = xz(SPAWN), nearSpecial = (x, z, r) => [SPAWN, UPDRAFT, ...SHRINES].some(t => { const [tx, tz] = xz(t); return Math.max(Math.abs(tx - x), Math.abs(tz - z)) <= r; });
+  const rivers = [];   // each river's water tiles, in order from source to sea (for raft rides)
+  for (const [zn, off] of [[Z.peaks, -0.3], [Z.peaks, 0.35], [Z.woods, -0.25], [Z.woods, 0.3], [Z.meadow, -0.38], [Z.swamp, 0.1], [Z.beach, 0.2]]) {
+    let a = Math.PI / 2 + zn * SECT + off * SECT, r = 6.5 * K; const run = []; rivers.push(run);
+    for (let k = 0; k < 400; k++) {
+      r += 0.45; a += (rnd() - 0.5) * 0.05 + 0.025 * Math.sin(r * 0.35 + zn);
+      const x = Math.round(C + Math.cos(a) * r), z = Math.round(C + Math.sin(a) * r); if (!inb(x, z)) break;
+      const i = idx(x, z); if (!LAND[i] || radius(Math.atan2(z - C, x - C)) - r < 0.6) break;
+      if ([Z.heart, Z.sky, Z.crater, Z.dunes].includes(ZONE[i]) || nearSpecial(x, z, 4) || Math.hypot(x - spx, z - spz) < 7) continue;
+      for (const j of r > 12 * K ? [i, idx(x + 1, z)] : [i]) if (LAND[j] && !isSky(j)) surf[j] = S.WATER;
+      if (LAND[i] && !isSky(i) && run[run.length - 1] !== i) run.push(i);
+    }
+  }
   const clear = (i, r) => { const [x0, z0] = xz(i); for (let z = z0 - r; z <= z0 + r; z++) for (let x = x0 - r; x <= x0 + r; x++) if (inb(x, z)) delete items[idx(x, z)]; };
   const flatten = (i, r, s) => { const [x0, z0] = xz(i); for (let z = z0 - r; z <= z0 + r; z++) for (let x = x0 - r; x <= x0 + r; x++) { const j = idx(x, z); if (!inb(x, z) || !LAND[j] || ZONE[j] !== ZONE[i]) continue; h[j] = h[i]; if (s != null) surf[j] = s; } };
 
   // things the Hush left behind: stumps and wilted bushes (Bloom brings them back), boulders on rocky ground
   for (let i = 0; i < N * N; i++) {
     if (!LAND[i]) continue; const zn = ZONE[i], s = surf[i], r = rnd();
+    const J = (1.3 / K) ** 2;   // fewer per tile on the bigger map, so there are about as many as before
     if (SOIL.has(s) && zn !== Z.sky) {
-      if (r < (zn === Z.woods ? 0.07 : zn === Z.dunes ? 0.035 : 0.025)) items[i] = { id: "stump" };
-      else if (r < (zn === Z.woods ? 0.1 : 0.065)) items[i] = { id: "wilt" };
+      if (r < (zn === Z.woods ? 0.07 : zn === Z.dunes ? 0.035 : 0.025) * J) items[i] = { id: "stump" };
+      else if (r < (zn === Z.woods ? 0.1 : 0.065) * J) items[i] = { id: "wilt" };
     }
-    if ((s === S.ROCK || s === S.SNOW || s === S.BASALT) && rnd() < 0.05) items[i] = { id: "boulder" };
-    if (s === S.DUNE && rnd() < 0.02) items[i] = { id: "boulder" };
+    if ((s === S.ROCK || s === S.SNOW || s === S.BASALT) && rnd() < 0.05 * J) items[i] = { id: "boulder" };
+    if (s === S.DUNE && rnd() < 0.02 * J) items[i] = { id: "boulder" };
   }
   // the camp: a little woken clearing, with Keeper Wren’s lighthouse
   const [sx, sz] = xz(SPAWN);
@@ -146,6 +165,73 @@ export function newIsland() {
   flatten(UPDRAFT, 1); clear(UPDRAFT, 1); items[UPDRAFT] = { id: "updraft", on: false };
   clear(UPDRAFT_TOP, 1); items[UPDRAFT_TOP] = { id: "updraft", top: true };
 
+  // ---------- getting about: paths, landmarks, Story Stones, bounce mushrooms, spark caches ----------
+  const keep = new Uint8Array(N * N);   // tiles the Lost Page puzzles must stay clear of
+  const mark = (i, r) => { const [x0, z0] = xz(i); for (let z = z0 - r; z <= z0 + r; z++) for (let x = x0 - r; x <= x0 + r; x++) if (inb(x, z)) keep[idx(x, z)] = 1; };
+  [SPAWN, UPDRAFT, UPDRAFT_TOP, ...SHRINES].forEach(t => mark(t, 3));
+  const free = (i, r = 1) => { const [x0, z0] = xz(i); for (let z = z0 - r; z <= z0 + r; z++) for (let x = x0 - r; x <= x0 + r; x++) { const j = idx(x, z); if (!inb(x, z) || !LAND[j] || ZONE[j] !== ZONE[i] || items[j] || surf[j] === S.WATER || surf[j] === S.LAVA || keep[j]) return false; } return true; };
+  // paths: the cheapest way from camp to every shrine, and round the ring from shrine to shrine
+  const route = (a, b) => {
+    const cost = new Float64Array(N * N).fill(Infinity), prev = new Int32Array(N * N).fill(-1), heap = [[0, a]]; cost[a] = 0;
+    while (heap.length) {
+      let m = 0; for (let k = 1; k < heap.length; k++) if (heap[k][0] < heap[m][0]) m = k;   // small maps: a plain scan is quick enough
+      const [d, c] = heap[m]; heap[m] = heap[heap.length - 1]; heap.pop();
+      if (c === b) break; if (d > cost[c]) continue;
+      const [cx, cz] = xz(c);
+      for (const [dx, dz] of D4) {
+        const x = cx + dx, z = cz + dz; if (!inb(x, z)) continue; const n = idx(x, z);
+        if (!LAND[n] || isSky(n) !== isSky(c) || surf[n] === S.LAVA || Math.abs(h[n] - h[c]) > 1) continue;
+        const nd = d + (surf[n] === S.WATER ? 7 : surf[n] === S.PATH ? 0.4 : 1) + Math.abs(h[n] - h[c]) * 0.6 + hashT(n) * 0.8;
+        if (nd < cost[n]) { cost[n] = nd; prev[n] = c; heap.push([nd, n]); }
+      }
+    }
+    const out = []; for (let c = b; c !== -1; c = prev[c]) out.push(c); return out[out.length - 1] === a ? out : [];
+  };
+  const hashT = i => { let q = (i * 374761393) >>> 0; q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
+  const ground = SHRINES.map((t, g) => g === Z.sky ? UPDRAFT : t);
+  const trails = [...ground.map(t => [SPAWN, t]), ...[0, 1, 2, 3, 4, 5, 6].map(k => [ground[k], ground[(k + 1) % 7]])];
+  for (const [a, b] of trails) for (const i of route(a, b)) {
+    if (items[i] && !OBSTACLES[items[i].id] && !["stump", "wilt", "boulder"].includes(items[i].id)) continue;
+    delete items[i]; keep[i] = 1;
+    if (surf[i] === S.WATER) items[i] = { id: "steps" }; else if (fade[i] || ZONE[i] !== Z.meadow || Math.hypot(...xz(i).map((v, k) => v - [spx, spz][k])) > 3.4) surf[i] = S.PATH;
+  }
+  for (let i = 0; i < N * N; i++) if (keep[i] && surf[i] === S.PATH) mark(i, 1);
+  // a landmark in each biome, with a spark cache tucked behind it
+  const LANDMARK = ["oak", "arch", "toadstool", "tower", "spire", "bones", "pyramid", "arch"];
+  const near = (z, a, r) => { const c = []; for (let i = 0; i < N * N; i++) { if (!LAND[i] || ZONE[i] !== z) continue; const [x, y] = xz(i), d = Math.hypot(x - C - Math.cos(a) * r, y - C - Math.sin(a) * r); c.push([d, i]); } return c.sort((p, q) => p[0] - q[0]).map(p => p[1]); };
+  let cache = 0;
+  const addCache = i => { items[i] = { id: "cache", k: cache++ }; mark(i, 1); };
+  LANDMARK.forEach((kind, z) => {
+    const a = Math.PI / 2 + z * SECT + 0.3 * SECT, spot = z === Z.sky ? near(z, SKY_A[2], SKY_R) : near(z, a, 15 * K);
+    const t = spot.find(i => free(i, 1)); if (t == null) return;
+    const [x0, z0] = xz(t);
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const j = idx(x0 + dx, z0 + dz); h[j] = h[t]; items[j] = dx || dz ? { id: "lmpart", at: t } : { id: "landmark", kind }; }
+    mark(t, 2);
+    const back = [[0, -2], [2, 0], [0, 2], [-2, 0]].map(([dx, dz]) => idx(x0 + dx, z0 + dz)).sort((p, q) => Math.hypot(...xz(q).map(v => v - C)) - Math.hypot(...xz(p).map(v => v - C)));
+    const c = back.find(j => LAND[j] && ZONE[j] === z && !items[j] && surf[j] !== S.WATER && surf[j] !== S.LAVA); if (c != null) addCache(c);
+  });
+  // Story Stones: one at camp and one by every shrine; touch one, then travel between the ones you've found
+  const stone = (from, key) => { for (let r = 2; r <= 6; r++) { const [x0, z0] = xz(from); for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; const j = idx(x0 + dx, z0 + dz); if (inb(x0 + dx, z0 + dz) && LAND[j] && ZONE[j] === ZONE[from] && !items[j] && surf[j] !== S.WATER && surf[j] !== S.LAVA) { items[j] = { id: "storystone", key }; return; } } } };
+  stone(idx(spx + 3, spz - 2), "camp");
+  SHRINES.forEach((t, g) => stone(t, g));
+  // bounce mushrooms: pairs that fling you across rivers and up hills (and sometimes to a hidden cache)
+  for (let z = 0; z < 7; z++) for (let n = 0; n < 3; n++) {
+    let best = null;
+    for (let k = 0; k < 400; k++) {
+      const a = Math.PI / 2 + z * SECT + (rnd() - 0.5) * SECT * 0.9, r = (7 + rnd() * 14) * K;
+      const A = idx(Math.round(C + Math.cos(a) * r), Math.round(C + Math.sin(a) * r)); if (!LAND[A] || ZONE[A] !== z || !free(A, 1)) continue;
+      const b = a + (rnd() - 0.5) * 0.5, rb = r + (rnd() < 0.5 ? -1 : 1) * (6 + rnd() * 5);
+      const Bt = idx(Math.round(C + Math.cos(b) * rb), Math.round(C + Math.sin(b) * rb)); if (!LAND[Bt] || ZONE[Bt] !== z || !free(Bt, 1)) continue;
+      const [ax, az] = xz(A), [bx, bz] = xz(Bt), steps = Math.max(Math.abs(ax - bx), Math.abs(az - bz)); if (steps < 6) continue;
+      let wet = 0; for (let s = 1; s < steps; s++) { const j = idx(Math.round(ax + (bx - ax) * s / steps), Math.round(az + (bz - az) * s / steps)); if (surf[j] === S.WATER || surf[j] === S.LAVA) wet++; }
+      const score = wet * 2 + Math.abs(h[A] - h[Bt]) + rnd();
+      if (!best || score > best[0]) best = [score, A, Bt];
+    }
+    if (!best) continue;
+    const [, A, Bt] = best; items[A] = { id: "bouncer", to: Bt }; items[Bt] = { id: "bouncer", to: A }; mark(A, 2); mark(Bt, 2);
+    if (n === 0) { const [bx, bz] = xz(Bt); const c = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dz]) => idx(bx + dx, bz + dz)).find(j => LAND[j] && ZONE[j] === z && !items[j] && surf[j] !== S.WATER && surf[j] !== S.LAVA); if (c != null) addCache(c); }
+  }
+
   // the Lost Pages: three in each biome, each behind a puzzle that the last guardian’s power solves
   const taken = [...SHRINES, UPDRAFT, UPDRAFT_TOP, SPAWN];
   for (let zn = 0; zn < 8; zn++) {
@@ -163,6 +249,7 @@ export function newIsland() {
           if (inner && ((strict && ZONE[j] !== zn) || surf[j] === S.WATER || surf[j] === S.LAVA)) { ok = false; break; }
         }
         if (zn === Z.crater && Math.hypot(x - crx, z - crz) < 4.6) ok = false;
+        if (ok && zn !== Z.sky) { for (let dz = -3; dz <= 3 && ok; dz++) for (let dx = -3; dx <= 3; dx++) if (inb(x + dx, z + dz) && keep[idx(x + dx, z + dz)]) { ok = false; break; } }
         if (ok) cands.push(i);
       }
       for (let k = cands.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [cands[k], cands[j]] = [cands[j], cands[k]]; }
@@ -191,9 +278,25 @@ export function newIsland() {
       }
     });
   }
+  // raft docks: one at the top of each long, unbroken stretch of river
+  const raftRivers = [], RAFT_MIN = 14;
+  for (const run of rivers) {
+    let seg = [];
+    const done = () => { if (seg.length >= RAFT_MIN) raftRivers.push(seg); seg = []; };
+    for (const i of run) { if (surf[i] !== S.WATER) { done(); continue; } if (seg.length && cheb(seg[seg.length - 1], i) > 1) done(); seg.push(i); }
+    done();
+  }
+  const docks = [];
+  raftRivers.forEach((seg, k) => {
+    const [x0, z0] = xz(seg[0]);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const j = idx(x0 + dx, z0 + dz);
+      if (LAND[j] && !isSky(j) && !items[j] && surf[j] !== S.WATER && surf[j] !== S.LAVA && Math.abs(h[j] - h[seg[0]]) <= 1) { items[j] = { id: "dock", river: k }; docks.push(j); return; }
+    }
+  });
   return {
-    v: 2, sparks: START_SPARKS, known: ["bloom"], craftOpen: CRAFT_START,
-    surf, h, fade, items, habitats: [], residents: {}, awake: GUARDIANS.map(() => false), pages: {}, trials: {},
+    v: 2, sparks: START_SPARKS, rivers: raftRivers, known: ["bloom"], craftOpen: CRAFT_START,
+    surf, h, fade, items, habitats: [], residents: {}, awake: GUARDIANS.map(() => false), pages: {}, trials: {}, stones: {}, caches: {},
     discovered: {}, visitors: [], seen: {},
     stats: { right: 0, asked: 0, streak: 0, best: 0, built: 0, helped: 0 }, clock: 0.32, player: SPAWN, intro: false, ended: false,
   };
@@ -205,16 +308,23 @@ export function load(pid) {
   try {
     const raw = localStorage.getItem(KEY(pid)); if (!raw) return null;
     const st = unpack(JSON.parse(raw)); addChest(st.items);   // islands saved before the chest existed get one
-    return st.surf.length === N * N ? st : resize(st);
+    return addRivers(st.surf.length === N * N ? st : resize(st));
   } catch (e) { return null; }
+}
+/** Islands saved before raft rides get the rivers and their docks (the map is the same every time). */
+function addRivers(st) {
+  if (st.rivers) return st;
+  const fresh = newIsland(); st.rivers = fresh.rivers;
+  for (const [k, it] of Object.entries(fresh.items)) if (it.id === "dock" && !st.items[k]) st.items[k] = it;
+  return st;
 }
 /** An island saved on the smaller map: a fresh bigger map that keeps the player's progress.
  *  Creatures move to camp (their habitats were on the old map); woken biomes stay woken. */
 function resize(old) {
   const st = newIsland();
-  for (const k of ["sparks", "known", "craftOpen", "awake", "pages", "trials", "discovered", "seen", "stats", "clock", "intro", "ended"]) if (old[k] !== undefined) st[k] = old[k];
+  for (const k of ["sparks", "known", "craftOpen", "awake", "pages", "trials", "discovered", "seen", "stats", "clock", "intro", "ended", "stones", "caches", "fish", "fun", "outfit", "rare"]) if (old[k] !== undefined) st[k] = old[k];
   for (const [id, r] of Object.entries(old.residents || {})) st.residents[id] = r.legend ? r : { ...r, hab: null, hut: null };
-  for (const [k, it] of Object.entries(st.items)) if (it.id === "page" && st.pages[pageKey(it.z, it.n)]) delete st.items[k];
+  for (const [k, it] of Object.entries(st.items)) if ((it.id === "page" && st.pages[pageKey(it.z, it.n)]) || (it.id === "cache" && st.caches[it.k])) delete st.items[k];
   for (let i = 0; i < N * N; i++) if (LAND[i] && st.awake[ZONE[i]]) st.fade[i] = 0;
   return st;
 }
@@ -256,13 +366,16 @@ export const EXTRA_ITEMS = {
   shrine: { name: "Guardian shrine", solid: true }, lexicon: { name: "The Great Lexicon", solid: true },
   updraft: { name: "Wind stair", solid: false }, page: { name: "Lost Page", solid: false },
   chest: { name: "Friendship Chest", solid: true }, pad: { name: "Friendship pad", solid: false },
+  steps: { name: "Stepping stones", solid: false }, bouncer: { name: "Bounce mushroom", solid: false }, storystone: { name: "Story Stone", solid: true },
+  landmark: { name: "Landmark", solid: true }, lmpart: { name: "Landmark", solid: true }, cache: { name: "Spark cache", solid: false },
+  dock: { name: "Raft dock", solid: false },
 };
-const FIXED = new Set(["chest", "pad", "tent", "sparkwell", "stump", "wilt", "lighthouse", "wren", "shrine", "lexicon", "updraft", "page", ...Object.keys(OBSTACLES)]);
+const FIXED = new Set(["dock", "steps", "bouncer", "storystone", "landmark", "lmpart", "cache", "chest", "pad", "tent", "sparkwell", "stump", "wilt", "lighthouse", "wren", "shrine", "lexicon", "updraft", "page", ...Object.keys(OBSTACLES)]);
 
 export function walkable(st, i) {
   if (!isLand(st, i) || !isOpen(st, i)) return false;
   const it = st.items[i];
-  if (st.surf[i] === S.WATER || st.surf[i] === S.LAVA) return !!(it && it.id === "bridge");
+  if (st.surf[i] === S.WATER || st.surf[i] === S.LAVA) return !!(it && (it.id === "bridge" || it.id === "steps"));
   if (it && itemInfo(it.id).solid) return false;
   return true;
 }
@@ -271,8 +384,11 @@ function neighbours(st, c) {
   for (const [dx, dz] of D4) { const x = cx + dx, z = cz + dz; if (inb(x, z)) out.push(idx(x, z)); }
   const link = LINKS.get(c);
   if (link != null && st.items[UPDRAFT] && st.items[UPDRAFT].on) out.push(link);
+  const it = st.items[c]; if (it && it.id === "bouncer" && isOpen(st, it.to)) out.push(it.to);   // boing!
   return out;
 }
+/** Is the step from c to n a jump (the wind stair or a bounce mushroom), not a walk? */
+export const isJump = (st, c, n) => LINKS.get(c) === n || !!(st.items[c] && st.items[c].id === "bouncer" && st.items[c].to === n);
 
 /** Shortest walk from a to b (or to the nearest tile next to b, when b itself is blocked). */
 export function findPath(st, a, b) {
@@ -286,7 +402,7 @@ export function findPath(st, a, b) {
     const c = q[k];
     for (const n of neighbours(st, c)) {
       if (prev.has(n) || !walkable(st, n)) continue;
-      if (LINKS.get(c) !== n && Math.abs(st.h[n] - st.h[c]) > 1) continue;
+      if (!isJump(st, c, n) && Math.abs(st.h[n] - st.h[c]) > 1) continue;
       prev.set(n, c);
       if (goals.has(n)) { const path = [n]; let p = c; while (p !== -1) { path.unshift(p); p = prev.get(p); } return path; }
       q.push(n);
@@ -454,6 +570,11 @@ export const pageKey = (z, n) => z + "-" + n;
 export function pageVisible(st, i) { const it = st.items[i]; return !!(it && it.id === "page" && !st.fade[i] && !it.buried); }
 export function pagesFound(st, z) { let n = 0; for (let k = 0; k < 3; k++) if (st.pages[pageKey(z, k)]) n++; return n; }
 /** Takes the page at tile i. Returns { z, n } or null. */
+/** A hidden spark cache: the sparks go to whoever's island it is. */
+export function collectCache(st, i) {
+  const it = st.items[i]; if (!it || it.id !== "cache") return 0;
+  st.caches[it.k] = true; delete st.items[i]; st.sparks += CACHE_SPARKS; return CACHE_SPARKS;
+}
 export function collectPage(st, i) {
   const it = st.items[i]; if (!it || it.id !== "page") return null;
   st.pages[pageKey(it.z, it.n)] = true; delete st.items[i]; st.sparks += SPARKS_PER_PAGE;

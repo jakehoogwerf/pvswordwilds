@@ -38,9 +38,15 @@ No losing. A missed question shows the right answer and why, and gives no sparks
 
 ## Goal & fail state
 - Goal: the story. Keeper Wren of the Lighthouse Library asks you to bring the Great Lexicon home. Eight biomes in a ring, then the Heart: Sunny Meadow → Driftwood Beach → Whisperwood → Mirewood Swamp → Frostpeak → Ember Crater → Sunscorch Dunes → Skyreach Isles → the Heart Grove.
-- The island is 94 tiles across (1.3× the first 72-tile map). Islands saved on the old map are rebuilt on load, keeping sparks, powers, pages, guardians and creatures (who move to camp).
+- The island is 162 tiles across (2.25× the first 72-tile map: three times v3's land). Islands saved on an older map are rebuilt on load, keeping sparks, powers, pages, guardians, Story Stones, caches and creatures (who move to camp).
+- Getting about (v4):
+  - **Landscape:** rolling hills (meadow, woods, beach, dunes), seven rivers winding from the middle to the sea with little waterfalls, and dirt paths from camp to every shrine and round the ring. Walking on a path is about 1.7× faster.
+  - **Bounce mushrooms:** 3 pairs in each ring biome. Walking routes use them automatically, flinging you across rivers and up hills.
+  - **Story Stones:** one at camp and one by every shrine. Walking past one wakes it; tap any woken stone to travel to another.
+  - **Landmarks:** one per biome (Great Oak, Story Arch, Moon Toadstool, Old Watchtower, Frost Spire, Dragon's Rest, W Pyramid), each with a hidden spark cache behind it. More caches sit by one bounce mushroom in each biome (+5 ✦ each).
+  - **Speed:** only visible blocks are drawn, and blocks use one bevel segment, so the bigger map draws about 2 million triangles.
 - Biomes still asleep are dark, with a purple mist wall along their edge. A Lost Page still under grey ground or sand has a gold twinkle over it, so children know where to Bloom.
-- Each chapter: wake 40% of the biome (50% for the Heart; lower than v2's 60% so the bigger biomes take about the same number of Blooms), make 2 habitats there, have 2–3 creatures living there, and find its 3 Lost Pages. Each page is a short story passage with a reading question; most pages sit behind a puzzle that needs the previous guardian's legendary power (book bridges over water, ink through fog, a song through thorns, moonsteps up pillars, and so on).
+- Each chapter: wake 15% of the biome (20% for the Heart; lower than v2's 60% so the bigger biomes take about the same number of Blooms), make 2 habitats there, have 2–3 creatures living there, and find its 3 Lost Pages. Each page is a short story passage with a reading question; most pages sit behind a puzzle that needs the previous guardian's legendary power (book bridges over water, ink through fog, a song through thorns, moonsteps up pillars, and so on).
 - Then the **Guardian Trial**: a cinematic quiz at the shrine (8–12 questions, 5–9 right needed). Runes break on right answers; the guardian roars and the camera shakes on wrong ones. Winning wakes the guardian (a legendary resident), sends a wave of colour across the biome, flies a lap of the island, teaches a legendary power, joins the Word Book and opens the next biome. Losing costs nothing but a 10-spark retry.
 - The ninth guardian, Everwyrm, ends the story; the island stays open to keep building.
 - Fail: none. Length: about a term (9 chapters, 24 pages, 9 trials) with no daily cap.
@@ -51,6 +57,11 @@ No losing. A missed question shows the right answer and why, and gives no sparks
 - [x] 9 Guardian Trials, each teaching a legendary power (Shelf Bridge, Ink Tide, Dawnsong, Starstep, Tri-Bridge, Dig Engine, Sunburst, Wordfall, Rainbow)
 - [x] Chunky vinyl-toy creatures and guardians
 - [x] Visit a friend's island live with a 4-letter code: walk together, use your own sparks and powers on their island (the host's game checks every change), emotes, a Visitors' Book
+- [x] v5 fun: word fishing (hear a spelling word, catch its letter-fish in order; a golden word at night; Fish Log in the journal)
+- [x] v5 fun: raft rides down the six long rivers from their docks, popping bubbles of one word class (nouns, verbs, adjectives)
+- [x] v5 fun: creatures nap at night, wave when you come by, and love a pat or a snack; take one along as a companion that sniffs out caches and Lost Pages
+- [x] v5 fun: a daily surprise, the same for the whole class (from the date): meteor shower, Rainbow Day (double Spark Well), travelling merchant (rare craft plans), lost baby to walk home (joins the Word Book)
+- [x] v5 fun: wardrobe of hats and backpack colours unlocked by playing, photo mode postcards, and Keeper Wren's 1–5 star rating
 - [ ] Word Sparks from adaptive questions (the main game's bank, progress and teacher topics)
 - [ ] 8 powers taught by creature types (Bloom, Splash, Sprout, Stonework, Shape, Glow, Craft, Count)
 - [ ] 13 habitats from combinations of tiles and items; creatures visit and are befriended with questions
@@ -79,6 +90,8 @@ No losing. A missed question shows the right answer and why, and gives no sparks
 2. All powers, crafting, huts, the rest of the habitats
 3. Zones, requests, Heart Grove, polish
 4. v2: biomes ring, story and pages, guardian trials and legendary powers, vinyl creatures, island visits
+5. v5: fishing, rafts, living creatures and companions, daily surprises, dress-up and postcards (tuning in `haven/data.js`: FISH_*, WORD_CLASSES, EVENTS, HATS, BAGS, RARE_*). Test a surprise with `haven.html?event=meteor|rainbow|merchant|baby`
+6. v6: adapts to each explorer: after tricky answers (under 60% of the last 12, or the main game's history until there are 5 here) Wildhaven reads questions and pages aloud, offers three choices, lights up the Lost Page sentence with the answer, gives a 💡 next-letter hint on letter tiles, shows ghost letters with no decoy fish when fishing, needs one fewer right answer to befriend (with one more try) and in trials (with one more courage), and halves the trial retry cost. At 85%+ fishing adds decoys. The main game already picks easier or harder questions per topic. Teachers can fix the level in the journal's Island tab; the main game's "read every question aloud" setting is honoured. Tuning: `HELP` in `haven/data.js`
 
 ---
 **Who it's for / what they feel:** Pre-primary to Year 6 students in one class; calm pride in an island that is theirs.

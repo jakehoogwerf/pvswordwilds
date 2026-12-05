@@ -161,11 +161,32 @@ button.tile{cursor:pointer}
 .tabs button.on{background:var(--ink);color:#FFF3C4}
 
 /* ---------- loading and messages ---------- */
-#boot{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#FFF1DC,#F6C48F 70%,#E9A36A);text-align:center;padding:24px}
-#boot .logo{font-family:var(--display);font-weight:800;line-height:.95;color:var(--ink)}
-#boot .logo small{display:block;font-size:1rem;letter-spacing:.3em;color:#A0522D}
-#boot .logo b{display:block;font-size:clamp(3rem,11vw,6rem);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke;text-shadow:0 6px 0 var(--ink)}
-#boot p{max-width:440px;margin:14px auto;font-size:1.05rem}
+/* ---------- loading: a paper-cut island waking up on a paper sea ---------- */
+#boot{position:fixed;inset:0;z-index:50;display:grid;place-items:center;text-align:center;padding:24px;overflow:hidden;background:#1D4E89}
+#boot .sea{position:absolute;inset:0;width:100%;height:100%}
+#boot .sea path{animation:swell 7s ease-in-out infinite alternate}
+#boot .sea path:nth-child(2){animation-duration:9s;animation-delay:-3s}#boot .sea path:nth-child(3){animation-duration:6s;animation-delay:-1s}#boot .sea path:nth-child(4){animation-duration:8s;animation-delay:-5s}
+@keyframes swell{to{transform:translateX(-60px) translateY(8px)}}
+#boot .wrap{position:relative;display:grid;justify-items:center;gap:6px;max-width:520px}
+#boot .isle{width:min(330px,70vw);height:auto;overflow:visible;filter:drop-shadow(0 18px 0 rgba(10,30,70,.35));animation:float 5s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px) rotate(-1deg)}}
+#boot .wedge{fill:#B9B2C6;stroke:#FFF6E6;stroke-width:3;transition:fill .55s cubic-bezier(.3,.9,.3,1.2)}
+#boot .wedge.on{fill:var(--c)}
+#boot .ico{font-size:26px;opacity:.35;transform-box:fill-box;transform-origin:center;transition:opacity .4s,transform .5s cubic-bezier(.3,1.6,.4,1)}
+#boot .ico.on{opacity:1;transform:scale(1.25)}
+#boot .label{position:relative;margin-top:-26px;padding:6px 26px 10px;background:#E2C08F;border-radius:6px;transform:rotate(-2deg);
+  box-shadow:0 2px 0 #C9A06A,0 14px 24px -10px rgba(10,20,50,.6);background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.07) 0 2px,transparent 2px 7px)}
+#boot .label .tape{top:-11px}
+#boot .label b{display:block;font:800 clamp(2.8rem,10vw,4.6rem)/1 var(--display);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke;text-shadow:0 5px 0 var(--ink)}
+#boot .label small{display:block;margin-top:2px;font:700 .95rem var(--display);color:#5A3A1A}
+#boot .status{margin:14px 0 0;font:700 1.1rem var(--display);color:#FFF6E6;min-height:1.6em}
+#boot .tip{max-width:360px;margin:10px auto 0;padding:12px 18px 12px;font-size:.98rem;line-height:1.4;color:var(--ink);transform:rotate(1deg)}
+#boot .tip b{font-family:var(--display)}
+#boot #bootMsg{max-width:440px;margin:14px auto 0;font-size:1.05rem;color:#FFF6E6}
+#boot #bootMsg:empty{display:none}
+#boot #bootMsg b{font-family:var(--display)}
+#boot #bootMsg a{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){#boot .sea path,#boot .isle{animation:none}#boot .wedge,#boot .ico{transition:none}}
 .spin{display:inline-block;font-size:2.2rem;animation:sp 1.6s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hidden{display:none!important}
@@ -207,7 +228,7 @@ button.tile{cursor:pointer}
 #flash{position:fixed;inset:0;z-index:40;pointer-events:none;opacity:0}
 #flash.go{animation:flash 1.1s ease-out}
 @keyframes flash{0%{opacity:0}8%{opacity:1}100%{opacity:0}}
-body.cine #where,body.cine #quest,body.cine #tray,body.cine #getSparks,body.cine #topright,body.cine #hint,body.cine #markers,body.cine #subbar,body.cine #visitbar,body.cine #hostchip{opacity:0;pointer-events:none;transition:opacity .5s}
+body.cine #where,body.cine #quest,body.cine #tray,body.cine #getSparks,body.cine #topright,body.cine #hint,body.cine #markers,body.cine #subbar,body.cine #visitbar,body.cine #hostchip,body.cine #eventchip{opacity:0;pointer-events:none;transition:opacity .5s}
 body.cine::before,body.cine::after{content:"";position:fixed;left:0;right:0;height:9vh;background:#0B0716;z-index:25;animation:bars .7s ease-out}
 body.cine::before{top:0}body.cine::after{bottom:0}
 @keyframes bars{from{height:0}}
@@ -301,6 +322,78 @@ body.cine::before{top:0}body.cine::after{bottom:0}
   #toasts{top:calc(96px + var(--safe-t))}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- the fun stuff ---------- */
+#eventchip{position:fixed;left:14px;bottom:calc(22px + var(--safe-b));z-index:5;border:0;border-radius:999px;padding:7px 14px 6px;font:700 .95rem var(--display);
+  background:var(--ink);color:#FFF3C4;box-shadow:0 0 0 3px #fff,0 6px 12px -6px rgba(0,0,0,.4);transform:rotate(-1.5deg);animation:chipwob 3s ease-in-out infinite}
+#eventchip b{color:var(--gold)}
+@keyframes chipwob{50%{transform:rotate(1.5deg) translateY(-2px)}}
+/* word fishing */
+.card.fishing{width:min(620px,100%)}
+.pond{position:relative;height:250px;border-radius:50% 46% 52% 44%/40% 48% 44% 52%;overflow:hidden;margin:4px 0;
+  background:radial-gradient(ellipse at 30% 25%,#9BE3FF 0,#4DB6E8 38%,#2A7FC0 75%,#1F5E9C 100%);box-shadow:inset 0 6px 0 rgba(255,255,255,.35),inset 0 -14px 30px rgba(10,30,80,.35),0 0 0 6px #7FB548,0 0 0 11px #5E8F34}
+.pond.gold{background:radial-gradient(ellipse at 30% 25%,#5A6FD8 0,#33308F 45%,#1B1650 100%)}
+.pond .ripple{position:absolute;left:60%;top:60%;width:60px;height:24px;border:2px solid rgba(255,255,255,.55);border-radius:50%;animation:ripple 3.2s ease-out infinite;pointer-events:none}
+.pond .ripple.r2{left:20%;top:30%;animation-delay:-1.6s}
+@keyframes ripple{from{transform:scale(.3);opacity:1}to{transform:scale(2.6);opacity:0}}
+.lfish{position:absolute;left:var(--x);top:var(--y);width:74px;height:46px;border:0;padding:0 14px 0 0;border-radius:50% 40% 40% 50%/50%;
+  background:linear-gradient(180deg,#FF9F5A,#FF6B3D);color:#fff;font:800 1.7rem/46px var(--display);text-shadow:0 2px 0 rgba(120,30,0,.45);
+  box-shadow:inset 0 -6px 0 rgba(150,40,0,.25),0 6px 10px -4px rgba(10,30,80,.5);animation:swim var(--d) ease-in-out var(--dl) infinite alternate}
+.lfish::after{content:"";position:absolute;right:-16px;top:9px;border:14px solid transparent;border-left:20px solid #FF7A45;border-right:0}
+.lfish::before{content:"";position:absolute;left:10px;top:12px;width:8px;height:8px;border-radius:50%;background:#2B2140;box-shadow:0 0 0 3px #fff}
+.lfish:nth-child(3n+2){background:linear-gradient(180deg,#B48CFF,#7E57E8)}.lfish:nth-child(3n+2)::after{border-left-color:#8E66F0}
+.lfish:nth-child(3n){background:linear-gradient(180deg,#5FE0C4,#22A88E)}.lfish:nth-child(3n)::after{border-left-color:#2DB89C}
+.pond.gold .lfish{background:linear-gradient(180deg,#FFF0A0,#FFC63A 60%,#E0A100);color:#6B4200;text-shadow:none}.pond.gold .lfish::after{border-left-color:#FFC63A}
+@keyframes swim{from{transform:translate(0,0) rotate(-4deg)}to{transform:translate(var(--sw),10px) rotate(5deg)}}
+.lfish.flee{animation:flee .7s ease-out}
+@keyframes flee{30%{transform:translate(40px,-14px) rotate(25deg) scale(.85);opacity:.4}100%{transform:none;opacity:1}}
+.lfish.caught{animation:caught .5s forwards;pointer-events:none}
+@keyframes caught{50%{transform:translateY(-70px) rotate(-30deg) scale(1.2)}100%{transform:translateY(-140px) scale(.2);opacity:0}}
+.fishlog{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.fw{background:#E3F4FF;border-radius:999px;padding:6px 12px;box-shadow:0 0 0 2px #B8DDF5}
+/* raft rides: word bubbles float up */
+#raftbar{position:fixed;inset:0;z-index:8;pointer-events:none}
+.raftask{position:absolute;z-index:2;left:50%;top:calc(80px + var(--safe-t));transform:translateX(-50%) rotate(-1deg);padding:10px 22px;font:800 1.5rem var(--display);pointer-events:auto}
+.raftask b{color:#E8463A;letter-spacing:.04em}
+.bubble{position:absolute;left:var(--x);bottom:-120px;width:128px;height:128px;border-radius:50%;border:0;pointer-events:auto;font:800 1.15rem var(--display);color:#1F3B66;
+  background:radial-gradient(circle at 32% 28%,#fff 0 9%,rgba(255,255,255,.5) 10%,rgba(190,235,255,.55) 45%,rgba(120,200,255,.35) 70%,rgba(255,170,230,.5) 100%);
+  box-shadow:inset -8px -10px 20px rgba(255,255,255,.4),0 0 0 3px rgba(255,255,255,.85);animation:rise 7s linear var(--dl) infinite}
+@keyframes rise{0%{transform:translateY(0) translateX(0)}50%{transform:translateY(-55vh) translateX(18px)}100%{transform:translateY(-110vh) translateX(-10px)}}
+.bubble.pop{animation:pop .35s forwards}
+@keyframes pop{to{transform:scale(1.7);opacity:0}}
+.bubble.nope{filter:grayscale(.6);animation:rise 7s linear var(--dl) infinite,shake .4s}
+@keyframes shake{25%{margin-left:-10px}75%{margin-left:10px}}
+/* creatures */
+.care{flex-wrap:wrap}
+.care .btn small{font-size:.75rem;opacity:.75}
+/* wardrobe and postcards */
+.card.wardrobecard{width:min(640px,100%)}
+.card.wardrobecard h3{font-family:var(--display);margin:12px 0 0}
+.grid.wardrobe{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.grid.wardrobe .tile{text-align:center}
+.tile.on{box-shadow:0 0 0 4px var(--gold),0 6px 0 var(--gold-d)}
+.tile.owned{opacity:.7}
+.swatches{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+.sw{width:54px;height:54px;border-radius:16px;border:0;background:var(--c);box-shadow:inset 0 -6px 0 rgba(0,0,0,.2),0 0 0 3px #fff,0 4px 10px -4px rgba(0,0,0,.4);font-size:1.1rem}
+.sw.on{box-shadow:inset 0 -6px 0 rgba(0,0,0,.2),0 0 0 4px #fff,0 0 0 8px var(--ink)}
+.sw:disabled{filter:saturate(.2) brightness(1.2);cursor:not-allowed}
+.wrenrate{display:flex;gap:14px;align-items:center;margin-top:16px;padding:12px;border-radius:14px;background:#FFF0C9;box-shadow:0 0 0 3px #F2D58A}
+.wrenrate .art{width:84px;flex:none}.wrenrate .art svg{width:100%;height:auto}
+.wrenrate .stars{font-size:2rem;color:var(--gold);letter-spacing:2px;text-shadow:0 2px 0 var(--gold-d);margin-top:4px}
+.wrenrate .stars i{font-style:normal;color:#E3D3B8;text-shadow:none}
+.wrenrate .say{margin:2px 0 0}
+img.postcard{width:100%;border-radius:6px;box-shadow:0 10px 24px -8px rgba(60,30,10,.5);transform:rotate(1deg)}
+#photobar{position:fixed;left:50%;bottom:calc(20px + var(--safe-b));transform:translateX(-50%);z-index:9;display:flex;gap:10px;align-items:center;padding:10px 12px 10px 18px;
+  border-radius:16px;background:rgba(43,33,64,.85);color:#FFF3C4;font-weight:700;box-shadow:0 0 0 3px #fff}
+#photobar .btn.ghost{background:#fff;color:var(--ink);box-shadow:0 4px 0 #ccc}
+body.photo #where,body.photo #quest,body.photo #tray,body.photo #getSparks,body.photo #topright,body.photo #hint,body.photo #markers,body.photo #subbar,body.photo #visitbar,body.photo #hostchip,body.photo #eventchip,body.photo #toasts{opacity:0;pointer-events:none;transition:opacity .4s}
+@media (max-width:640px){ #eventchip{top:auto;bottom:calc(150px + var(--safe-b))} .bubble{width:104px;height:104px;font-size:1rem} #photobar span{display:none} }
+
+/* adapting to each explorer */
+.slot.ghost:empty::before{content:attr(data-g);color:rgba(43,33,64,.22)}
+mark.clue{background:linear-gradient(transparent 15%,#FFE36B 15% 90%,transparent 90%);color:inherit;padding:0 2px;border-radius:3px;animation:cluein .6s ease-out}
+@keyframes cluein{from{background-size:0 100%}to{background-size:100% 100%}}
+.ltr.glow{box-shadow:0 0 0 4px var(--gold),0 0 16px var(--gold)}
 </style>
 </head>
 <body>
@@ -315,6 +408,7 @@ body.cine::before{top:0}body.cine::after{bottom:0}
 <div id="topright" hidden>
   <div id="sparks" aria-live="polite"><span class="gem">✦</span><span id="sparkN">0</span></div>
   <button class="round" id="btnVisit" aria-label="Island visits" title="Visit friends">👥</button>
+  <button class="round" id="btnWardrobe" aria-label="Wardrobe and postcards" title="Dress up and take a postcard">👒</button>
   <button class="round" id="btnJournal" aria-label="Island journal" title="Island journal">📖</button>
   <button class="round" id="btnSound" aria-label="Sound on or off" title="Sound">🔊</button>
   <button class="round" id="btnBack" aria-label="Back to Word Wilds" title="Back to Word Wilds">🏫</button>
@@ -322,6 +416,7 @@ body.cine::before{top:0}body.cine::after{bottom:0}
 
 <button id="quest" class="paper" hidden aria-label="This chapter’s goals. Tap to talk to Keeper Wren."></button>
 <button id="hostchip" hidden></button>
+<button id="eventchip" hidden aria-label="Today’s island surprise"></button>
 <div id="visitbar" hidden></div>
 <div id="markers"></div>
 <div id="hint" class="paper" aria-live="polite"></div>
@@ -333,11 +428,55 @@ body.cine::before{top:0}body.cine::after{bottom:0}
 <div id="flash"></div>
 
 <div id="boot">
-  <div>
-    <div class="logo"><small>WORD WILDS 4</small><b>Wildhaven</b><small class="sub">The Lost Lexicon</small></div>
-    <p id="bootMsg"><span class="spin">✦</span><br>Waking up the island…</p>
+  <svg class="sea" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path fill="#245E9E" d="M-100 260 Q 50 220 200 260 T 500 260 T 800 260 T 1100 260 T 1400 260 V 900 H -100Z"/>
+    <path fill="#2E77B8" d="M-100 400 Q 60 360 220 400 T 540 400 T 860 400 T 1180 400 T 1500 400 V 900 H -100Z"/>
+    <path fill="#3F95CF" d="M-100 540 Q 70 500 240 540 T 580 540 T 920 540 T 1260 540 T 1600 540 V 900 H -100Z"/>
+    <path fill="#62B7E2" d="M-100 680 Q 80 640 260 680 T 620 680 T 980 680 T 1340 680 T 1700 680 V 900 H -100Z"/>
+  </svg>
+  <div class="wrap">
+    <svg class="isle" viewBox="-170 -170 340 360" aria-hidden="true"></svg>
+    <div class="label"><span class="tape"></span><b>Wildhaven</b><small>Word Wilds 4: The Lost Lexicon</small></div>
+    <p class="status" aria-live="polite">Waking up the island…</p>
+    <p class="tip paper"></p>
+    <p id="bootMsg"></p>
   </div>
 </div>
+<script>
+// The loading screen: the island's biomes wake one by one, and tips change while Wildhaven loads.
+(() => {
+  const B = [["Sunny Meadow", "🌼", "#8CD35F"], ["Driftwood Beach", "🐚", "#F4D899"], ["Whisperwood", "🌲", "#3F9A55"], ["Murkmire", "🐸", "#6E8F43"],
+    ["Frostfall Peaks", "🏔️", "#DDEBF7"], ["Ember Crater", "🌋", "#E8604C"], ["Mirage Dunes", "🏜️", "#F0B86A"], ["Skyreach Isles", "☁️", "#B9E8F7"]];
+  const svg = document.querySelector("#boot .isle"), R = 150, r0 = 54, ns = "http://www.w3.org/2000/svg";
+  const edge = a => R + Math.sin(a * 5) * 6 + Math.sin(a * 11 + 1) * 3;   // a wobbly coastline
+  const pt = (a, rr) => `${(Math.cos(a) * rr).toFixed(1)} ${(Math.sin(a) * rr).toFixed(1)}`;
+  const coast = []; for (let k = 0; k <= 96; k++) { const a = k / 96 * Math.PI * 2; coast.push(pt(a, edge(a))); }
+  let html = `<defs><clipPath id="coast"><path d="M${coast.join(" L")}Z"/></clipPath></defs>
+    <path d="M${coast.join(" L")}Z" fill="#875D3C" transform="translate(0 22)"/><path d="M${coast.join(" L")}Z" fill="#A0714B" transform="translate(0 11)"/><g clip-path="url(#coast)">`;
+  B.forEach(([, , c], k) => { const a0 = Math.PI / 2 + (k - 0.5) * Math.PI / 4, a1 = a0 + Math.PI / 4;
+    html += `<path class="wedge" style="--c:${c}" d="M${pt(a0, r0)} L${pt(a0, R + 20)} A${R + 20} ${R + 20} 0 0 1 ${pt(a1, R + 20)} L${pt(a1, r0)} A${r0} ${r0} 0 0 0 ${pt(a0, r0)}Z"/>`; });
+  html += `</g><circle class="wedge" style="--c:#FFD86B" r="${r0}"/>`;
+  B.forEach(([, i], k) => { const a = Math.PI / 2 + k * Math.PI / 4; html += `<text class="ico" x="${(Math.cos(a) * 104).toFixed(1)}" y="${(Math.sin(a) * 104 + 9).toFixed(1)}" text-anchor="middle">${i}</text>`; });
+  html += `<text class="ico" x="0" y="11" text-anchor="middle">💛</text>`;
+  svg.innerHTML = html;
+  const wedges = [...svg.querySelectorAll(".wedge")], icons = [...svg.querySelectorAll(".ico")], names = [...B.map(b => b[0]), "Heart Grove"];
+  const status = document.querySelector("#boot .status"), tip = document.querySelector("#boot .tip");
+  const TIPS = ["<b>Tip:</b> tap any water with 👣 Walk to go fishing for letter-fish.", "<b>Tip:</b> a bounce mushroom flings you across rivers. Boing!",
+    "<b>Tip:</b> wake a Story Stone and you can travel back to it any time.", "<b>Tip:</b> creatures love a pat. Tap one at home to say hello.",
+    "<b>Tip:</b> stuck for sparks? The ✦ Spark Well always has questions for you.", "<b>Tip:</b> dress up with the 👒 button, then take a postcard of your island."];
+  let t = Math.floor(Math.random() * TIPS.length); const nextTip = () => { tip.innerHTML = TIPS[t++ % TIPS.length]; }; nextTip();
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still) { wedges.forEach(w => w.classList.add("on")); icons.forEach(i => i.classList.add("on")); return; }
+  let k = 0;
+  const wake = setInterval(() => {
+    if (!document.getElementById("boot")) { clearInterval(wake); return; }
+    if (document.getElementById("bootMsg").textContent) { status.textContent = ""; tip.hidden = true; clearInterval(wake); return; }   // a message replaced the loading
+    if (k < 9) { wedges[k].classList.add("on"); icons[k].classList.add("on"); status.textContent = `Waking up ${names[k]}…`; }
+    else if (k > 11) { wedges.forEach(w => w.classList.remove("on")); icons.forEach(i => i.classList.remove("on")); k = -1; nextTip(); }
+    k++;
+  }, 420);
+})();
+</script>
 
 <script src="online-config.js"></script>
 <script type="module" src="haven/main.js"></script>

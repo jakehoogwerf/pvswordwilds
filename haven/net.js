@@ -42,15 +42,15 @@ export async function joinIsland(code, me, { onMsg, onPeers }, cfg) {
     if (!useLocal()) throw new Error("offline");
     // ----- one computer, several tabs -----
     const bc = new BroadcastChannel(room), seen = new Map();
-    const peers = () => [...seen.values()].filter(p => Date.now() - p.t < 6000).map(p => p.info);
+    const peers = () => [...seen.values()].filter(p => Date.now() - p.t < 15000).map(p => p.info);
     const beat = () => bc.postMessage({ hb: { ...me, t: Date.now() } });
     bc.onmessage = e => {
       const d = e.data || {};
-      if (d.hb) { const isNew = !seen.has(d.hb.pid) || Date.now() - seen.get(d.hb.pid).t > 6000; seen.set(d.hb.pid, { t: Date.now(), info: d.hb }); if (isNew && d.hb.pid !== me.pid) { beat(); onPeers(peers()); } return; }
+      if (d.hb) { const isNew = !seen.has(d.hb.pid) || Date.now() - seen.get(d.hb.pid).t > 15000; seen.set(d.hb.pid, { t: Date.now(), info: d.hb }); if (isNew && d.hb.pid !== me.pid) { beat(); onPeers(peers()); } return; }
       if (d.bye) { seen.delete(d.bye); onPeers(peers()); return; }
       if (forMe(d.m)) onMsg(d.m);
     };
-    const hb = setInterval(() => { beat(); const before = seen.size; for (const [k, p] of seen) if (Date.now() - p.t > 6000) seen.delete(k); if (seen.size !== before) onPeers(peers()); }, 1500);
+    const hb = setInterval(() => { beat(); const before = seen.size; for (const [k, p] of seen) if (Date.now() - p.t > 15000) seen.delete(k); if (seen.size !== before) onPeers(peers()); }, 1500);
     beat();
     return {
       send(type, data = {}, to) { bc.postMessage({ m: wrap(type, data, to) }); },
