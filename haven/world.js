@@ -26,6 +26,7 @@ const SIDES = [["#A0714B", "#875D3C"], ["#D9B77A", "#C9A468"], ["#7E5A3A", "#6B4
 export const FLOWER_COLS = ["#FF6FA8", "#FFD23F", "#A77BFF", "#FF8C42", "#FFFFFF"];
 const HUT_COLS = ["#E8604C", "#3F6FD8", "#3FA34F", "#F2A93B"];
 const CRYSTAL_COLS = ["#2EC4B6", "#9B5DE5", "#F15BB5", "#FEE440"];
+const NO_SHADOW = new Set(["wilt", "thorns", "bramble", "flowers", "stump", "fogbank", "dunepile", "stormcloud"]);   // tiny or misty: real shadows cost more than they show
 const RAINBOW = ["#FF4D4D", "#FF9F1C", "#FFE14D", "#4CD964", "#36B5FF", "#5B6CFF", "#B45BFF"];
 
 export class World {
@@ -90,7 +91,7 @@ export class World {
   buildLights() {
     this.hemi = new THREE.HemisphereLight("#FFF6E5", "#7C6A9E", 1.25); this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight("#FFE2B8", 2.4);
-    this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.castShadow = true; const touch = window.matchMedia && matchMedia("(pointer: coarse)").matches; this.sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048);
     Object.assign(this.sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 160 });
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.03;
     this.scene.add(this.sun, this.sun.target);
@@ -135,7 +136,7 @@ export class World {
   // ---------- the tiles ----------
   buildTiles() {
     const cap = N * N * (MAX_H + 1);
-    this.tiles = new THREE.InstancedMesh(new RoundedBoxGeometry(1.0, L, 1.0, 1, 0.045), new THREE.MeshStandardMaterial({ roughness: 0.86, metalness: 0 }), cap);
+    this.tiles = new THREE.InstancedMesh(this.paperBlock(1.0, L, 0.06), new THREE.MeshStandardMaterial({ map: this.paperGrain(), roughness: 0.86, metalness: 0 }), cap);
     this.tiles.castShadow = true; this.tiles.receiveShadow = true;
     this.instTile = new Int32Array(cap);
     this.scene.add(this.tiles);
@@ -153,7 +154,47 @@ export class World {
     // under the sky isles: hanging rock
     this.under = new THREE.InstancedMesh(new THREE.ConeGeometry(0.72, 1, 5), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), N * N);
     this.under.castShadow = true; this.scene.add(this.under);
+    this.buildTufts();
     this.rebuildTiles();
+  }
+  /** A block with cut, flat-shaded edges: catches the light like folded card. */
+  paperBlock(w, h, c) {
+    const sh = new THREE.Shape(), a = w / 2 - c; sh.moveTo(-a, -a); sh.lineTo(a, -a); sh.lineTo(a, a); sh.lineTo(-a, a); sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth: h - 2 * c, bevelEnabled: true, bevelThickness: c, bevelSize: c, bevelSegments: 1 });
+    g.rotateX(-Math.PI / 2); g.center(); return g;
+  }
+  /** Soft paper fibres: one small shared texture; each tile's own colour tints it. */
+  paperGrain() {
+    const t = this.canvasTex(128, 128, (g) => {
+      g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, 128, 128);
+      for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(70,50,30,${0.02 + hash(k, 31) * 0.05})`; g.fillRect(hash(k, 32) * 128, hash(k, 33) * 128, 1 + hash(k, 34) * 2, 1); }
+      g.strokeStyle = "rgba(90,70,40,.06)"; g.lineWidth = 1;
+      for (let k = 0; k < 40; k++) { const x = hash(k, 35) * 128, y = hash(k, 36) * 128, an = hash(k, 37) * 6.28, l = 4 + hash(k, 38) * 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); g.stroke(); }
+      const e = g.createLinearGradient(0, 0, 0, 128); e.addColorStop(0, "rgba(255,255,255,.18)"); e.addColorStop(0.08, "rgba(255,255,255,0)"); e.addColorStop(0.92, "rgba(0,0,0,0)"); e.addColorStop(1, "rgba(60,40,20,.08)"); g.fillStyle = e; g.fillRect(0, 0, 128, 128);
+    }, "paper");
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.offset.set(0.5, 0.5); t.anisotropy = 4; return t;
+  }
+  /** Grass tufts on awake meadow tiles: one instanced draw, swaying in the wind, no shadows. */
+  buildTufts() {
+    const pos = [], nor = [];
+    for (let b = 0; b < 5; b++) {
+      const an = b / 5 * Math.PI * 2 + 0.4, r = 0.05 + (b % 2) * 0.03, hgt = 0.16 + (b % 3) * 0.05, cx = Math.cos(an) * r, cz = Math.sin(an) * r, px = -Math.sin(an) * 0.035, pz = Math.cos(an) * 0.035, lean = 0.05;
+      const a0 = [cx - px, 0, cz - pz], a1 = [cx + px, 0, cz + pz], tip = [cx * 1.8 + Math.cos(an) * lean, hgt, cz * 1.8 + Math.sin(an) * lean];
+      pos.push(...a0, ...a1, ...tip, ...a1, ...a0, ...tip);   // both faces, so neither side turns dark
+      for (let v = 0; v < 6; v++) nor.push(0, 1, 0);   // lit from above, like a soft lawn
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    const m = new THREE.MeshStandardMaterial({ roughness: 1 });
+    this.windT = { value: 0 };
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uWind = this.windT;
+      sh.vertexShader = "uniform float uWind;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        vec4 tuftAt = instanceMatrix * vec4(0., 0., 0., 1.);
+        float sway = sin(uWind * 1.7 + tuftAt.x * 0.6 + tuftAt.z * 0.45) * 0.045 * transformed.y / 0.2;
+        transformed.x += sway; transformed.z += sway * 0.5;`);
+    };
+    this.tufts = new THREE.InstancedMesh(g, m, N * N * 2); this.tufts.receiveShadow = true; this.tufts.count = 0;
+    this.scene.add(this.tufts);
   }
   surfColour(i) {
     const st = this.st, s = st.surf[i], z = ZONE[i], zone = ZONES[z], v = hash(i);
@@ -169,7 +210,7 @@ export class World {
   }
   rebuildTiles() {
     const st = this.st, m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-    let n = 0, w = 0, lv = 0, u = 0; const now = performance.now();
+    let n = 0, w = 0, lv = 0, u = 0, tu = 0; const now = performance.now(), tq = new THREE.Quaternion(), yAx = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < N * N; i++) {
       if (!LAND[i] || st.surf[i] === S.SEA) continue;
       const [x, z] = W(i), h = st.h[i], s = st.surf[i], lift = this.lift(i), zn = ZONE[i];
@@ -189,6 +230,14 @@ export class World {
         if (!top && st.fade[i]) col.lerp(C("#8E8792"), 0.55);
         if (!top && !isOpen(st, i)) col.lerp(C("#5A5270"), 0.5).multiplyScalar(0.75);
         this.tiles.setColorAt(n, col); this.instTile[n] = i; n++;
+        if (top && s === S.GRASS && !lift && !st.fade[i] && !st.items[i] && isOpen(st, i) && hash(i, 21) < 0.5) {
+          const yTop = y + L * sy / 2, tc = col.clone().offsetHSL(0.02, 0.14, -0.07);
+          for (let t = 0, nt = hash(i, 22) < 0.45 ? 2 : 1; t < nt; t++) {
+            const ts = 0.8 + hash(i, 23 + t) * 0.6; tq.setFromAxisAngle(yAx, hash(i, 25 + t) * 6.28);
+            p.set(x + (hash(i, 27 + t) - 0.5) * 0.7, yTop, z + (hash(i, 29 + t) - 0.5) * 0.7); sc.set(ts, ts, ts);
+            this.tufts.setMatrixAt(tu, m.compose(p, tq, sc)); this.tufts.setColorAt(tu, tc); tu++;
+          }
+        }
       }
       if (s === S.WATER) {
         p.set(x, h * L - 0.12 + lift, z); sc.set(1, 1, 1); m.compose(p, q, sc); this.water.setMatrixAt(w, m);
@@ -200,7 +249,7 @@ export class World {
         sc.set(1, len, 1); m.compose(p, q, sc); this.under.setMatrixAt(u, m); this.under.setColorAt(u, C(hash(i, 2) < 0.5 ? "#B7A9C6" : "#9E90B0")); u++; q.identity();
       }
     }
-    for (const [mesh, count] of [[this.tiles, n], [this.water, w], [this.lava, lv], [this.under, u]]) {
+    for (const [mesh, count] of [[this.tiles, n], [this.water, w], [this.lava, lv], [this.under, u], [this.tufts, tu]]) {
       mesh.count = count; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.computeBoundingSphere();
     }
     this.tilesDirty = this.anims.size > 0;
@@ -221,19 +270,19 @@ export class World {
     for (let z = 1; z < ZONES.length; z++) {
       const grp = new THREE.Group(); grp.userData.zone = z; grp.userData.mat = m.clone();
       const tiles = []; for (let i = 0; i < N * N; i++) if (LAND[i] && ZONE[i] === z) tiles.push(i);
-      const count = Math.min(36, Math.round((z === Z.heart ? 8 : 16) * K * K));   // capped: each puff is four meshes
+      const count = Math.min(36, Math.round((z === Z.heart ? 8 : 16) * K * K));
+      // every ball of every puff in the zone is one instance: one draw call a zone (was four meshes a puff)
+      const inst = new THREE.InstancedMesh(g, grp.userData.mat, count * 4), balls = [], mm = new THREE.Matrix4(), q = new THREE.Quaternion();
       for (let k = 0; k < count; k++) {
         const i = tiles[Math.floor(hash(k, z * 7) * tiles.length)]; const [x, wz] = W(i);
-        const puff = new THREE.Group();
+        const py = (z === Z.sky ? SKY_Y + 1.5 : 5.2) + hash(k, z) * 1.8, phase = hash(k, z + 3) * 6;
         for (let b = 0; b < 4; b++) {
-          const s = 0.9 + hash(k, b + z * 11) * 1.0;
-          const o = new THREE.Mesh(g, grp.userData.mat);
-          o.scale.set(s * 1.15, s * 0.62, s * 0.95); o.position.set((b - 1.5) * 0.85, hash(k, b) * 0.35, hash(b, k) - 0.5);
-          puff.add(o);
+          const sc = 0.9 + hash(k, b + z * 11) * 1.0;
+          const ball = { p: new THREE.Vector3(x + (b - 1.5) * 0.85, py + hash(k, b) * 0.35, wz + hash(b, k) - 0.5), s: new THREE.Vector3(sc * 1.15, sc * 0.62, sc * 0.95), phase };
+          inst.setMatrixAt(balls.length, mm.compose(ball.p, q, ball.s)); balls.push(ball);
         }
-        puff.position.set(x, (z === Z.sky ? SKY_Y + 1.5 : 5.2) + hash(k, z) * 1.8, wz); puff.userData.phase = hash(k, z + 3) * 6;
-        grp.add(puff);
       }
+      inst.computeBoundingSphere(); grp.add(inst); grp.userData.inst = inst; grp.userData.balls = balls;
       grp.visible = !zoneOpen(this.st, z);
       this.scene.add(grp); this.clouds.push(grp);
     }
@@ -336,6 +385,7 @@ export class World {
     o.rotation.y = (it.r || 0) * Math.PI / 2;
     o.traverse(c => { c.userData.tile = i; });
     o.userData.born = performance.now(); o.userData.kind = it.id;
+    if (NO_SHADOW.has(it.id)) o.traverse(c => { c.castShadow = false; });
     this.scene.add(o); this.itemObjs.set(i, o);
     if (it.id === "shrine" || it.id === "lexicon") this.dressShrine(o, it.g);
   }
@@ -1175,6 +1225,7 @@ export class World {
     this.timer.update(t); const dt = Math.min(this.timer.getDelta(), 0.1), el = this.timer.getElapsed(), st = this.st, now = performance.now();
     // day and night
     st.clock = (st.clock + dt / 480) % 1;
+    if (this.windT) this.windT.value = el;
     const sunA = (st.clock - 0.25) * Math.PI * 2, sunH = Math.sin(sunA);
     const day = smooth(-0.12, 0.3, sunH), dusk = smooth(0.35, 0, Math.abs(sunH)) * 0.9;
     this.tint.amt += (this.tint.want - this.tint.amt) * Math.min(1, dt * 2.2);
@@ -1219,10 +1270,12 @@ export class World {
     // clouds drift, and leave when a zone opens
     for (const grp of this.clouds) {
       if (!grp.visible) continue;
-      grp.children.forEach(p => { p.position.y += Math.sin(el * 0.5 + p.userData.phase) * 0.002; });
+      { const u = grp.userData, mm = this._cm || (this._cm = new THREE.Matrix4()), v = this._cv || (this._cv = new THREE.Vector3()), q = this._cq || (this._cq = new THREE.Quaternion());
+        u.balls.forEach((b, k) => { v.copy(b.p); v.y -= Math.cos(el * 0.5 + b.phase) * 0.24; u.inst.setMatrixAt(k, mm.compose(v, q, b.s)); });
+        u.inst.instanceMatrix.needsUpdate = true; }
       if (grp.userData.leaving) {
         const k = (now - grp.userData.leaving) / 2400;
-        grp.children.forEach(p => { p.position.y += dt * 3; }); grp.userData.mat.opacity = Math.max(0, 0.95 * (1 - k));
+        grp.position.y += dt * 3; grp.userData.mat.opacity = Math.max(0, 0.95 * (1 - k));
         if (k >= 1) grp.visible = false;
       }
     }
@@ -1263,6 +1316,8 @@ export class World {
     if (now < this.shakeT) { const k = (this.shakeT - now) / 500 * (this.shakeAmt || 0.25); this.camera.position.x += (Math.random() - 0.5) * k; this.camera.position.y += (Math.random() - 0.5) * k; }
     this.sun.target.position.copy(this.controls.target); this.sun.position.add(this.controls.target);
     this.r.render(this.scene, this.camera);
+    // renderer counts for the graphics checks (threejs-qa-release inspector reads this)
+    const ri = this.r.info; window.__THREE_GAME_DIAGNOSTICS__ = { renderer: { calls: ri.render.calls, triangles: ri.render.triangles, geometries: ri.memory.geometries, textures: ri.memory.textures } };
     return dt;
   }
   stepGuardian(o, dt, el, now) {
