@@ -1011,7 +1011,8 @@ export class World {
   /** The wizard explorer in this player's colour: robe and hat take their colour, the gold belt takes the bag colour. */
   wizard(col) {
     const p = new THREE.Group(), hat = new THREE.Group(), src = HERO.clone(true), dark = C(col).offsetHSL(0, 0, -0.14);
-    let brim = null, belt = null;
+    let brim = null, belt = null; const anim = {};
+    hat.position.y = 0.75;   // the hat's pivot is the brim (HAT_Z in assets/models/CH_Wizard), so it sways from the head
     for (const o of [...src.children]) {
       if (!o.isMesh) continue;
       const role = (o.material.name || "").replace("MAT_Wizard_", "");
@@ -1019,11 +1020,23 @@ export class World {
       o.castShadow = !/Eye|Shine|Blush|Mouth/.test(o.name); o.receiveShadow = true;
       if (/HatBrim/.test(o.name)) brim = o;
       if (/Belt/.test(o.name)) belt = o;
-      (/HatCone|HatBand|HatDot/.test(o.name) ? hat : p).add(o);
+      const m = /(Hand|Boot)(L|R)$/.exec(o.name); if (m) anim[m[1].toLowerCase() + m[2]] = { o, base: o.position.clone() };
+      if (/HatCone|HatBand|HatDot/.test(o.name)) { o.position.y -= 0.75; hat.add(o); } else p.add(o);
     }
     p.add(hat);
-    p.parts = { hat, brim: brim || hat, bag: belt || hat, col, hatDrop: -0.17 };   // wardrobe hats sit lower: the wizard's head is lower
+    p.parts = { hat, brim: brim || hat, bag: belt || hat, col, hatDrop: -0.17, anim };   // wardrobe hats sit lower: the wizard's head is lower
     return p;
+  }
+  /** The wizard's parts move about their pivots (rigid parts, so no rig): hands swing and boots step while walking, the hat flops. */
+  animateWizard(p, el, walking) {
+    const A = p.parts && p.parts.anim; if (!A || !A.handL) return;
+    const w = (p.userData.walkMix || 0) + ((walking ? 1 : 0) - (p.userData.walkMix || 0)) * 0.15; p.userData.walkMix = w;   // ease between idle and walk
+    const ph = el * 11, sw = Math.sin(ph), br = Math.sin(el * 2.2) * 0.006;
+    for (const [k, s] of [["L", 1], ["R", -1]]) {
+      const h = A["hand" + k]; h.o.position.set(h.base.x, h.base.y + br * (1 - w) + Math.abs(sw) * 0.012 * w, h.base.z + s * sw * 0.07 * w);
+      const b = A["boot" + k]; b.o.position.set(b.base.x, b.base.y + Math.max(0, -s * sw) * 0.04 * w, b.base.z - s * sw * 0.035 * w);
+    }
+    const hat = p.parts.hat; hat.rotation.set(-0.1 * w + Math.sin(ph * 2) * 0.03 * w, 0, Math.sin(el * 1.4) * 0.05 * (1 - w) + sw * 0.05 * w);
   }
   /** Dress-up: swaps the explorer's hat and bag colour. outfit = { hat, bag } (ids from HATS, colours from BAGS). */
   setOutfit(outfit = {}, o = this.player) {
@@ -1419,6 +1432,7 @@ export class World {
     } else {
       p.position.copy(this.worldOf(u.at)); p.position.y += Math.abs(Math.sin(el * 2)) * 0.015;
     }
+    this.animateWizard(p, el, u.path.length > 0 && !this.riding);
     if (p.userData.emoteObj && performance.now() - p.userData.emoteT > 2500) { p.remove(p.userData.emoteObj); p.userData.emoteObj = null; }
     if (this.riding) { if (this.buddy) this.buddy.position.copy(p.position).add(new THREE.Vector3(0.25, -0.1, -0.2)); if (this.baby) this.baby.position.copy(p.position).add(new THREE.Vector3(-0.25, -0.1, 0.2)); return; }
     const follow = (b, side, back) => {
