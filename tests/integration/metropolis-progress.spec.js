@@ -1,0 +1,58 @@
+const {test,expect}=require('@playwright/test');
+test('Bank ledger, purchases, reversible fusion and school mentor',async({page:p})=>{
+  await p.route('https://**',r=>r.abort());
+  await p.goto(require('node:url').pathToFileURL(require('node:path').resolve(__dirname,'../../index.html')).href);
+  const report=await p.evaluate(async()=>{
+    save=newSave();save.coins=76;
+    save.chapters={u6:true};save.team.letterpup={exp:expForLv(100),shiny:true,n:1,xp:15};
+    const original=JSON.stringify(save.team);
+    enterMetro();
+    const el=()=>document.querySelector('#metro');
+    function click(label){
+      const b=[...el().querySelectorAll('button')].find(b=>b.innerText.includes(label));
+      if(!b)throw Error(label+' missing from '+el().innerText);
+      b.click();
+    }
+    click('Pennypig');click('WildPhone');click('WildBank');
+    el().querySelector('input').value='12.50';click('Deposit');
+    const m=save.metro;
+    click('Receipts');
+    if(!el().innerText.includes('Into savings'))throw Error('Missing receipt');
+    click('WildPhone');click('Property');click('Small house');click('Set savings goal');
+    if(!el().querySelector('progress'))throw Error('Missing savings goal');
+    m.cash=100000;
+    click('Visit shop');click('Small house');click('Buy Small house');
+    if(m.house!==1||m.cash!==50000||m.goal)throw Error('Incorrect purchase');
+    click('🪑');el().querySelector('.room button').click();
+    if(m.furniture['1-0']!=='🪑')throw Error('Room tile');
+    click('Wardrobe');click('Hat shop');click('👒');click('Buy 👒');
+    if(m.outfit!==1||m.cash!==49000||m.assets!==51000)throw Error('Hat');
+    click('City');click('Field guide');click('Team');
+    click('City Lv');click('Ascend');
+    if(JSON.stringify(save.team)!==original||m.training.letterpup!==1)throw Error('Legacy ascension');
+    m.pets[9]={lv:100,v:4};m.pets[10]={lv:18,v:2};m.lead=9;
+    const before=JSON.stringify(m.pets);
+    click('City');click('Lab');click('Tuskarat');
+    if(!m.fusion||m.cash!==48500)throw Error('Secret recipe');
+    click('Separate');
+    if(m.fusion||JSON.stringify(m.pets)!==before)throw Error('Fusion lost data');
+    click('City');click('Travel');click('Profit Tower');
+    if(!el().innerText.includes('eight'))throw Error('Tower open early');
+    click('City');click('Money practice');click('Count money');
+    click('Check');click('Check');click('Check');
+    if(!el().innerText.includes('Let’s work it out'))throw Error('Missing hint');
+    return [m.discoveries.length,m.bank,save.coins,m.assets];
+  });
+  expect(report).toEqual([1,1250,76,51000]);
+});
+test('Partial records recover without changing zero balances',async({page:p})=>{
+  await p.route('https://**',r=>r.abort());
+  await p.goto(require('node:url').pathToFileURL(require('node:path').resolve(__dirname,'../../index.html')).href);
+  expect(await p.evaluate(()=>{
+    save=newSave();save.chapters={u6:true};
+    save.metro={cash:0,bank:1525,pets:{'9':{lv:30,v:3}},lead:999,stars:{9:999999},district:-1,chapter:20};
+    enterMetro();
+    document.querySelector('#metro').querySelectorAll('button').forEach(b=>{if(b.innerText==='Certificate')b.click()});
+    return [save.metro.cash,save.metro.bank,save.metro.lead,save.metro.district,Boolean(document.querySelector('#metro .award svg'))];
+  })).toEqual([0,1525,9,0,true]);
+});
