@@ -175,7 +175,7 @@ function enterMetro() {
     const family=id=>id<9?Math.floor(id/3):Math.min(9,Math.floor((id-9)/10));
     const f=family(i),g=family(b);
     const v=Math.max(m.pets[i]?.v||0,m.pets[b]?.v||0);
-    const stars=Math.max(m.stars[i]||0,m.stars[b]||0);
+    const stars=Math.min(5,Math.max(m.stars[i]||0,m.stars[b]||0));
     const hue=id=>id<9?[345,156,203][family(id)]+(id%3)*12:(id*137+47)%360;
     const ink='#171935',cream='#fff4c8',gold='#ffcd45';
     const primary=[`hsl(${hue(i)},76%,65%)`,'#8ff7fc',gold,'#fa94d2','#514477','#28347c'][v];
@@ -185,6 +185,15 @@ function enterMetro() {
     const round=(x,y,r,fill,stroke='none',w=2)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
     const gem=(x,y,z,colour)=>`<path transform="translate(${x} ${y}) scale(${z})" d="M0-9 3-2 8 0 3 2 0 9-3 2-8 0-3-2Z" fill="${colour}"/>`;
     const crown=path('M34 22 29 7 42 14 50 3 58 14 71 7 66 22Z',gold)+gem(50,15,.52,'#f86a5e');
+    if(i===111&&!fused){
+      const feather=path('M39 45Q20 43 3 11Q2 39 12 43L4 40Q8 56 20 58L11 58Q20 69 42 61Z',gold)+path('M14 31L31 48 15 44 33 55','none',1.5);
+      return '<svg class="pet v'+v+'" viewBox="0 0 100 90" stroke-linejoin="round">'+mirror(feather)+
+        path('M50 64C19 38 19 87 50 64C81 38 81 87 50 64','none',8)+
+        '<path d="M50 64C19 38 19 87 50 64C81 38 81 87 50 64" fill="none" stroke="#ffce54" stroke-width="4"/>'+
+        mirror(path('M44 30L24 10Q23 28 34 35Z',gold))+path('M29 32Q50 5 71 32L65 50 50 58 35 50Z',v?primary:'#273382')+
+        mirror(path('M34 34L46 39Q37 44 34 34Z',cream,1))+gem(50,30,.75,gold)+crown+
+        Array.from({length:stars},(_,j)=>gem(50+(j-(stars-1)/2)*10,81,.6,gold)).join('')+'</svg>'
+    }
     const ears=[
       path('M28 41Q14 37 15 12Q38 11 41 29Z')+path('M23 20Q32 20 34 30L24 30Z',accent,0),
       path('M37 25Q8 16 8 34T35 70L42 47Z',accent)+path('M17 33L31 38M16 42L26 46','none'),
@@ -274,6 +283,12 @@ function enterMetro() {
     const fare=price+100*b,lower=rand(2)?price:price+25,other=lower===price?price+25:price;
     const choose=(text,answer,hint,steps,visual='',format='number')=>({text,answer,hint,steps,visual,format});
     const letters=['A','B'];
+    function pizza(){
+      const point=(i,r)=>[90+r*Math.sin(i*2*Math.PI/slices),90-r*Math.cos(i*2*Math.PI/slices)].join(' ');
+      return '<div class="pizza"><svg viewBox="0 0 180 180" aria-label="Pizza with '+slices+' slices">'+
+        Array.from({length:slices},(_,i)=>'<g role="button" tabindex="0" aria-pressed="false" aria-label="Slice '+(i+1)+'"><path fill="#ffce61" stroke="#904723" stroke-width="3" d="M90 90L'+point(i,84)+'A84 84 0 0 1 '+point(i+1,84)+'Z"/><circle fill="#d54535" r="9" transform="translate('+point(i+.5,55)+')"/></g>').join('')+
+        '</svg><span aria-live="polite">Select slices to count them</span></div>'
+    }
     const exercises=[
       ()=>choose('Make '+money(price),price,'Start with the dollars, then count cents.',money(100*a)+' plus '+(price%100)+' cents.','','cash'),
       ()=>choose('A customer pays $20 for '+money(price)+'. Give change.',2000-price,'Count on to the next dollar, then up to $20.',money(price)+' + '+money(2000-price)+' = $20.00','🧾 '+(job===8?'Cinema tickets':'Checkout'),'cash'),
@@ -292,7 +307,7 @@ function enterMetro() {
       ()=>choose('A ticket is '+money(price)+' and a snack is '+money(b*100)+'. Show the change from $20.',2000-fare,'Add both costs before subtracting.',money(price)+' + '+money(b*100)+' = '+money(fare)+'. Take this away from $20.','','cash'),
       ()=>choose('Exchange a $'+(hard?10:5)+' note for coins only.',hard?1000:500,'Two $1 coins equal one $2 coin.',hard?'Five $2 coins make $10.':'Two $2 coins and $1 make $5.','','cash'),
       ()=>choose('Who gave the correct change for a '+money(price)+' sale paid with $20?',lower===price?0:1,'Add each amount to the sale price.',money(price)+' + '+money(2000-price)+' = $20.','A · '+money(2000-lower)+' &nbsp; B · '+money(2000-other),'letter'),
-      ()=>choose('Prepare '+fraction+'/4 of the pizza. How many slices?',slices*fraction/4,'Split the slices into four equal groups.',slices+' ÷ 4 × '+fraction+' = '+slices*fraction/4,'🍕'.repeat(slices)),
+      ()=>choose('Prepare '+fraction+'/4 of the pizza. How many slices?',slices*fraction/4,'Split the slices into four equal groups.',slices+' ÷ 4 × '+fraction+' = '+slices*fraction/4,pizza()),
       ()=>choose('Cut '+b+' planks of '+a+' cm. How many centimetres of timber?',a*b,'Add one length per plank.',b+' × '+a+' cm = '+a*b+' cm','🪵'.repeat(b)),
       ()=>choose('Each of '+a+' '+(job===4?'pets needs ':'flasks holds ')+unit+' mL. How many mL in all?',a*unit,'Count in steps of '+unit+'.',a+' × '+unit+' mL = '+a*unit+' mL',(job===4?'🐾':'🧪').repeat(a)),
       ()=>choose('How much heavier is the full box than the empty one, in grams?',b*unit,'Take the empty weight away from the full weight.',(a+b)*unit+' − '+a*unit+' = '+b*unit+' g','⚖️ '+(a+b)*unit+' g • '+a*unit+' g'),
@@ -325,6 +340,16 @@ function enterMetro() {
         (cash?'<article id="counter" style="padding:6px">Drag or tap notes and coins. Practice money only.<div id="pieces"></div><strong aria-live="polite" id="total"></strong> '+btn('Undo',()=>{pile.pop();refresh()})+btn('Clear',()=>{pile=[];refresh()})+btn('Check',()=>check(sum(pile)),'gold')+'</article>'+
         '<div style="display:flex;flex-wrap:wrap;justify-content:center">'+available.map(n=>btn(money(n),()=>{if(pile.length<100)pile.push(n);refresh()},n>=500?'note':'coin')).join('')+'</div>':
         list(choices,n=>btn(label(n),()=>check(n)))));
+      if(k===17){
+        const pie=d.querySelector('.pizza');
+        pie.querySelectorAll('g').forEach(slice=>{
+          slice.onclick=()=>{
+            slice.setAttribute('aria-pressed',String(slice.getAttribute('aria-pressed')!=='true'));
+            pie.querySelector('span').textContent=pie.querySelectorAll('[aria-pressed=true]').length+' of '+slices+' selected'
+          };
+          slice.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();slice.onclick()}}
+        })
+      }
       if(!cash)return;
       const counter=d.querySelector('#counter');
       counter.ondragover=e=>e.preventDefault();
@@ -716,6 +741,65 @@ function enterMetro() {
   }
   function weather(){return ['Clear','Rain','Sunset'][Math.floor(Date.now()/120000)%3]}
   function travel(i){m.district=i;town()}
+  function visitRoom(id,label,service){
+    const [icon,counter,alt,activity,line]=[
+      ['🏦','Teller','Receipts',receipts,'Save a little each payday and watch your balance grow.'],
+      ['💼','Choose a shift','Wardrobe',wardrobe,'Every three successful shifts earn a promotion up to rank ten.'],
+      ['🛋️','Decorate','Property',housing,'The studio is yours. Pick out some furniture and make it feel like home.'],
+      ['🏅','Sit a test','Practice',practice,'Three questions and one battle earn a licence.'],
+      ['🧬','Fusion lab','Field guide',guide,'A fusion borrows both partners. Separate them here for free.'],
+      ['🌳','Find a companion','Field guide',guide,'Try the field guide to see who lives in this district.'],
+      ['🛒','Browse shop','WildBank',bank,'Too expensive? Pick a savings goal before you leave.'],
+      ['🚘','View vehicles','WildMaps',map,'A yacht gets you out to Beacon Island.'],
+      ['📬','Help a neighbour','Postcards',postcard,'Every tenth favour brings a new guardian to town.'],
+      ['🚉','Choose a stop','Postcards',postcard,'Look for a landmark stamp at every station.']
+    ][id];
+    const colours=['#236f74','#836035','#9d4e52','#4e5089','#24567a','#326e46','#ae524e','#3c4f68','#734474','#315882'];
+    const colour=colours[id];
+    const tile=Array.from({length:40},(_,i)=>'<rect x="'+(i%10*64)+'" y="'+(120+Math.floor(i/10)*55)+'" width="63" height="54" fill="'+(id===5?'#6dab66':'#ebbd86')+'" opacity="'+((i+Math.floor(i/10))%2?.94:.82)+'"/>').join('');
+    const room='<div class="inside" tabindex="0" role="group" aria-label="Explore '+label+'">'+
+      '<svg viewBox="0 0 640 340" aria-hidden="true"><rect width="640" height="340" fill="'+colour+'"/>'+tile+
+      '<rect x="233" y="15" width="174" height="81" rx="10" fill="#131e3e"/><text x="320" y="48" font-size="24">'+icon+'</text><text x="320" y="77" font-size="22" fill="white">'+label+'</text>'+
+      [0,1].map((n)=>'<g transform="translate('+(26+n*382)+' 0)"><rect y="22" width="205" height="78" rx="9" fill="#b6ecff"/><path d="M0 75h205v25H0z" fill="#468894"/><path d="M100 22v78M0 68h205" stroke="#fff" stroke-width="6"/><text x="102" y="95" font-size="48">'+(n?icon:'🧑‍💼')+'</text><rect x="4" y="100" width="196" height="50" rx="5" fill="#403049"/><rect y="99" width="204" height="10" fill="#ffdd97"/><text x="102" y="135" font-size="19" fill="white">'+(n?alt:counter)+'</text></g>').join('')+
+      '<path fill="'+colour+'" d="M217 170h206v100H217z"/><rect x="223" y="176" width="194" height="88" fill="none" stroke="#f8d496" stroke-width="3"/><text x="320" y="237" font-size="52">'+icon+'</text>'+
+      '<text x="45" y="300" font-size="54">🪴</text><text x="595" y="300" font-size="54">🪴</text><rect x="242" y="301" width="156" height="39" rx="5" fill="#172549"/><text x="320" y="327" font-size="17" fill="#fff">Street ↓</text></svg>'+
+      '<div class="walker">'+metroAvatar()+sprite(m.lead)+'</div></div>';
+    page(label,room+'<p>'+line+'</p>'+btn(counter,service,'gold')+btn(alt,activity)+btn('Street',streets)+'<p>Tap a counter to visit it, or use the arrow keys and Enter.</p>');
+    const scene=d.querySelector('.inside'),walker=scene.querySelector('.walker');
+    const keys=new Set();
+    let x=320,y=282,goal=null,last=0;
+    function action(){
+      if(y<=191&&x<235)service();
+      else if(y<=191&&x>405)activity();
+      else if(y>287&&Math.abs(x-320)<80)streets()
+    }
+    scene.focus({preventScroll:true});
+    scene.onpointerdown=e=>{
+      const bounds=scene.getBoundingClientRect();
+      const xx=(e.clientX-bounds.left)*640/bounds.width,yy=(e.clientY-bounds.top)*340/bounds.height;
+      goal={x:Math.max(35,Math.min(605,xx)),y:Math.min(320,Math.max(164,yy))};
+    };
+    scene.onkeydown=e=>{
+      if(!e.key.startsWith('Arrow')&&e.key!=='Enter')return;
+      e.preventDefault();goal=null;keys.add(e.key);
+      if(e.key==='Enter'&&!e.repeat)action()
+    };
+    scene.onkeyup=e=>keys.delete(e.key);
+    scene.onblur=()=>keys.clear();
+    function tick(t){
+      if(!scene.isConnected||!d.open)return;
+      const step=Math.min(40,t-last)*.26;last=t;
+      const dx=goal?goal.x-x:keys.has('ArrowRight')-keys.has('ArrowLeft');
+      const dy=goal?goal.y-y:keys.has('ArrowDown')-keys.has('ArrowUp');
+      const dist=Math.hypot(dx,dy);
+      const scale=dist?Math.min(goal?1:Infinity,step/dist):0;
+      x=Math.max(35,Math.min(605,x+dx*scale));y=Math.max(164,Math.min(320,y+dy*scale));
+      walker.style.left=x/6.4+'%';walker.style.top=y/3.4+'%';
+      if(goal&&dist<=step){goal=null;action()}
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }
   function streets(){
     const labels=['WildBank','Jobs','Home','Licences','Fusion lab','Park','Shop','Garage','Neighbours','Station'];
     const actions=[bank,careers,home,badges,lab,wild,shop,garage,side,map];
@@ -735,7 +819,11 @@ function enterMetro() {
     const svg=new DOMParser().parseFromString(sprite(m.lead),'image/svg+xml').documentElement;
     svg.setAttribute('width','96');svg.setAttribute('height','96');svg.setAttribute('xmlns','http://www.w3.org/2000/svg');
     buddy.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
-    function enter(){if(near>=0)actions[shopAt(near)]();else canvas.focus()}
+    function enter(){
+      if(near<0)return canvas.focus();
+      const id=shopAt(near);
+      visitRoom(id,labels[id],actions[id])
+    }
     canvas.onpointerdown=e=>{
       canvas.focus({preventScroll:true});
       const bounds=canvas.getBoundingClientRect(),tx=720*(e.clientX-bounds.left)/bounds.width,ty=380*(e.clientY-bounds.top)/bounds.height;
@@ -963,6 +1051,14 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #metro .v3{animation:shine 3s linear infinite}
 #metro .v4{filter:drop-shadow(0 0 8px #bd76f6)}
 #metro .v5{filter:drop-shadow(0 0 9px #679fff)}
+#metro .inside{position:relative;overflow:hidden;border-radius:16px;cursor:pointer;touch-action:manipulation}
+#metro .inside>svg{display:block;text-anchor:middle}
+#metro .walker{position:absolute;transform:translate(-50%,-100%);width:9%;pointer-events:none}
+#metro .walker>svg:first-child{width:100%;height:auto;display:block}
+#metro .walker .pet{width:70%;position:absolute;right:-55%;bottom:0}
+#metro .pizza svg{display:block;width:min(180px,50vw);margin:auto}
+#metro .pizza g{cursor:pointer}
+#metro .pizza g[aria-pressed=true] path{fill:#72f3cb;stroke:#194b41}
 #metro .award>svg{width:100%;height:auto}
 #metro .city>div>svg{width:100%;height:auto}
 #metro .city{margin-bottom:10px}
