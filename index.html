@@ -6690,7 +6690,7 @@ function zoneFound(z) {
 function topbar(back) {
   const n = dexCount();
   return `<header class="top wtop">${back ? `<button class="tbtn" data-act="${back}" aria-label="Back">‹ Back</button>` : `<button class="tbtn" data-act="title" aria-label="Home">🏠</button>`}
-    <span>📖 ${n}/${SPECIES_LIST.length}</span><span id="coinCount">🪙 ${save.coins || 0}</span></header>`;
+    ${back === "explore" && metroAllowed() ? '<button class="tbtn" data-act="metro">🚆 Metropolis</button>' : ""}<span>📖 ${n}/${SPECIES_LIST.length}</span><span id="coinCount">🪙 ${save.coins || 0}</span></header>`;
 }
 function typeChip(t) { return `<span class="tchip" style="--tc:${TYPE_INFO[t].color}">${TYPE_INFO[t].name}</span>`; }
 function rarityStars(r) { return `<span class="rstars" aria-label="${RARITY[r]}">${"★".repeat(r)}${"☆".repeat(Math.max(0, 4 - r))}</span>`; }
@@ -7132,7 +7132,7 @@ function progressPanel() {
 }
 function showSettings() {
   app.dataset.screen = "settings";
-  app.innerHTML = `<h2>Teacher settings</h2>
+  app.innerHTML = `<h2>Teacher settings</h2><label class="opt"><input type="checkbox" id="metroAccess" ${settings.metroAccess ? "checked" : ""}> Allow early travel to Metropolis</label>
     <div class="panel"><h3>Question topics</h3><p class="hint">Each class gym asks about its topic. Karaks mix spelling and punctuation, and Wombats mix everything, both at a harder level. Untick a topic to switch it off.</p>
       ${Object.entries(CATS).map(([k, v]) => `<label class="opt"><input type="checkbox" name="cat" value="${k}" ${settings.cats[k] ? "checked" : ""}> ${TYPE_ICON[k]} ${v} <span class="hint">(${AREA_LIST.filter(a => a.topics.length === 1 && a.topics[0] === k).map(a => `${a.cls}, ${a.teacher}`).join("; ")})</span></label>`).join("")}</div>
     <div class="panel"><h3>Story mode</h3>
@@ -7162,6 +7162,7 @@ function showSettings() {
 function saveSettings() {
   const cats = {};
   app.querySelectorAll('input[name="cat"]').forEach(i => cats[i.value] = i.checked);
+  settings.metroAccess = app.querySelector("#metroAccess").checked;
   settings.cats = cats;
   settings.autoRead = app.querySelector("#autoRead").checked;
   { const boxes = app.querySelectorAll("[data-mcat]"); if (boxes.length) { settings.mcats = {}; boxes.forEach(b => { settings.mcats[b.dataset.mcat] = b.checked; }); } }
@@ -9481,7 +9482,8 @@ Object.assign(ACT, {
   cupFight, cupLeave: () => { CUP = null; showWorld(); },
   busGo: to => busGo(to), trainGo: to => trainGo(to), uniRematch: id => { closeModal(); startUni(id); }, uniAfterBadge,
   uniLocked: id => toast(`🔒 You need ${UNI_REQ[id]} faculty badges to go there.`),
-  uniGradDone: () => dialogue(["Dr Nought has asked to teach a new class next term: “Zero: The Most Underrated Number”. I said yes!", "Thank you for everything, Doctor. Infinity University will always be your home."], misspWho(), showWorld), hsTitleClose: () => document.querySelectorAll(".hstitle").forEach(x => x.remove()), hsRematch: a => { closeModal(); const [id, hi] = a.split("|"); startHS(id, true, hi === "hi"); },
+  metro: () => enterMetro(),
+  uniGradDone: () => dialogue(["Dr Nought has asked to teach a new class next term: “Zero: The Most Underrated Number”. I said yes!", "Thank you for everything, Doctor. Infinity University will always be your home. Open your map to catch the train to Metropolis."], misspWho(), showWorld), hsTitleClose: () => document.querySelectorAll(".hstitle").forEach(x => x.remove()), hsRematch: a => { closeModal(); const [id, hi] = a.split("|"); startHS(id, true, hi === "hi"); },
   gymHi: z => { closeModal(); prepareGym(z); G.hi = true; }, gymPractice: z => { closeModal(); prepareGym(z); }, hsAfterBadge, hsGradDone,
   hsLocked: id => toast(`🔒 You need ${HS_REQ[id]} department badges to go there.`),
   trainPick, trainStart: id => trainStart(id), coachSpar, naturePat: id => naturePat(id), natureSwap: a => natureSwap(a),
@@ -9499,5 +9501,6 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target &&
 showTitle();
 
 </script>
+<script src="metropolis.js"></script>
 </body>
 </html>
