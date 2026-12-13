@@ -56,3 +56,21 @@ test('Partial records recover without changing zero balances',async({page:p})=>{
     return [save.metro.cash,save.metro.bank,save.metro.lead,save.metro.district,Boolean(document.querySelector('#metro .award svg'))];
   })).toEqual([0,1525,9,0,true]);
 });
+
+test('Street doors and pizza slices work with pointer input',async ({page:p})=>{
+  await p.route('https://**',r=>r.abort());
+  await p.goto(require('node:url').pathToFileURL(require('node:path').resolve(__dirname,'../../index.html')).href);
+  await p.evaluate(()=>{save=newSave();save.chapters={u6:true};enterMetro()});
+  const city=p.locator('#metro');
+  await city.getByText('Pennypig').click();
+  await city.getByText('Explore streets').click();
+  await city.locator('canvas').click({position:{x:60,y:30}});
+  await expect(city.locator('.inside')).toBeVisible({timeout:10000});
+  await city.getByRole('button',{name:'Teller'}).click();
+  await expect(city.locator('#amount')).toBeVisible();
+  await city.getByRole('button',{name:/City$/}).click();
+  await city.getByText('💼 Career').click();
+  await city.getByRole('button',{name:/Hospitality/}).click();
+  await city.locator('.pizza g').first().click();
+  await expect(city.locator('.pizza span')).toContainText('1 of 4');
+});
