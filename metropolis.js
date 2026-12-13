@@ -1,3 +1,44 @@
+// City records travel in WW2 save codes. Never trust indices or HTML from an import.
+function cityRecord(source) {
+  const record=x=>x && typeof x==='object' && !Array.isArray(x) ? x : {};
+  const m=record(source);
+  const integer=(n,max,fallback=0)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:fallback;
+  const indices=(items,count)=>Array.isArray(items)?[...new Set(items.filter(n=>integer(n,count-1,-1)>=0))]:[];
+  m.cash=integer(m.cash,Number.MAX_SAFE_INTEGER,source==null?5000:0);
+  m.bank=integer(m.bank,Number.MAX_SAFE_INTEGER);
+  m.assets=integer(m.assets,Number.MAX_SAFE_INTEGER);
+  m.chapter=integer(m.chapter,20);
+  m.district=integer(m.district,12);
+  m.car=integer(m.car,9);
+  m.outfit=integer(m.outfit,3);
+  m.badges=indices(m.badges,8);
+  m.side=indices(m.side,40);
+  m.owned=Array.isArray(m.owned)?m.owned.filter(x=>typeof x==='string'&&!/[<>&"]/.test(x)):[];
+  for(const key of ['pets','jobs','skills','stars','furniture'])m[key]=record(m[key]);
+  for(const key of ['jobs','skills','stars'])for(const id of Object.keys(m[key]))m[key][id]=integer(m[key][id],key==='stars'?5:1e8);
+  for(const [id,p] of Object.entries(m.pets)){
+    if(!/^(0|[1-9]\d{0,2})$/.test(id)||+id>115||!p||typeof p!=='object'){delete m.pets[id];continue}
+    p.lv=integer(p.lv,100)||1;p.v=integer(p.v,5);
+  }
+  if(integer(m.lead,115,-1)<0||!m.pets[m.lead])m.lead=Object.keys(m.pets).length?Number(Object.keys(m.pets)[0]):null;
+  if(m.fusion && (![m.fusion.a,m.fusion.b].every(i=>integer(i,115,-1)>=0 && m.pets[i])||m.fusion.a===m.fusion.b))delete m.fusion;
+  m.films=indices(m.films,20);
+  m.postcards=indices(m.postcards,13);
+  m.training=record(m.training);
+  for(const id of Object.keys(m.training))m.training[id]=integer(m.training[id],100,100);
+  m.discoveries=Array.isArray(m.discoveries)?m.discoveries.filter(x=>typeof x==='string'):[];
+  m.receipts=Array.isArray(m.receipts)?m.receipts.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&Number.isSafeInteger(x[1])).slice(0,12):[];
+  if(!['car','house','item','outfit'].includes(m.goal?.key)||integer(m.goal.i,15,-1)<0)delete m.goal;
+  if(m.fusion&&m.fusion.a!==m.lead)delete m.fusion;
+  for(const key of ['tone','wall','top','hair','job'])if(integer(m[key],11,-1)<0)delete m[key];
+  if(m.district===11&&m.badges.length<8)m.district=0;
+  m.house=integer(m.house,8);
+  m.gifts=integer(m.gifts,1e9);
+  m.paint=integer(m.paint,360);
+  if(typeof m.mentor!=='string'||!Object.hasOwn(save.team,m.mentor))delete m.mentor;
+  for(const id of Object.keys(m.furniture))if(typeof m.furniture[id]!=='string'||/[<>&"]/.test(m.furniture[id]))delete m.furniture[id];
+  return m;
+}
 // Word Wilds 4. Keep the campus world paused on its map during city visits.
 function metroAllowed() {
   return !!(save?.chapters?.u6 || settings.metroAccess ||
@@ -5,10 +46,9 @@ function metroAllowed() {
 }
 function enterMetro() {
   if (!save || !metroAllowed() || document.querySelector('#metro')) return;
-  const m = save.metro ||= {cash:5000, bank:0, chapter:0, skills:{}, jobs:{}, pets:{},
-    badges:[], owned:[], furniture:{}, stars:{}, side:[], district:0, car:0, outfit:0};
+  const m = save.metro = cityRecord(save.metro);
   const d=document.createElement('dialog');
-  d.id='metro';
+  d.id='metro';d.setAttribute('aria-label','Metropolis');
   document.body.append(d);
   d.onclose=()=>{silence(); d.remove()};
   d.showModal();
@@ -43,29 +83,68 @@ function enterMetro() {
   const needs={4:0,7:1,8:2,11:3,14:4,15:5};
   const variants=['','Shimmer','Golden','Prismatic','Shadow','Cosmic'];
   const starters=['Pennypig','Piggybank','Fortuneboar','Centipent','Cashcobra','Fortunaga','Buckaroo','Coinwing','Millionhawk'];
-  const roots='Penny Vault Cyber Neon Metro Prism Watt Byte Credit Gold Solar Moon Astro Bolt Opal Shadow'.split(' ');
-  const tails='pup fin lynx bear fox owl roo shell'.split(' ');
+  const roots=[
+    'Nickelnose Trufflet Mintusk Porkfolio Hampercent Snoutlet Bankboar Coppercurl Plumplinth Dimehog',
+    'Changeadder Slipcoil Medalisk Tillboa Vipersum Intersting Rattlecash Scalecent Coindaconda Vaultviper',
+    'Budgetbudgie Flockbook Gulliverge Kookacoin Owlgebra Coinquet Eaglequity Piechart Wrenvenue Magprice',
+    'Taxfox Ledgerlynx Bargainbobcat Tigertally Calicost Cheetahque Stampurr Meowney Felinear Profitiger',
+    'Chipbot Geardoor Cylindroid Pocketron Bitbank Servolet Bitmatrix Socketicket Pixelplate Bytekeeper',
+    'Wagewallaby Kangacoin Chanceroo Skipjack Hophold Jumpchange Lepuslux Springcent Bonusrabbit Dashdeposit',
+    'Tellerfin Loanshark Sailfishy Currentsea Payray Pufferbill Gillt Tidebond Waverate Surplusquid',
+    'Crowncub Bushbank Koalculator Growlth Grizzledger Honeyfund Shareteddy Honeybearer Yieldcub Beartender',
+    'Sapphirax Rubidrake Opalith Pyritail Gemgross Crystoll Dividendrake Quartzilla Ametwist Glimmerwyrm',
+    'Vaultagon Solstara Nebuluxe Moondrake Giltwing Stardebt Reservereign Auralis Novarex Orbitlion',
+    'Eclipsar'
+  ];
   const myth=['Avarion','Aureon Infinity','Chronora','Nebulark','Quantara','Eternox'];
-  const names=[...starters,...Array.from({length:101},(_,i)=>roots[i%16]+tails[i>>4]),...myth];
-  const recipes=Array.from({length:30},(_,i)=>[9+i,10+i,roots[i%16]+(i<16?'drake':'sphinx')]);
+  const names=[...starters,...roots.flatMap(row=>row.split(' ')),...myth];
+  // Preserve all 30 original recipe pairs, including previously fused saves.
+  const recipes='Tuskarat Pigmenta Aurumboar Midasnout Giltusk Salvault Crownpork Mintaur Pearlsnout Vipertusk Coilspark Cobraxis Prismadder Regalisk Fortunafang Chequercoil Viperion Goldenloop Electroadder Plumeasp Swiftbill Magpieon Hawkflare Ledgerwing Aquilux Monarchirp Owlumen Skymint Sovereagle Griffincome'.split(' ').map((name,i)=>[9+i,10+i,name]);
   const money=c=>'$'+(c/100).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
   const rand=n=>Math.floor(Math.random()*n);
   const pay=c=>{if(m.cash<c){alert('Earn more at work or withdraw from WildBank.');return false}m.cash-=c;return true};
-  let handlers=[], audio, timer;
+  // Synthesis starts on an explicit gesture. Disconnect the clock and speakers on exit.
+  let handlers=[], audio, timer, beat=0, currentTrack=0;
+  const score=[
+    ['Penny Lane',60,[0,4,7,12,9,7,4,2,5,9,12,16,14,9,7,4]],
+    ['Market morning',65,[7,4,0,2,4,7,9,12,7,4,5,9,7,2,0,4]],
+    ['Neon express',53,[0,7,12,15,12,7,3,7,5,12,17,19,17,15,12,7]],
+    ['Team Profit',48,[0,12,3,10,0,7,6,3,1,13,5,8,7,6,3,1]],
+    ['Sunny’s promise',58,[0,7,12,15,14,12,7,5,3,10,14,17,15,12,10,7]],
+    ['Above the vault',62,[0,7,11,14,19,16,14,11,4,11,14,16,21,19,16,14]]
+  ];
   function silence(){clearInterval(timer);audio?.close();audio=null}
+  function tone(note,len,gain,shape='sine'){
+    if(!audio||document.hidden)return;
+    const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
+    o.type=shape;o.frequency.value=440*2**((note-69)/12);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(gain*volume()/100,t+.025);
+    g.gain.setTargetAtTime(0,t+.04,len/5);
+    o.connect(g).connect(audio.destination);o.start();o.stop(t+len+.1);
+  }
+  function volume(){return [0,25,50,75,100].includes(m.volume)?m.volume:50}
   function music(){
     if(audio){silence();return town()}
-    audio=new AudioContext();let beat=0;
+    if(!window.AudioContext)return note('Audio is unavailable on this device.');
+    audio=new AudioContext();audio.resume();
     timer=setInterval(()=>{
-      const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
-      o.frequency.value=[262,330,392,494,440,392,330,294][beat++%8]*(m.district===11?.75:1);
-      g.gain.value=.035;g.gain.exponentialRampToValueAtTime(.0001,t+.33);
-      o.connect(g).connect(audio.destination);o.start();o.stop(t+.34);
-    },380);town()
+      const [,base,tune]=score[m.track>=0&&Number.isInteger(m.track)&&m.track<score.length?m.track:currentTrack];
+      const i=beat++%16;
+      tone(base+tune[i],.48,.08);
+      if(i%4===0)tone(base-12+[0,0,5,7][i/4],1,.04,'triangle');
+    },245);town()
+  }
+  function soundDesk(){
+    page('Sound studio',btn(audio?'Mute':'Start music',music)+'<p>Volume</p>'+
+      [0,25,50,75,100].map(v=>btn(v+'%',()=>{m.volume=v;soundDesk()},v===volume()?'gold':'')).join('')+
+      '<p>Choose a track or let the music follow your journey.</p>'+
+      list(['Automatic',...score.map(t=>t[0])],(t,i)=>btn(t,()=>{m.track=i-1;if(!audio)music();soundDesk()},(m.track??-1)===i-1?'gold':'')))
   }
   const btn=(label,fn,cls='')=>'<button class="'+cls+'" data-m="'+(handlers.push(fn)-1)+'">'+label+'</button>';
   d.onclick=e=>{const b=e.target.closest('[data-m]');if(b&&d.contains(b)) handlers[b.dataset.m]()};
   function page(title,body){
+    currentTrack=m.district===11?3:m.district>=7?2:m.district>0?1:0;
     persist();
     d.innerHTML='<header>'+btn('🏙 City',town)+btn('📱 WildPhone',phone)+'<strong>'+money(m.cash)+'</strong>'+btn('🚆 Return',()=>d.close())+'</header><main><h2>'+title+'</h2>'+body+'</main>';
     d.scrollTop=0;
@@ -78,96 +157,208 @@ function enterMetro() {
   const list=(items,fn)=>'<section>'+items.map(fn).join('')+'</section>';
   function addPet(id){
     const roll=Math.random();
-    const variant=[1/5000,1/2500,1/1000,1/500,1/100].reduce((v,p,i)=>v|| (roll<[.0002,.0006,.0016,.0036,.0136][i]?5-i:0),0);
+    const v=roll<.0002?5:roll<.0006?4:roll<.0016?3:roll<.0036?2:roll<.0136?1:0;
     const pet=m.pets[id] ||= {lv:1,v:0};
-    pet.v=Math.max(pet.v,variant);
-    return variants[pet.v]+' '+names[id];
+    pet.v=Math.max(pet.v,v);
+    pet.catches=(pet.catches||0)+1;
+    return [variants[pet.v],names[id]].filter(Boolean).join(' ');
   }
   function start(){
     if(m.lead!=null)return town();
-    page('🚆 Welcome to Metropolis',scenes[0]+'<p>Choose your travelling companion.</p>'+list([0,3,6],i=>btn(sprite(i)+names[i],()=>{
+    page('🚆 Welcome to Metropolis',scenes[0]+btn('Watch arrival',()=>screen(0,start))+'<p>Choose your travelling companion.</p>'+list([0,3,6],i=>btn(sprite(i)+names[i],()=>{
       addPet(i);m.lead=i;m.chapter=1;town()
     })));
   }
-  function sprite(i){
-    const hue=(i*79+30)%360, v=m.pets[i]?.v||0;
-    return '<svg class="pet v'+v+'" viewBox="0 0 100 90" style="color:hsl('+hue+' 80% 63%)"><g fill="currentColor" stroke="#192445" stroke-width="4"><path d="M25 36 Q'+(i%3*12)+' 0 45 24L55 24Q'+(100-i%4*9)+' 0 75 36"/><ellipse cx="50" cy="53" rx="'+(30+i%8)+'" ry="28"/><circle cx="38" cy="46" r="4"/><circle cx="62" cy="46" r="4"/><path d="M43 59Q50 67 57 59"/></g><text x="40" y="32">'+['🪙','⚙️','💾','💎','🌙','⭐','🧬'][i%7]+'</text></svg>';
+  function sprite(i,partner=i===m.fusion?.a?m.fusion.b:null){
+    // Also serialised as a stand-alone SVG image by the street renderer.
+    const fused=partner!=null, b=fused?partner:i;
+    const family=id=>id<9?Math.floor(id/3):Math.min(9,Math.floor((id-9)/10));
+    const f=family(i),g=family(b);
+    const v=Math.max(m.pets[i]?.v||0,m.pets[b]?.v||0);
+    const stars=Math.max(m.stars[i]||0,m.stars[b]||0);
+    const hue=id=>id<9?[345,156,203][family(id)]+(id%3)*12:(id*137+47)%360;
+    const ink='#171935',cream='#fff4c8',gold='#ffcd45';
+    const primary=[`hsl(${hue(i)},76%,65%)`,'#8ff7fc',gold,'#fa94d2','#514477','#28347c'][v];
+    const accent=[`hsl(${(hue(b)+(fused?0:45))%360},83%,48%)`,'#128ca8','#d37519','#58e1dd','#b961eb','#80bfff'][v];
+    const path=(d,fill=primary,w=2.3)=>`<path d="${d}" fill="${fill}" stroke="${ink}" stroke-width="${w}"/>`;
+    const mirror=s=>s+'<g transform="translate(100 0) scale(-1 1)">'+s+'</g>';
+    const round=(x,y,r,fill,stroke='none',w=2)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
+    const gem=(x,y,z,colour)=>`<path transform="translate(${x} ${y}) scale(${z})" d="M0-9 3-2 8 0 3 2 0 9-3 2-8 0-3-2Z" fill="${colour}"/>`;
+    const crown=path('M34 22 29 7 42 14 50 3 58 14 71 7 66 22Z',gold)+gem(50,15,.52,'#f86a5e');
+    const ears=[
+      path('M28 41Q14 37 15 12Q38 11 41 29Z')+path('M23 20Q32 20 34 30L24 30Z',accent,0),
+      path('M37 25Q8 16 8 34T35 70L42 47Z',accent)+path('M17 33L31 38M16 42L26 46','none'),
+      path('M36 50Q19 40 3 30Q3 46 12 48L5 51Q13 64 31 60Z',accent),
+      path('M21 40L18 6 45 24Z')+path('M26 33L24 16 37 26Z',cream,0),
+      path('M25 39H17V17','none',4)+round(17,15,5,accent,ink)+path('M25 33H11V54H27Z',accent),
+      path('M37 37Q6 3 24 2Q39 0 42 30Z')+path('M35 28Q19 5 26 8Q34 12 37 26',accent,0),
+      path('M26 42L5 28 10 49 4 62 32 55Z',accent),
+      round(24,26,16,primary,ink)+round(24,26,10,cream),
+      path('M36 36L15 32 7 14 22 20 26 4 42 30Z',accent)+gem(24,25,.65,cream),
+      path('M32 63Q2 53 3 14L17 30 12 10Q30 18 35 43Z',cream)+path('M26 64Q8 66 3 42L24 52Z',accent)
+    ];
+    const head=[
+      'M21 48C21 8 79 8 79 48C82 81 18 81 21 48Z',
+      'M18 45Q18 18 50 21Q82 18 82 45L71 60Q50 77 29 60Z',
+      'M20 48Q30 19 44 23L39 10 56 20 63 14 62 24Q79 28 80 48Q81 68 50 71Q19 68 20 48Z',
+      'M21 44Q28 15 50 22Q72 15 79 44L87 51 77 55 82 59 50 73 18 59 23 55 13 51Z',
+      'M20 33Q20 21 32 21H68Q80 21 80 33V54Q80 66 68 66H32Q20 66 20 54Z'
+    ];
+    const feet=f===1?path('M35 59Q0 74 24 81Q64 92 90 67L77 68Q92 63 93 53Q73 64 57 59Z',accent):
+      mirror(path('M40 60Q14 69 24 78L44 78 49 63Z',accent));
+    const mark=[round(50,30,6,gold,ink)+path('M50 26V34','none'),gem(50,30,.8,cream),
+      path('M41 26L50 36 59 26 50 29Z',accent,0),mirror(path('M34 30L43 35 40 26Z',accent,0)),
+      path('M43 26H57V33H43Z',accent,1),mirror(round(44,30,3,cream))][(i+g)%6];
+    const mouth=[
+      path('M39 54C36 41 64 41 61 54C60 63 40 63 39 54Z','#ffa498')+mirror(round(46,53,2,ink)),
+      path('M43 53Q50 57 57 53M50 55V62L46 65M50 62L54 65','none'),
+      path('M39 51L50 44 61 51 50 62Z',gold),
+      path('M42 54Q46 59 50 54Q54 59 58 54M46 49L50 53 54 49Z',ink),
+      path('M41 51H59V58H41Z',cream)+path('M47 51V58M53 51V58','none',1)
+    ][[0,1,2,3,4,3,1,3,1,3][f]];
+    const eyes=mirror(round(35,44,6,ink)+round(33,42,2.5,'white')+round(29,51,2.4,cream));
+    const halo=stars||v||fused?round(50,44,39,'none',v===5?'#95caff':gold,1.8)+mirror(gem(8,24,.7,'white')+gem(10,68,.9,gold)):'';
+    const aura=v===5?mirror(gem(26,38,.42,'white')+gem(37,61,.37,'white')+round(29,56,1,'white')):v===4?mirror(path('M27 34L43 41','none',4)):'';
+    return `<svg class="pet v${v}" viewBox="0 0 100 90" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="50" cy="79" rx="35" ry="5" fill="#101432" opacity=".34"/>${halo}${feet}
+      ${fused?mirror(ears[f]):''}${mirror(ears[g])}${path(head[f%5])}
+      ${mark}${eyes}${mouth}${aura}${(i<9&&i%3===2)||i>=98||stars===5?crown:''}
+      ${fused?gem(50,67,1.2,cream)+gem(50,67,.7,accent):''}
+      ${Array.from({length:stars},(_,j)=>gem(50+(j-(stars-1)/2)*10,83,.65,gold)).join('')}</svg>`;
   }
   function town(){
     if(m.lead==null)return start();
     const i=m.district,c=m.chapter;
-    page(districts[i],skyline(i)+btn('Explore streets',streets,'gold')+'<article><b>'+(c<20?'Chapter '+(c+1)+' · '+titles[c]:'Master of the Wilds')+'</b><p>'+(scenes[c]||'Aureon Infinity follows you through the city.')+'</p>'+ (c<20?btn(route[c]===i?'Continue story':'Go to '+districts[route[c]],story,'gold'):'')+'</article>'+
+    page(districts[i],skyline(i)+btn('Explore streets',streets,'gold')+btn('Field guide',guide)+(c===20?btn('Certificate',certificate):'')+'<article><b>'+(c<20?'Chapter '+(c+1)+' · '+titles[c]:'Master of the Wilds')+'</b><p>'+(scenes[c]||'Aureon Infinity has joined your team. Visit your Celestial Palace or save your certificate.')+'</p>'+ (c<20?btn(route[c]===i?'Continue story':'Go to '+districts[route[c]],story,'gold'):'')+'</article>'+
       list(['🗺 Travel','💼 Career','🏅 Licences','🌿 Wild encounter','🏠 Home','🧬 Lab','🐾 Team','💵 Money practice','📬 Help neighbours'],(s,j)=>btn(s,[map,careers,badges,wild,home,lab,team,practice,side][j])));
   }
   function story(){
     const c=m.chapter;
     if(c===16&&m.badges.length<8)return badges();
     if(route[c]!==m.district)return travel(route[c]);
+    if(scripts[c]&&!m.films.includes(c))return premiere(c,story);
     if(c===2&&!Object.values(m.jobs).some(Boolean))return careers();
     if(c===3&&!m.caught)return wild();
+    if(c===9&&!m.fused&&m.cash<500)return note('Fusion costs $5. Finish a shift or withdraw some savings first.',careers);
     if(c===9&&!m.fused)return lab();
-    if(needs[c]!=null&&!m.badges.includes(needs[c])||c===16&&m.badges.length<8)return badges();
-    const done=()=>{m.chapter++;m.cash+=5000;
-      if(c===19){addPet(111);m.owned.push('Celestial Palace');return note('🎆 Master of the Wilds! Aureon Infinity joins your team. Your celestial palace awaits.')}
+    if(needs[c]!=null&&!m.badges.includes(needs[c]))return badges();
+    const done=()=>{m.chapter++;m.cash+=5000;receipt(titles[c],5000);
+      if(c===19){addPet(111);m.owned.push('Celestial Palace');m.house=8;return note('🎆 Master of the Wilds! Aureon Infinity joins your team. Your celestial palace awaits.')}
       note('Chapter complete! You earned $50.')}
     if([5,10,12,16,17,18].includes(c))return battle([,,,,,51,,,,,75,,84,,,,101,109,110][c],done);
     if(c===1||c===6||c===13)return task(0,done);
     done();
   }
-  function task(k,done){
+  function task(k,done,shift=null){
+    // All currency uses integer cents. Mastery is separate for each activity.
     const hard=(m.skills[k]||0)>=3;
-    const a=2+rand(hard?11:5),b=2+rand(5),price=100*a+5*rand(20), tender=2000;
-    const qs=[
-      ['Make '+money(price),price,'Count notes first, then coins.'],
-      ['A customer pays $20 for '+money(price)+'. Give change.',tender-price,'Count up from the price to $20.'],
-      ['Save '+money(a*100)+' a day for '+b+' days. Deposit the total.',a*b*100,'Add the same amount each day.'],
-      ['A garden is '+a+' m by '+b+' m. Find the perimeter in metres.',2*(a+b),'Add all four sides.'],
-      ['Share '+a*b+' pizza slices equally among '+b+' tables.',a,'Divide the slices by the number of tables.'],
-      ['Leave at 9:'+ (a<10?'0':'')+a+'. Arrive at 9:45. How many minutes?',45-a,'Subtract the starting minutes from 45.'],
-      ['Orders today<br>Mon '+ '🟩'.repeat(a)+'<br>Tue '+'🟧'.repeat(b)+'<br>How many altogether?',a+b,'Each square is one order.'],
-      ['Complete the pattern: '+[1,2,3].map(x=>x*a).join(', ')+', ?',4*a,'Find the difference between neighbours.'],
-      [a+' × '+b+' = ?',a*b,'Count '+b+' groups of '+a+'.'],
-      ['Round '+money(price+2)+' to the nearest 5 cents.',price,'Compare the two nearest multiples of five.'],
-      ['Make '+money(price)+' with the fewest notes and coins.',price,'Start with the largest amount that fits.'],
-      ['A receipt says '+money(price)+' + '+money(100*b)+' = '+money(price+b*100+50)+'. Enter the correct total.',price+b*100,'Add whole dollars and keep the cents.']
+    const a=2+rand(hard?9:4),b=hard?2+rand(8):[2,3,4,5][rand(4)];
+    const price=100*a+(hard?5*rand(20):10*rand(10));
+    const den=[10000,5000,2000,1000,500,200,100,50,20,10,5];
+    const roundedFrom=price+[-2,-1,1,2][rand(4)];
+    const receipt=price+100*b;
+    const pad=n=>String(n).padStart(2,'0');
+    const start=(hard?1:5)*a;
+    const pileValue=[200,100,50,20,10,5], handful=Array.from({length:hard?8:5},()=>pileValue[rand(hard?6:5)]);
+    const sum=arr=>arr.reduce((x,y)=>x+y,0);
+    const visualBars=(x,y)=>'<div style="text-align:left;margin:auto;max-width:15em">'+[x,y].map((v,i)=>
+      '<div>'+['A','B'][i]+' <span style="display:inline-block;background:'+['#69e4bc','#ffb959'][i]+';height:.85em;border-radius:3px;width:'+v*7+'%"></span> '+v+'</div>').join('')+'</div>';
+    const clock=min=>{
+      const angle=min*Math.PI/30;
+      return '<svg width="108" height="108" viewBox="-54 -54 108 108" aria-label="9:'+pad(min)+'"><circle r="52" fill="#fff4db"/>'+
+        Array.from({length:12},(_,i)=>'<text x="'+40*Math.sin(i*Math.PI/6)+'" y="'+(4-40*Math.cos(i*Math.PI/6))+'" text-anchor="middle" style="font:bold 11px system-ui;fill:#243972">'+(i||12)+'</text>').join('')+
+        '<path stroke="#213264" stroke-width="5" stroke-linecap="round" d="M0 0L'+24*Math.sin(1.5*Math.PI+angle/12)+' '+(-24*Math.cos(1.5*Math.PI+angle/12))+'"/><path stroke="#d24a51" stroke-width="3" d="M0 0L'+31*Math.sin(angle)+' '+(-31*Math.cos(angle))+'"/></svg>'
+    };
+    const job=shift?.id,work=shift?jobs[job]+' · Task '+(shift.step+1)+' of 3':'';
+    const unit=hard?50:10, slices=hard?8:4, fraction=hard?3:1;
+    const fare=price+100*b,lower=rand(2)?price:price+25,other=lower===price?price+25:price;
+    const choose=(text,answer,hint,steps,visual='',format='number')=>({text,answer,hint,steps,visual,format});
+    const letters=['A','B'];
+    const exercises=[
+      ()=>choose('Make '+money(price),price,'Start with the dollars, then count cents.',money(100*a)+' plus '+(price%100)+' cents.','','cash'),
+      ()=>choose('A customer pays $20 for '+money(price)+'. Give change.',2000-price,'Count on to the next dollar, then up to $20.',money(price)+' + '+money(2000-price)+' = $20.00','🧾 '+(job===8?'Cinema tickets':'Checkout'),'cash'),
+      ()=>choose('Save '+money(a*100)+' a day for '+b+' days. Deposit the total.',a*b*100,'Add one equal amount per day.',b+' × '+money(a*100)+' = '+money(a*b*100),'🐷'.repeat(b),'cash'),
+      ()=>choose('Fence a garden '+a+' m long and '+b+' m wide. How many metres around?',2*(a+b),'Trace the four edges. Opposite edges match.',a+' + '+b+' + '+a+' + '+b+' = '+2*(a+b)+' m','<div style="margin:12px auto;border:4px dashed #eccc76;background:#246c64;width:'+a*17+'px;height:'+b*12+'px"></div>'),
+      ()=>choose('Share '+a*b+' pizza slices equally among '+b+' tables. How many per table?',a,'Give each table one slice at a time.',a*b+' ÷ '+b+' = '+a,'🍽️'.repeat(b)),
+      ()=>choose((job===10?'A crew leaves':job===5?'Launch':'Departure')+' at 9:'+pad(start)+'. Arrival at 9:45. How many minutes?',45-start,'Each gap between clock numbers is five minutes. Count forwards.', '45 − '+start+' = '+(45-start)+' minutes.',clock(start)+' → '+clock(45)),
+      ()=>choose((job===6?'Team points':job===11?'Samples':'Orders')+' in A and B. How many altogether?',a+b,'Add the values at the ends of the bars.',a+' + '+b+' = '+(a+b),visualBars(a,b)),
+      ()=>choose((job===9?'Crack the safe code.':'Predict the next output.')+' Which number comes next?',4*a,'Find the step from the first number to the next.',3*a+' + '+a+' = '+4*a,[a,2*a,3*a,'?'].join(' → ')),
+      ()=>choose(a+' × '+b+' = ?',a*b,'Count '+b+' groups of '+a+'.',Array(b).fill(a).join(' + ')+' = '+a*b),
+      ()=>choose('Round the cash total '+money(roundedFrom)+' to the nearest 5 cents.',price,'Find the two nearest multiples of five and compare the distances.',money(roundedFrom)+' is '+Math.abs(price-roundedFrom)+' cents from '+money(price)+'.','','cash'),
+      ()=>choose('Make '+money(price)+' with the fewest notes and coins.',price,'Start with the largest piece that fits, then repeat.','Use a large piece whenever possible.','','cash'),
+      ()=>choose('The receipt shows '+money(receipt+50)+'. Enter the correct total.',receipt,'Keep the cents and add the dollars.',money(price)+' + '+money(b*100)+' = '+money(receipt),'🧾 '+money(price)+' and '+money(b*100),'cash'),
+      ()=>choose('Count the pile and match its value.',sum(handful),'Group dollars and cents separately.',handful.map(money).join(' + ')+' = '+money(sum(handful)),handful.map(money).join(' • '),'cash'),
+      ()=>choose('Which basket costs less?',lower<other?0:1,'Compare dollars first, then cents.','The prices differ by 25 cents. '+money(price)+' is cheaper.','A · '+money(lower)+' &nbsp; B · '+money(other),'letter'),
+      ()=>choose('A ticket is '+money(price)+' and a snack is '+money(b*100)+'. Show the change from $20.',2000-fare,'Add both costs before subtracting.',money(price)+' + '+money(b*100)+' = '+money(fare)+'. Take this away from $20.','','cash'),
+      ()=>choose('Exchange a $'+(hard?10:5)+' note for coins only.',hard?1000:500,'Two $1 coins equal one $2 coin.',hard?'Five $2 coins make $10.':'Two $2 coins and $1 make $5.','','cash'),
+      ()=>choose('Who gave the correct change for a '+money(price)+' sale paid with $20?',lower===price?0:1,'Add each amount to the sale price.',money(price)+' + '+money(2000-price)+' = $20.','A · '+money(2000-lower)+' &nbsp; B · '+money(2000-other),'letter'),
+      ()=>choose('Prepare '+fraction+'/4 of the pizza. How many slices?',slices*fraction/4,'Split the slices into four equal groups.',slices+' ÷ 4 × '+fraction+' = '+slices*fraction/4,'🍕'.repeat(slices)),
+      ()=>choose('Cut '+b+' planks of '+a+' cm. How many centimetres of timber?',a*b,'Add one length per plank.',b+' × '+a+' cm = '+a*b+' cm','🪵'.repeat(b)),
+      ()=>choose('Each of '+a+' '+(job===4?'pets needs ':'flasks holds ')+unit+' mL. How many mL in all?',a*unit,'Count in steps of '+unit+'.',a+' × '+unit+' mL = '+a*unit+' mL',(job===4?'🐾':'🧪').repeat(a)),
+      ()=>choose('How much heavier is the full box than the empty one, in grams?',b*unit,'Take the empty weight away from the full weight.',(a+b)*unit+' − '+a*unit+' = '+b*unit+' g','⚖️ '+(a+b)*unit+' g • '+a*unit+' g'),
+      ()=>choose('A robot moves '+a+' squares '+b+' times. How far does it go?',a*b,'Add the same distance each time.',a+' × '+b+' = '+a*b,'🤖 '+(' → '+a).repeat(b)),
+      ()=>choose('How many more points does the leading team have?',Math.abs(a-b),'Find the gap between bar lengths.',Math.max(a,b)+' − '+Math.min(a,b)+' = '+Math.abs(a-b),visualBars(a,b))
     ];
-    const [q,target,hint]=qs[k],cash=k<3||k>=9, den=[10000,5000,2000,1000,500,200,100,50,20,10,5];
-    let left=target,optimal=[],pile=[],wrong=0;
-    for(const n of den)while(left>=n){optimal.push(n);left-=n}
-    const choices=[target,target+1,target+a,target-1];choices.push(...choices.splice(0,rand(4)));
+    const {text,answer,hint,steps,visual,format}=exercises[k]();
+    const cash=format==='cash',label=v=>cash?money(v):format==='letter'?letters[v]:v;
+    const available=k===15?den.filter(n=>n<500):den;
+    const optimal=[];
+    let rest=answer;
+    if(cash)for(const n of available)while(rest>=n){optimal.push(n);rest-=n}
+    let pile=[],wrong=0;
+    const choices=format==='letter'?[0,1]:[answer,answer+1,answer+a,answer===0?a+1:answer-1];
+    if(format!=='letter')choices.push(...choices.splice(0,rand(4)));
     function check(n){
-      if(n===target&&(k!==10||pile.length===optimal.length)){
+      if(n===answer&&(k!==10||pile.length===optimal.length)){
         m.skills[k]=Math.min(8,(m.skills[k]||0)+(wrong?0:1));return done()
       }
       wrong++;m.skills[k]=Math.max(0,(m.skills[k]||0)-1);
-      if(wrong===3)return note(hint+'<p>'+q+'</p>'+(cash?optimal.map(money).join(' + ')+' = '+money(target):'Answer: '+target)+'. Try a similar task.',()=>task(k,done));
-      pile=[];draw();
+      if(wrong===3)return note('<b>Let’s work it out</b><p>'+text+'</p>'+visual+'<p>'+steps+'</p>'+(cash?optimal.map(money).join(' + ')+' = ':'')+label(answer)+'. Try a similar task.',()=>task(k,done,shift));
+      if(k===10&&n===answer)hintMessage='Correct amount! Can you use fewer pieces?';
+      else hintMessage=wrong===1?'Have another go.':hint;
+      draw();
     }
+    let hintMessage='';
     function draw(){
-      const sum=pile.reduce((s,n)=>s+n,0);
-      page('Year '+(hard?4:3)+' · '+(licences[k]||'Practice'),'<article>'+q+'<p>'+(wrong===1?'Have another go.':wrong===2?hint:'')+'</p></article>'+
-        (cash?'<article id="counter">Drop money here or tap below<br>'+pile.map(money).join(' + ')+'<h3>'+money(sum)+'</h3>'+btn('Undo',()=>{pile.pop();draw()})+btn('Check',()=>check(sum),'gold')+'</article>'+
-        list(den,n=>btn(money(n),()=>{pile.push(n);draw()},n>=500?'note':'coin')):
-        list(choices,n=>btn(n,()=>check(n)))));
-      if(cash){
-        const counter=d.querySelector('#counter');
-        counter.ondragover=e=>e.preventDefault();
-        let held;
-        d.querySelectorAll('.coin,.note').forEach(el=>{el.draggable=true;el.ondragstart=()=>held=el});
-        counter.ondrop=e=>{e.preventDefault();held?.click()};
-      }
-    }draw()
+      page('Year '+(hard?4:3)+' · '+(licences[k]||'Practice'),'<article>'+text+'</article>'+
+        (work?'<small>'+work+'</small>':'')+visual+'<div role="status">'+hintMessage+'</div>'+
+        (cash?'<article id="counter" style="padding:6px">Drag or tap notes and coins. Practice money only.<div id="pieces"></div><strong aria-live="polite" id="total"></strong> '+btn('Undo',()=>{pile.pop();refresh()})+btn('Clear',()=>{pile=[];refresh()})+btn('Check',()=>check(sum(pile)),'gold')+'</article>'+
+        '<div style="display:flex;flex-wrap:wrap;justify-content:center">'+available.map(n=>btn(money(n),()=>{if(pile.length<100)pile.push(n);refresh()},n>=500?'note':'coin')).join('')+'</div>':
+        list(choices,n=>btn(label(n),()=>check(n)))));
+      if(!cash)return;
+      const counter=d.querySelector('#counter');
+      counter.ondragover=e=>e.preventDefault();
+      let held;
+      d.querySelectorAll('.coin,.note').forEach((el,i)=>{
+        const n=available[i],color=['#92cd95','#f2d862','#fca37b','#81d0ff','#eca7dc','#e8c25d','#e8c25d','#cdd6df','#cdd6df','#cdd6df','#cdd6df'][den.indexOf(n)];
+        Object.assign(el.style,{background:color,color:'#122947',borderColor:'#ffffff80',width:n>=500?'105px':'66px',height:'60px',padding:'2px',fontSize:'15px',clipPath:n===50?'polygon(36% 0,64% 0,87% 13%,100% 36%,100% 64%,87% 87%,64% 100%,36% 100%,13% 87%,0 64%,0 36%,13% 13%)':''});
+        el.draggable=true;el.ondragstart=e=>{held=el;e.dataTransfer.setData('text/plain',money(n))};el.ondragend=()=>held=null;
+      });
+      counter.ondrop=e=>{e.preventDefault();held?.click()};
+      refresh();
+    }
+    function refresh(){
+      d.querySelector('#pieces').textContent=available.filter(n=>pile.includes(n)).map(n=>pile.filter(x=>x===n).length+' × '+money(n)).join('  •  ');
+      d.querySelector('#total').textContent=money(sum(pile))+(pile.length>=100?' · Try larger pieces':'');
+    }
+    draw()
   }
-  function practice(){page('Money practice',list(['Count money','Give change','Deposit savings','Round cash','Fewest pieces','Check receipt'],(s,i)=>btn(s,()=>task([0,1,2,9,10,11][i],()=>note('Correct!',practice)))))}
+  function practice(){
+    const activities=['Count money','Give change','Deposit savings','Round cash','Fewest pieces','Check receipt','Match a pile','Compare prices','Budget a trip','Exchange notes','Check change'];
+    page('Money practice',list(activities,(s,i)=>btn(s,()=>task([0,1,2,9,10,11,12,13,14,15,16][i],()=>note('Correct!',practice)))))
+  }
   function careers(){
-    page('Careers · choose a shift',list(jobs,(name,i)=>{
-      const shifts=m.jobs[i]||0,rank=Math.min(9,Math.floor(shifts/3)),salary=salaries[rank];
-      return btn(name+' · Rank '+(rank+1)+'<br>'+shifts+' shifts · $'+salary,()=>{
+    const shiftsByJob=[[1,9,11],[17,4,8],[2,10,15],[3,18,3],[19,20,19],[5,7,5],[6,22,8],[7,21,7],[0,1,14],[7,16,11],[5,19,5],[6,19,20]];
+    const roles=['Checkout assistant','Kitchen hand','Bank teller','Apprentice','Animal carer','Launch assistant','Rookie','Junior coder','Ticket seller','Trainee investigator','Rescue recruit','Lab assistant'];
+    const icons=['🛒','🍕','🏦','🪵','🐾','🚀','⚽','💻','🎬','🔎','🚒','🔬'];
+    page('Careers · choose a shift','<p>Finish three tasks for payday. Every three shifts earns a promotion up to rank 10. You keep your rank when you switch.</p>'+list(jobs,(name,i)=>{
+      const shifts=m.jobs[i]||0,rank=Math.min(9,Math.floor(shifts/3)),salary=typeof metroPay==='function'?metroPay(i,shifts):salaries[rank];
+      return btn(icons[i]+' '+name+' · Rank '+(rank+1)+'<br><small>'+(rank?['','Junior','Qualified','Senior','Supervisor','Manager','Executive','Director','Expert','World famous'][rank]:roles[i])+'<br>'+shifts+' shifts · '+money(salary*100)+'</small>',()=>{
         m.job=i;
-        const shift=n=>task([[1,9,11],[4],[2,10],[3],[4],[5],[6],[7],[0,1],[7],[5],[6]][i][i===0? n%3 : (i===2||i===8?n%2:0)],()=>{
+        const shift=n=>task(shiftsByJob[i][n],()=>{
           if(n<2)return shift(n+1);
-          m.jobs[i]=shifts+1;m.cash+=salary*100;note('Payday! '+money(salary*100)+(rank<9&&shifts%3===2?' · Promoted!':''),careers)
-        });shift(0)
+          m.jobs[i]=shifts+1;m.cash+=salary*100;receipt(name+' shift',salary*100);const interest=typeof payInterest==='function'?payInterest():0;note('Payday! '+money(salary*100)+(interest?' · Interest '+money(interest):'')+(rank<9&&shifts%3===2?' · Promoted!':''),careers)
+        },{id:i,step:n});shift(0)
       },m.job===i?'gold':'')
     }))
   }
@@ -175,163 +366,575 @@ function enterMetro() {
     if(m.badges.includes(i))return;
     const test=n=>task(i,()=>n?test(n-1):battle(89+i,()=>{m.badges.push(i);note('Licence awarded! '+addPet(89+i))}));test(2)
   })))}
+  const scripts={
+    0:['Platform four','Sunny','The train’s here! Bet I can save a hundred dollars before you do.','I kept our school photo. Here, you take the window seat.'],
+    5:['A golden offer','Chairman Cash','We round every purchase up. Who will miss five cents?','A million customers, though… that’s fifty thousand dollars for us.'],
+    6:['Behind the glass','Sunny','They gave me the keys to the penthouse!','I thought the lift went both ways. Why is there no button for the ground floor?'],
+    9:['Double exposure','Professor Dividend','Two creatures can share one form without losing themselves.','Cash wants me to remove the switch that lets them separate. I hid it in your lab.'],
+    12:['Blackout','Sunny','Every time we won, the photo in the paper was of you.','I just wanted someone to see me. So I signed the order.'],
+    13:['A missing zero','Dr Nought','Look at the dates! Those payments started before Team Profit even existed.','That thing under the tower has been hungry for a very long time.'],
+    15:['The last train','Sunny','Cash promised me a place at the top if I gave him your evidence.','The doors are closing. Please don’t follow me.'],
+    16:['Floor 100','Chairman Cash','I bought this tower. I bought the bank. I even bought your best friend.','Why does the vault still say I owe it more?'],
+    17:['An old friend','Sunny','Go on, use your strongest move! Why are you bringing me that picture?','Our school photo… You kept it too? I’m sorry. Let’s get everyone out.'],
+    18:['The debt collector','Avarion','I was born the first time someone said “just one more”.','Your city is mine until you give back what you stole.'],
+    19:['The view from home','Sunny','We paid back every customer. I sold the penthouse.','Hey, remember the train? I saved two seats for us.']
+  };
+  function certificate(){
+    const name=String(save.name||'Explorer').slice(0,36);
+    const card='<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">'+
+      '<rect width="960" height="640" fill="#112349"/><rect x="24" y="24" width="912" height="592" rx="20" fill="#fffae5" stroke="#dba84d" stroke-width="10"/>'+
+      '<g font-family="Georgia,serif" text-anchor="middle" fill="#142653">'+
+      '<text x="480" y="100" font-size="23" letter-spacing="6">WORD WILDS · METROPOLIS</text>'+
+      '<text x="480" y="185" font-size="63">Master of the Wilds</text>'+
+      '<text x="480" y="255" font-size="26">Presented to</text>'+
+      '<text x="480" y="330" font-size="'+Math.min(47,1150/name.length)+'">'+esc(name)+'</text>'+
+      '<text x="480" y="398" font-size="24">For earning eight city licences and bringing Sunny home.</text>'+
+      '<text x="480" y="465" font-size="22" fill="#765624">Professor P · Infinity University</text></g>'+
+      '<g transform="translate(417 470)">'+sprite(111).replace('<svg ','<svg width="126" height="120" ')+'</g></svg>';
+    page('Your certificate','<div class="award">'+card+'</div>'+btn('Save certificate',()=>{
+      const a=document.createElement('a');
+      a.download='Metropolis-certificate.svg';a.href=URL.createObjectURL(new Blob([card],{type:'image/svg+xml'}));
+      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000)
+    },'gold'))
+  }
+  // Each district hosts eight residents. The field guide also shows the next
+  // available fusion pair so collectors never have to guess how to start.
+  function guide(){
+    const residents=[...new Set(Array.from({length:8},(_,j)=>9+(m.district*8+j)%101))];
+    const found=residents.filter(i=>m.pets[i]).length;
+    const trail=recipes.find(r=>!m.discoveries.includes(r[2]));
+    const target=trail?trail.slice(0,2).map(i=>names[i]+' · '+districts[Math.floor((i-9)/8)]).join('<br>'):'Every secret fusion discovered!';
+    page('Field guide · '+districts[m.district],'<p>'+found+' / '+residents.length+' residents befriended</p>'+
+      btn('Wild encounter',wild,'gold')+btn('Travel',map)+btn('Team',team)+
+      list(residents,i=>'<article>'+sprite(i,null)+names[i]+'<br><small>'+types[typeOf(i)]+' · '+(m.pets[i]?'Befriended':'Wild')+'</small></article>')+
+      '<article><b>Next fusion clue</b><p>'+target+'</p>'+btn('Fusion lab',lab)+'</article>'+
+      '<p>Type advantage follows this loop. Each type gets one extra point against the next.</p>'+types.join(' → ')+' → '+types[0])
+  }
+  function theatre(){
+    page('City cinema',list(Object.keys(scripts).map(Number).filter(i=>i<=m.chapter),i=>btn(scripts[i][0],()=>screen(i,theatre))))
+  }
+  function screen(i,next){
+    const [title,actor,first,last]=scripts[i];
+    const gold=actor==='Chairman Cash',night=i>=12&&i<19;
+    const coat=gold?'#efae24':actor==='Sunny'?(night?'#654695':'#e75f37'):'#74dac6';
+    const stars=Array.from({length:32},(_,j)=>'<circle cx="'+(j*157%640)+'" cy="'+(j*41%129)+'" r="'+(j%3+1)+'" fill="#fff3aa"/>').join('');
+    const train='<g class="train"><rect x="-160" y="70" width="910" height="86" rx="23" fill="#f5e7cd"/><path stroke="#ca4a35" stroke-width="12" d="M-150 136H740"/>'+Array.from({length:14},(_,j)=>'<rect x="'+(j*68-140)+'" y="81" width="50" height="39" rx="7" fill="#254261"/>').join('')+'</g>';
+    const art='<svg viewBox="0 0 640 200" aria-hidden="true"><rect width="640" height="200" fill="'+(night?'#28214f':'#f09866')+'"/>'+stars+
+      '<circle cx="503" cy="80" r="55" fill="#ffdf93"/>'+Array.from({length:18},(_,j)=>'<rect x="'+j*37+'" y="'+(47+j*33%83)+'" width="36" height="170" fill="#403864"/>').join('')+
+      (i===0||i===15||i===19?train:'')+'<rect y="154" width="640" height="46" fill="#172544"/>'+
+      '<g class="actor"><path d="M187 202Q196 134 260 134Q324 134 333 202" fill="'+coat+'"/><path fill="#ffe29b" d="M234 145L287 145L259 175Z"/><rect x="209" y="44" width="100" height="97" rx="36" fill="#d99367"/><path fill="#392649" d="M202 95Q181 35 224 32L211 15Q306 2 313 49L315 92L294 67L240 54L249 71L213 65Z"/><g fill="#302344"><circle cx="238" cy="90" r="5"/><circle cx="281" cy="90" r="5"/></g><path fill="none" stroke="#663844" stroke-width="4" d="M246 114 Q260 '+(night?104:129)+' 274 114"/>'+
+      (gold?'<path stroke="#ffd453" fill="#302741" stroke-width="5" d="M213 80h40v22h-40zM264 80h40v22h-40zM253 88h11"/>':'')+'</g></svg>';
+    function frame(part){
+      page('Metropolis','<div class="film">'+art+(i===18?sprite(110):i===19?sprite(111):'')+'</div><article><b>'+title+' · '+actor+'</b><p>'+(part?last:first)+'</p></article>'+btn('Continue',part?next:()=>frame(1),'gold')+btn('Skip scene',next));
+      currentTrack=i===19?5:night?3:4;
+    }frame(0)
+  }
+  function premiere(i,next){
+    if(!scripts[i]||m.films.includes(i))return next();
+    m.films.push(i);screen(i,next)
+  }
   function side(){
     const i=m.side.length;
-    if(i===40)return note('All forty neighbours helped!');
-    page('Neighbour '+(i+1)+' of 40','Help at '+districts[i%11]+' with '+licences[i%8]+'. '+btn('Help',()=>{
-      m.district=i%11;task(i%8,()=>{m.side.push(i);m.cash+=10000;note('Thank you! $100 earned.'+(i%10===9?addPet(112+Math.floor(i/10)):''))})
+    if(i>=40)return note('All forty neighbours helped! The four guardians are back together.');
+    const [person,goal]=[
+      ['Mina at the ferry','count the ticket float'],['Jax the grocer','give a customer change'],['Pip at the shelter','save for a new habitat'],['Ash the builder','fence a community garden'],
+      ['Jo the chef','share lunch fairly'],['Lee the conductor','time a journey'],['Zara at the nursery','count plant orders'],['Cam the engineer','decode a lift sequence']
+    ][i%8];
+    const place=(i*7)%11;
+    page('Neighbour '+(i+1)+' of 40','<article>'+person+' needs help to '+goal+' in '+districts[place]+'.<p>Reward · $100'+(i%10===9?' and a Mythical companion':'')+'</p></article>'+btn('Help',()=>{
+      m.district=place;task(i%8,()=>{m.side.push(i);m.cash+=10000;receipt('Neighbour reward',10000);note('Thank you! $100 earned.'+(i%10===9?addPet(112+Math.floor(i/10)):''))})
     }))
   }
   function wild(){
     const id=rand(10)?9+(m.district*8+rand(8))%101:rand(3)*3;
-    battle(id,()=>{m.caught=true;note('Befriended '+addPet(id)+'!')})
+    battle(id,()=>{
+      m.caught=true;
+      const visitor=addPet(id);
+      const rescue=Object.keys(m.pets).length<2&&m.chapter===3?'<p>Your neighbour also entrusted you with '+addPet(9)+'!</p>':'';
+      note('Befriended '+visitor+'!'+rescue)
+    })
   }
   function battle(id,win){
-    let hp=id>=98?4:2,life=3;
-    const p=m.pets[m.lead], power=(m.stars[m.lead]||0)+(m.fusion?1:0)+(m.mentor&&save.team[m.mentor]?1:0);
+    const p=m.pets[m.lead],boss=id>=98;
+    const level=Math.min(100,p.lv+2);
+    const power=(m.stars[m.lead]||0)+(m.fusion?1:0)+mentorPower();
+    const attackType=m.fusion?6:typeOf(m.lead), defence=typeOf(id);
+    const edge=(attackType+1)%7===defence;
+    let hp=(boss?4:2)+Math.floor(level/40),life=3,feedback='';
+    const max=hp;
     function turn(){
-      const a=rand((m.skills[8]||0)>=3?11:5)+2,b=2+rand(9),answer=a*b;
+      const advanced=(m.skills[8]||0)>=3;
+      const a=rand(advanced?11:5)+2,b=2+rand(9);
+      const mode=rand(4),x=a*10+b,y=b*2;
+      const [expr,answer,hint]=[
+        [a+' × '+b,a*b,'Think of '+a+' groups of '+b],
+        [a*b+' ÷ '+b,a,'What times '+b+' makes '+a*b+'?'],
+        [x+' + '+y,x+y,'Add tens and ones separately.'],
+        [x+' − '+y,x-y,'Count up from '+y+' to '+x+'.']
+      ][mode];
       const options=[answer,answer+a,answer-1];options.push(...options.splice(0,rand(3)));
-      page(names[id]+' · Lv '+Math.min(100,p.lv+2),sprite(id)+types[id%7]+' · '+'💗'.repeat(hp)+'<article>'+names[m.lead]+' · '+'💚'.repeat(life)+'<h3>'+a+' × '+b+' = ?</h3></article>'+list(options,n=>btn(n,()=>{
-        if(n===answer){hp-=1+Number(power>0)+Math.floor(power/4);m.skills[8]=(m.skills[8]||0)+1}
-        else {life--;m.skills[8]=Math.max(0,(m.skills[8]||0)-1)}
-        if(!life)return note('Rest up and try again. '+a+' × '+b+' = '+answer);
-        if(hp>0)return turn();
-        p.lv=Math.min(100,p.lv+5);
-        if(m.lead<9&&m.lead%3<2&&p.lv>=(m.lead%3+1)*20){addPet(m.lead+1);Object.assign(m.pets[++m.lead],p)}
-        win()
-      })))
+      page(names[id]+' · Lv '+level,
+        '<div class="arena"><div>'+sprite(m.lead)+leadName()+'<br>'+types[attackType]+' · '+'💚'.repeat(life)+'</div><b>VS</b><div>'+sprite(id)+types[defence]+'<br><meter min="0" max="'+max+'" value="'+hp+'"></meter> '+hp+'</div></div>'+
+        '<article>'+(edge?'Type advantage! +1 damage. ':'')+(feedback||'Correct answers power your next move.')+'<h3>'+expr+' = ?</h3>'+hint+'</article>'+
+        list(options,n=>btn(n,()=>{
+          if(n===answer){
+            const damage=1+Number(power>0)+Math.floor(power/4)+Number(edge);
+            hp-=damage;m.skills[8]=Math.min(8,(m.skills[8]||0)+1);
+            feedback='Correct! '+damage+' damage.';tone(79,.34,.09)
+          }else{
+            life--;m.skills[8]=Math.max(0,(m.skills[8]||0)-1);
+            feedback=expr+' = '+answer+'. You can do this!';tone(48,.45,.06)
+          }
+          if(!life)return note('Rest up and try again. '+expr+' = '+answer);
+          if(hp>0)return turn();
+          p.lv=Math.min(100,p.lv+5);advanceCompanions();
+          if(id===110)addPet(id);
+          win()
+        })))
+      currentTrack=boss?3:2;
     }turn()
   }
+  function typeOf(i){
+    if(i===m.fusion?.a)return 6;
+    if(i<9)return [0,0,3,4,4,4,2,2,5][i];
+    if(i>=110)return i===110?4:5;
+    return [0,4,2,0,1,2,3,0,3,5][Math.floor((i-9)/10)]??4;
+  }
+  function blend(a,b){
+    const recipe=recipes.find(([x,y])=>x===Math.min(a,b)&&y===Math.max(a,b));
+    return recipe?.[2]||names[a].slice(0,4)+names[b].slice(3);
+  }
+  function leadName(){return m.fusion?blend(m.fusion.a,m.fusion.b):names[m.lead]}
+  function mentorPower(){
+    if(!m.mentor||!save.team[m.mentor])return 0;
+    return 1+Math.floor((m.stars['legacy-'+m.mentor]||0)/2);
+  }
+  function advanceCompanions(){
+    if(mentorPower()){
+      const id=m.mentor;
+      m.training ||= {};
+      m.training[id]=Math.min(100,(m.training[id]??100)+5);
+    }
+    const i=m.lead,p=m.pets[i];
+    if(i>=9||i%3===2||p.lv<(i%3+1)*20||m.fusion)return;
+    addPet(i+1);
+    const next=m.pets[++m.lead];
+    next.lv=Math.max(p.lv,next.lv);
+    next.v=Math.max(p.v,next.v);
+    m.stars[i+1]=Math.max(m.stars[i]||0,m.stars[i+1]||0);
+  }
   function team(){
-    page('Companions',list(Object.keys(m.pets),key=>{
+    const companions=Object.keys(m.pets);
+    const mentors=Object.keys(save.team).filter(id=>SPECIES[id]&&lvOf(id)===100);
+    const body='<article>'+sprite(m.lead)+'<b>'+leadName()+'</b> · '+types[typeOf(m.lead)]+'<br>'+companions.length+' / '+names.length+' companions · '+(m.discoveries||[]).length+' / 30 secret fusions<br>'+btn('Fusion lab',lab)+'</article>';
+    const cards=list(companions,key=>{
       const i=+key,p=m.pets[i];
-      return btn(sprite(i)+variants[p.v]+' '+names[i]+' Lv '+p.lv+' ⭐'+(m.stars[i]||0),()=>{
+      return btn(sprite(i,null)+names[i]+'<br><small>'+variants[p.v]+' Lv '+p.lv+' ★'+(m.stars[i]||0)+'</small>',()=>{
+        if(m.fusion)return lab();
         m.lead=i;
-        if(p.lv===100)return ascend(i,()=>p.lv=1);town()
-      })
-    })+list(Object.keys(save.team).filter(id=>SPECIES[id]&&lvOf(id)===100),id=>btn('Mentor · '+SPECIES[id].name,()=>{m.mentor=id;town()})))
+        if(p.lv===100)return ascend(i,()=>p.lv=1);
+        town()
+      },m.lead===i?'gold':'')
+    });
+    const academy=mentors.length?'<h3>University mentors</h3><p>Level 100 friends can train again here. Each victory adds five city levels. Their original levels stay safe.</p>'+list(mentors,id=>{
+      const key='legacy-'+id,level=m.training?.[id]??100;
+      return btn(SPECIES[id].name+'<br>City Lv '+level+' ★'+(m.stars[key]||0),()=>{
+        m.mentor=id;
+        if(level===100)return ascend(key,()=>{m.training ||= {};m.training[id]=1});
+        town()
+      },m.mentor===id?'gold':'')
+    }):'<p>Reach level 100 with a school companion to train a mentor.</p>';
+    page('Companions',body+cards+academy)
   }
   function ascend(id,reset){
     if(m.stars[id]>=5)return town();
-    page('Ascension','Return to level 1 for a permanent star? '+btn('Ascend',()=>{reset();m.stars[id]=(m.stars[id]||0)+1;team()})+btn('Cancel',town))
+    page('Ascension','Return to city level 1 for a permanent star? Your original school team stays intact.<p>'+btn('Ascend',()=>{reset();m.stars[id]=(m.stars[id]||0)+1;team()})+btn('Keep level',town)+'</p>')
   }
   function lab(){
     const a=m.lead;
-    if(m.fusion)return page('Fusion lab',m.fusion.name+' · Double strike '+btn('Separate',()=>{delete m.fusion;lab()}));
-    page('Fuse with '+names[a],list(Object.keys(m.pets).map(Number).filter(i=>i!==a),b=>{
-      const recipe=recipes.find(([x,y])=>x===Math.min(a,b)&&y===Math.max(a,b));
-      const name=recipe?.[2]||names[a].slice(0,4)+names[b].slice(3);
-      return btn(sprite(b)+name+' · $5',()=>{if(pay(500)){m.fusion={a,b,name};m.fused=true;lab()}})
-    })+'<p>Both companions keep their levels and variants. Encounter more creatures to unlock more combinations.</p>')
-  }
-  const cars=['Walking','Bicycle','Scooter','Hoverboard','Hatchback','Supercar','Helicopter','Yacht','Private jet','UFO'];
-  const properties=['Studio','Small house','Suburban home','Luxury apartment','Mansion','Penthouse','Private island','Floating fortress'];
-  const decor=['🚽','🛝','🛏️','🎥','🎢','🦖','🐠','🚇','🦁','🏰','🪸','☁️','🛰️','🌕','🪐','🌌'];
-  const luxury=['Golden toilet','Indoor waterslide','Diamond bed','Cinema','Rollercoaster','Dinosaur','Aquarium','Subway','Zoo','Golden mansion','Underwater palace','Floating castle','Space station','Moon','Planet','Pocket dimension'];
-  function storeView(title,items,prices,key){
-    page(title,list(items,(s,i)=>{
-      const got=!prices[i]||m.owned.includes(s);
-      return btn(s+'<br>'+(got?'Use':money(prices[i]*100)),()=>{
-        if(!got){if(!pay(prices[i]*100))return;m.owned.push(s);m.assets=(m.assets||0)+prices[i]*100}
-        m[key]=i;
-        if(key==='car')map();else home()
-      })
+    if(m.fusion){
+      const {a:x,b}=m.fusion;
+      return page('Fusion lab',sprite(x,b)+'<b>'+blend(x,b)+'</b><p>'+names[x]+' + '+names[b]+' · +1 battle power</p>'+btn('Separate',()=>{delete m.fusion;lab()})+btn('Keep together',town))
+    }
+    const options=Object.keys(m.pets).map(Number).filter(i=>i!==a);
+    if(!options.length)return page('Fusion lab','Befriend another companion first. '+btn('Wild encounter',wild));
+    page('Fuse with '+names[a],'<p>Both companions keep their levels and variants. Fuse for +1 battle power. Separate for free.</p>'+list(options,b=>{
+      const name=blend(a,b),secret=recipes.some(r=>r[2]===name);
+      return btn(sprite(a,b)+name+'<br><small>With '+names[b]+' · $5</small>',()=>{
+        if(!pay(500))return;
+        receipt('Fusion lab',-500);m.fusion={a,b,name};m.fused=true;
+        m.discoveries ||= [];
+        if(secret&&!m.discoveries.includes(name))m.discoveries.push(name);
+        lab()
+      },secret?'gold':'')
     }))
   }
-  function garage(){storeView('Garage',cars,[0,100,500,2500,10000,250000,1e6,1e7,1e8,1e9],'car')}
-  function housing(){storeView('Property',properties,[0,500,2500,10000,50000,250000,1e6,1e7],'house')}
-  function shop(){storeView('Room shop',luxury,[1e5,25e4,5e5,1e6,5e6,1e7,25e6,5e7,1e8,25e7,5e8,1e9,5e9,1e10,1e11,1e12],'item')}
+  const cars=['Walking','Bicycle','Scooter','Hoverboard','Hatchback','Supercar','Helicopter','Yacht','Private jet','UFO'];
+  const properties=['Studio','Small house','Suburban home','Luxury apartment','Mansion','Penthouse','Private island','Floating fortress','Celestial Palace'];
+  const decor=['🚽','🛝','🛏️','🎥','🎢','🦖','🐠','🚇','🦁','🏰','🪸','☁️','🛰️','🌕','🪐','🌌'];
+  const luxury=['Golden toilet','Indoor waterslide','Diamond bed','Cinema','Rollercoaster','Dinosaur','Aquarium','Subway','Zoo','Golden mansion','Underwater palace','Floating castle','Space station','Moon','Planet','Pocket dimension'];
+  const hats=['🎓','👒','🎩','👑'];
+  const tops=['#12aeae','#ad74fc','#ee5964','#ffc851','#80caff','#4bd390'];
+  const hairColours=['#3d2a31','#eb982e','#a2503c','#602aa9','#0c7893','#f9d792'];
+  const skins=['#edb286','#78452b','#fae0b9','#a0613e'];
+  const floors=['#e6b781','#8ddeb8','#f4b7c6','#99adf2','#f4cf6d'];
+  const wallpaper=['#176963','#3a2878','#1b4876','#80365c'];
+  const standard=['🪴','🛋️','🪑','🪟','🧱','🛌','🪞','🚪','📺','🧸','🕹️','🖼️','💡','📚','🪵','🌳','🛁','🍽️'];
+  const catalog={
+    car:[cars,[0,100,500,2500,10000,250000,1e6,1e7,1e8,1e9]],
+    house:[properties,[0,500,2500,10000,50000,250000,1e6,1e7,0]],
+    item:[luxury,[1e5,25e4,5e5,1e6,5e6,1e7,25e6,5e7,1e8,25e7,5e8,1e9,5e9,1e10,1e11,1e12]],
+    outfit:[hats,[0,10,100,10000]]
+  };
+  // Salaries are dollars. Transactions, goals and interest always use integer cents.
+  function metroPay(job,shifts){
+    const level=Math.floor(shifts/3);
+    const payRate=level<10?salaries[level]:Math.min(5e10,25e5*2**(level-9));
+    return Math.max(0,Math.min(payRate,Math.floor((8e15-m.cash-m.bank-(m.assets||0))/100)));
+  }
+  function payInterest(){
+    const earned=Math.min(5000,Math.floor(m.bank/1000)*100);
+    m.bank+=earned;
+    if(earned)receipt('Savings bonus',earned);
+    return earned;
+  }
+  function receipt(label,cents){
+    m.receipts=[[label,cents],...(m.receipts||[])].slice(0,12);
+  }
+  function metroAvatar(){
+    const tint=skins[m.tone]||skins[0],hair=hairColours[m.hair]||hairColours[0],coat=tops[m.top]||tops[0];
+    const hat=hats[m.outfit]||hats[0];
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 128" width="100" height="128" role="img" aria-label="My city explorer">'+
+      '<ellipse cx="50" cy="118" rx="33" ry="6" fill="#111939" opacity=".4"/><g stroke="#21213e" stroke-width="3" stroke-linejoin="round">'+
+      '<path fill="#344974" d="M32 91H68V116H54L50 100L46 116H32Z"/><path fill="'+coat+'" d="M30 96L27 91L17 85L28 68Q50 58 72 68L83 85L73 91L70 96Z"/>'+
+      '<circle cx="22" cy="88" r="6" fill="'+tint+'"/><circle cx="78" cy="88" r="6" fill="'+tint+'"/>'+
+      '<rect x="24" y="28" width="52" height="44" rx="19" fill="'+tint+'"/><path fill="'+hair+'" d="M22 52Q9 12 49 18Q84 12 78 50L64 33L52 42L51 34Q42 45 26 44Z"/>'+
+      '<path d="M38 49v5m24-5v5m-17 5q5 6 10 0" stroke-linecap="round" fill="none"/></g>'+
+      '<text x="50" y="34" text-anchor="middle" font-size="35">'+hat+'</text><text x="50" y="90" text-anchor="middle" font-size="14">'+(m.uniform?['🛍️','🍕','🏦','🔨','🐾','🚀','⚽','💻','🎬','🔎','🚒','🔬'][m.job]||'⭐':'⭐')+'</text></svg>';
+  }
+  function chooseColour(title,key,palette,next){
+    return '<div>'+title+' '+palette.map((colour,i)=>btn('<span aria-label="'+title+' '+(i+1)+'" style="display:inline-block;border:1px solid white;border-radius:50%;width:20px;height:20px;background:'+colour+'">'+((m[key]||0)===i?'✓':'')+'</span>',()=>{m[key]=i;next()})).join('')+'</div>';
+  }
+  function wardrobe(){
+    page('Wardrobe',metroAvatar()+chooseColour('Hair','hair',hairColours,wardrobe)+chooseColour('Skin','tone',skins,wardrobe)+chooseColour('Top','top',tops,wardrobe)+
+      (m.job!=null?btn(m.uniform?'Wear star badge':'Wear '+jobs[m.job]+' badge',()=>{m.uniform=!m.uniform;wardrobe()}):'')+
+      btn('Hat shop',()=>storeView('Hat shop','outfit'))+btn('Home',home));
+  }
+  function storeView(title,key){
+    const [items,prices]=catalog[key];
+    const back=()=>storeView(title,key);
+    const wear=i=>{
+      m[key]=i;
+      if(key==='item')m.selected=decor[i];
+      if(key==='car')map();else if(key==='outfit')wardrobe();else home();
+    };
+    page(title,list(items,(s,i)=>{
+      const cents=prices[i]*100,owned=m.owned.includes(s);
+      if(key==='house'&&i===8&&!owned)return '<article>🔒 Finish Sunny’s story for the palace.</article>';
+      const prefix=key==='item'?decor[i]+' ':'';
+      if(!cents||owned)return btn(prefix+s+'<br>Use',()=>wear(i),m[key]===i?'gold':'');
+      return btn(prefix+s+'<br>'+money(cents),()=>{
+        const canBuy=m.cash>=cents;
+        page('Review purchase','<article>'+prefix+s+'<h3>'+money(cents)+'</h3>Wallet '+money(m.cash)+'<br>'+
+          (canBuy?'Left after buying '+money(m.cash-cents):'Still needed '+money(cents-m.cash))+'</article>'+
+          (canBuy?btn('Buy '+s,()=>{
+            if(m.owned.includes(s)||!pay(cents))return;
+            m.owned.push(s);m.assets=(m.assets||0)+cents;receipt(s,-cents);
+            if(m.goal?.key===key&&m.goal.i===i)delete m.goal;
+            wear(i)
+          },'gold'):'')+
+          btn('Set savings goal',()=>{m.goal={key,i};bank()})+btn('Cancel',back));
+      });
+    }));
+  }
+  function garage(){storeView('Garage','car')}
+  function housing(){storeView('Property','house')}
+  function shop(){storeView('Room shop','item')}
   function home(){
-    const size=4+(m.house||0);
-    page(properties[m.house||0],btn('Property',housing)+btn('Furniture',shop)+btn('Wardrobe',()=>storeView('Wardrobe',['🎓','👒','🎩','👑'],[0,10,100,10000],'outfit'))+
-      '<p>Select furniture, then choose a square. Tap an occupied square to clear it.</p>'+
-      ['🪴','🛋️','🪑','🪟','🧱',...decor.filter((s,i)=>m.owned.includes(luxury[i]))].map(s=>btn(s,()=>{m.selected=s;home()},m.selected===s?'gold':'')).join('')+
-      '<div class="room" style="grid-template-columns:repeat('+size+',1fr)">'+Array.from({length:size*size},(_,i)=>{
-        const k=(m.house||0)+'-'+i;
-        return btn(m.furniture[k]||'·',()=>{if(m.furniture[k])delete m.furniture[k];else m.furniture[k]=m.selected||'🪴';home()})
-      }).join('')+'</div>')
+    const house=m.house||0,size=4+house,floor='floor'+house;
+    const tools=[...new Set([...standard,...decor.filter((s,i)=>m.owned.includes(luxury[i]))])];
+    const current=tools.includes(m.selected)?m.selected:tools[0];
+    const put=(key,value)=>{if(value)m.furniture[key]=value;else delete m.furniture[key];home()};
+    page(properties[house],btn('Property',housing)+btn('Furniture',shop)+btn('Wardrobe',wardrobe)+
+      chooseColour('Floor',floor,floors,home)+'<p>Tap a piece, then tap a square. Tap a filled square to clear it. Drag between squares to swap pieces.</p>'+
+      tools.map(s=>btn(s,()=>{m.selected=s;home()},current===s?'gold':'')).join('')+
+      '<div class="room" style="grid-template-columns:repeat('+size+',1fr);padding:5px;border-radius:12px">'+Array.from({length:size*size},(_,i)=>{
+        const k=house+'-'+i,here=m.furniture[k];
+        return btn(tools.includes(here)?here:'·',()=>put(k,here?null:current))
+      }).join('')+'</div>');
+    let source;
+    d.querySelectorAll('.room button').forEach((b,i)=>{
+      b.style.background=floors[m[floor]]||floors[0];
+      b.style.minWidth='0';b.style.fontSize='clamp(12px,'+(48/size)+'vw,30px)';
+      b.setAttribute('aria-label','Square '+(i+1)+' '+b.innerText);
+      const k=house+'-'+i;
+      b.draggable=!!m.furniture[k];b.ondragstart=()=>source=k;
+      b.ondragover=e=>e.preventDefault();b.ondragend=()=>source=null;
+      b.ondrop=e=>{e.preventDefault();if(!source||source===k)return;
+        const piece=m.furniture[source];
+        if(m.furniture[k])m.furniture[source]=m.furniture[k];else delete m.furniture[source];
+        put(k,piece)
+      }
+    });
+  }
+  function goalCard(){
+    const g=m.goal;
+    if(!g||!Object.hasOwn(catalog,g.key)||!Number.isInteger(g.i))return '<p>Choose a shop item to set your first savings goal.</p>';
+    const [names,prices]=catalog[g.key],target=prices[g.i]*100;
+    if(!(target>0))return '';
+    return '<article>Saving for '+names[g.i]+' · '+money(target)+'<br><progress style="width:85%;accent-color:#41e6ac" max="'+target+'" value="'+Math.min(target,m.bank)+'"></progress><br>'+
+      (target>m.bank?money(target-m.bank)+' more to save.':'Goal met! Withdraw your savings before buying.')+
+      '<br>'+btn('Visit shop',()=>storeView(names[g.i],g.key))+btn('Clear goal',()=>{delete m.goal;bank()})+'</article>';
   }
   function bank(){
-    page('WildBank · '+money(m.bank),'<input id="amount" aria-label="Dollars" type="number" min="0.01" step="0.01" placeholder="Dollars">'+[1,-1].map(sign=>btn(sign===1?'Deposit':'Withdraw',()=>{
-      const field=d.querySelector('#amount'),n=Math.round(field.valueAsNumber*100);
-      if(!field.checkValidity()||!Number.isSafeInteger(n)||n<=0||n>(sign===1?m.cash:m.bank))return note('Check your amount and balance.',bank);
-      m.bank+=sign*n;m.cash-=sign*n;bank()
-    })).join('')+btn('Donate $5',()=>{if(pay(500)){m.gifts=(m.gifts||0)+1;note('Thank you! Gifts: '+m.gifts)}}))
+    page('WildBank · '+money(m.bank),'<article>Wallet '+money(m.cash)+'<p>Each shift earns $1 extra per $10 in savings, up to $50.</p>'+
+      '<input id="amount" aria-label="Dollars" inputmode="decimal" type="number" min="0.01" step="0.01" placeholder="Dollars"><br>'+[1,-1].map(sign=>btn(sign===1?'Deposit':'Withdraw',()=>{
+        const field=d.querySelector('#amount'),n=Math.round(field.valueAsNumber*100);
+        if(!/^\d+(\.\d{1,2})?$/.test(field.value)||!field.checkValidity()||!Number.isSafeInteger(n)||n<=0||n>(sign===1?m.cash:m.bank))return note('Use an amount within your balance, such as 2.50.',bank);
+        m.bank+=sign*n;m.cash-=sign*n;
+        receipt(sign===1?'Into savings':'Into wallet',n);bank()
+      })).join('')+btn('Donate $5',()=>{if(pay(500)){m.gifts=(m.gifts||0)+1;receipt('Park restoration',-500);note('Thank you! You’ve given '+money(m.gifts*500)+' to restore Central Park.',bank)}})+'</article>'+
+      goalCard()+btn('Receipts',receipts)+btn('Work a shift',careers))
+  }
+  function receipts(){
+    page('Last 12 transactions',(m.receipts||[]).map(([s,n])=>'<article>'+esc(String(s))+' · '+(n<0?'−':'')+money(Math.abs(n))+'</article>').join('')||'Visit a shop or WildBank to start your ledger.');
   }
   function phone(){
     if(m.lead==null)return start();
-    const value=(m.cash+m.bank+(m.assets||0))/100;
-    const rank=[0,100,1000,1e4,1e5,1e6,1e7,1e8,1e9,1e11,1e12].filter(n=>value>=n).length-1;
-    page('WildPhone','Net worth '+money(value*100)+' · '+['Broke Graduate','Penny Saver','Money Maker','Rising Star','High Roller','Millionaire','Multimillionaire','Tycoon','Billionaire','Economic Overlord','Master of Money'][rank]+list(['🏦 WildBank','🗺 Map','💬 Messages','💼 Careers','🏡 Property','🛍 Shop','🧬 Fusion','🚘 Garage','🎵 Music '+(audio?'off':'on'),'🌤 Weather'],(s,i)=>btn(s,[bank,map,()=>note(scenes[m.chapter]||'Sunny: Thank you.'),careers,housing,shop,lab,garage,music,()=>note(weather())][i])))
+    const total=m.cash+m.bank+(m.assets||0);
+    const rank=[0,100,1000,1e4,1e5,1e6,1e7,1e8,1e9,1e11,1e12].filter(n=>total>=n*100).length-1;
+    const title=rank===10&&m.gifts>=10?'Beyond Wealth':['Broke Graduate','Penny Saver','Money Maker','Rising Star','High Roller','Millionaire','Multimillionaire','Tycoon','Billionaire','Economic Overlord','Master of Money'][rank];
+    const apps=[
+      ['🎬 Story replay',theatre],['🎚 Sound settings',soundDesk],
+      ['🏦 WildBank',bank],['🗺 Map',map],['💬 Messages',()=>note(scenes[m.chapter]||'Sunny: Thank you.',phone)],['💼 Careers',careers],['🏡 Property',housing],['🛍 Shop',shop],['🧬 Fusion',lab],['🚘 Garage',garage],['🎵 Music '+(audio?'off':'on'),music],['🌤 Weather',()=>note(weather()+' in '+districts[m.district],phone)],
+      ['🧢 Wardrobe',wardrobe],['🧾 Receipts',receipts],['📊 Net worth',()=>note('Wallet '+money(m.cash)+'<br>+ savings '+money(m.bank)+'<br>+ purchases '+money(m.assets||0)+'<h3>'+money(total)+'</h3>',phone)],
+      ['📰 City news',()=>note((titles[m.chapter]||'Team Profit falls')+'<p>'+m.side.length+' neighbours helped · '+m.badges.length+' licences earned.</p>',phone)],
+      ['📷 Album',()=>page('Companion album',list(Object.keys(m.pets),id=>'<article>'+sprite(+id)+names[id]+'</article>')+btn('Back',phone))],
+      ['🏆 Milestones',()=>note('Licences '+m.badges.length+'/8<br>Chapters '+m.chapter+'/20<br>Neighbours '+m.side.length+'/40<br>Gifts '+(m.gifts||0),phone)]
+    ];
+    page('WildPhone','<article style="background:linear-gradient(145deg,'+(wallpaper[m.wall]||wallpaper[0])+',#16214b);border:4px solid #526aa1;border-radius:25px">'+metroAvatar()+'<h3>'+title+'</h3>Net worth '+money(total)+chooseColour('Wallpaper','wall',wallpaper,phone)+list(apps,([label,action])=>btn(label,action))+'</article>')
   }
   function weather(){return ['Clear','Rain','Sunset'][Math.floor(Date.now()/120000)%3]}
   function travel(i){m.district=i;town()}
   function streets(){
-    const places=['🏦','💼','🏡','🏅','🧬','🌿','🏬','🚘','📬','🚉'];
+    const labels=['WildBank','Jobs','Home','Licences','Fusion lab','Park','Shop','Garage','Neighbours','Station'];
     const actions=[bank,careers,home,badges,lab,wild,shop,garage,side,map];
-    const labels=['WildBank','Work','Home','Licence hall','Fusion lab','Park','Shop','Garage','Neighbours','Station'];
-    const vehicle=['🚶','🚲','🛴','🛹','🚗','🏎️','🚁','🛥️','✈️','🛸'][m.car];
-    let x=300,y=160,near=-1,last=0,keys=new Set();
-    page(districts[m.district],'<canvas width="600" height="320" tabindex="0" style="width:100%;border-radius:14px"></canvas><p id="hint"></p>'+btn('Enter',interact,'gold')+'<p>Use arrow keys to move. Stop by a doorway and press Enter. Drive off either side to change districts.</p>'+btn('Change paint',()=>{m.paint=((m.paint||0)+60)%360;persist()}));
-    const canvas=d.querySelector('canvas'),ctx=canvas.getContext('2d');
-    canvas.focus();
-    function interact(){if(near>=0)actions[near]()}
+    // Merchants shift positions along the tram line. Doors always face the footpath.
+    const shopAt=n=>(n+m.district*3)%10;
+    const keys=new Set(), still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let x=300,y=190,last=0,near=-1,target=null,painted='',hint='';
+    page(districts[m.district],'<canvas width="1440" height="760" tabindex="0" aria-label="Street map. Tap a shop to walk inside, or use the shortcuts below." style="display:block;width:100%;border-radius:14px;touch-action:manipulation"></canvas><div id="hint" style="margin-top:8px"></div>'+
+      btn('Enter',enter,'gold')+btn('Travel',map)+btn('Postcard',postcard)+
+      (m.car?btn('Paint vehicle',()=>{m.paint=((m.paint||0)+60)%360;persist();canvas.focus()}):'')+
+      '<p>Tap a shop, or use arrow keys and Enter. Cross either edge to change districts.</p><details><summary>Street shortcuts</summary>'+list(labels,(label,n)=>btn(label,actions[n]))+'</details>');
+    const canvas=d.querySelector('canvas'),ctx=canvas.getContext('2d'),message=d.querySelector('#hint');
+    const backdrop=document.createElement('canvas'),bg=backdrop.getContext('2d');
+    backdrop.width=canvas.width;backdrop.height=canvas.height;
+    ctx.scale(2,2);bg.scale(2,2);canvas.focus({preventScroll:true});
+    const buddy=new Image();
+    const svg=new DOMParser().parseFromString(sprite(m.lead),'image/svg+xml').documentElement;
+    svg.setAttribute('width','96');svg.setAttribute('height','96');svg.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    buddy.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    function enter(){if(near>=0)actions[shopAt(near)]();else canvas.focus()}
+    canvas.onpointerdown=e=>{
+      canvas.focus({preventScroll:true});
+      const bounds=canvas.getBoundingClientRect(),tx=720*(e.clientX-bounds.left)/bounds.width,ty=380*(e.clientY-bounds.top)/bounds.height;
+      const door=ty<100||ty>280;
+      target={x:door?Math.floor(tx/144)*144+72:tx,y:ty<100?116:ty>280?264:ty,door}
+    };
     canvas.onkeydown=e=>{
-      if(e.key.startsWith('Arrow')||e.key==='Enter'){e.preventDefault();e.stopPropagation();keys.add(e.key)}
-      if(e.key==='Enter'&&!e.repeat)interact()
+      if(e.key.startsWith('Arrow')||e.key==='Enter'){e.preventDefault();e.stopPropagation();target=null;keys.add(e.key)}
+      if(e.key==='Enter'&&!e.repeat)enter()
     };
     canvas.onkeyup=e=>keys.delete(e.key);
-    canvas.onblur=()=>keys.clear();
+    canvas.onblur=()=>{keys.clear();target=null};
+    function rect(c,fill,a,b,w,h){c.fillStyle=fill;c.fillRect(a,b,w,h)}
+    function orb(c,fill,a,b,r){c.fillStyle=fill;c.beginPath();c.arc(a,b,r,0,2*Math.PI);c.fill()}
+    function text(c,s,a,b,size,color='#fff'){
+      c.textAlign='center';c.font='bold '+size+'px system-ui';c.fillStyle=color;c.fillText(s,a,b)
+    }
+    function build(night){
+      const box=(...args)=>rect(bg,...args),k=m.district,hue=borough(k).hue;
+      box(night?'#273359':'#97cf84',0,0,720,380);
+      box(night?'#514765':'#dfccb5',0,98,720,184);
+      for(let i=0;i<720;i+=36)box('#17254822',i,98,2,184);
+      box('#263453',0,137,720,106);box(night?'#20203f':'#465774',0,141,720,98);
+      for(let i=0;i<720;i+=40)box('#ffdb8a',i,189,24,3);
+      for(const a of [136,568]){
+        for(let j=146;j<236;j+=13)box('#fff4cc',a,j,20,7);
+        box('#253345',a-10,106,5,36);box('#192336',a-15,104,15,26)
+      }
+      for(let n=0;n<10;n++){
+        const a=72+144*(n%5),b=n<5?8:289,id=shopAt(n);
+        const colour='hsl('+((hue+id*43)%360)+' 67% '+(night?40:55)+'%)';
+        box('#222d5166',a-57,b+9,126,80);box('#182444',a-63,b+4,126,79);
+        box(colour,a-60,b+6,120,74);
+        box('#fffbdd',a-64,b,128,8);box('#162648',a-57,b+11,114,22);
+        text(bg,labels[id],a,b+27,15);
+        for(const u of [-53,20]){
+          box('#203558',a+u,b+40,34,34);
+          box(night?'#ffd497':'#b0eff4',a+u+3,b+43,28,27);
+          box('#39547c',a+u+16,b+41,3,31);
+          box('#fff9',a+u+6,b+46,3,14);
+        }
+        box('#102143',a-15,b+39,30,41);box('#77a0af',a-11,b+43,22,36);
+        box('#ffdb8a',a+5,b+60,4,4);
+        if([1,4,6,8].includes(id)){
+          for(let s=0;s<11;s++)box(s%2?colour:'#fff6cc',a-60+11*s,b+35,11,11)
+        }else if([0,3,9].includes(id)){
+          for(const s of [-60,-21,15,54])box('#fff2ce',a+s,b+34,6,45)
+        }
+        for(const u of [-63,63]){
+          box('#774c3e',a+u-2,b+69,5,15);orb(bg,'#185556',a+u,b+66,11);orb(bg,night?'#32776e':'#58ae68',a+u-2,b+62,9);
+        }
+      }
+      if(k===6||k===7||k===12)box(k===12?'#a4cffa':'#167da6',0,144,720,92);
+    }
+    function person(px,py,t,shirt,skin){
+      rect(ctx,'#0b1b4488',px-9,py-2,18,5);
+      for(const sign of [-1,1])rect(ctx,'#202c46',px+sign*4-2,py-8+sign*Math.sin(t/80)*2,5,9);
+      rect(ctx,shirt,px-7,py-18,14,13);orb(ctx,skin,px,py-22,8);
+      rect(ctx,'#46243f',px-8,py-30,16,6);rect(ctx,'#38243b',px-4,py-22,2,3);rect(ctx,'#38243b',px+3,py-22,2,3)
+    }
+    function vehicle(px,py,type,colour,flip=false){
+      ctx.save();ctx.translate(px,py);ctx.scale(flip?-1:1,1);
+      const r=(...args)=>rect(ctx,...args);
+      r('#14284688',-20,4,41,6);
+      if(type===1||type===2||type===3){
+        r(colour,-14,0,30,4);r(colour,12,-10,3,11);
+        for(const u of [-12,12])orb(ctx,'#1c2342',u,5,type===1?7:4);
+        person(0,0,0,colour,'#efbd8c')
+      }else{
+        r('#16203c',-24,-9,48,15);r(colour,-22,-9,44,12);r('#16203c',-14,-18,26,10);r('#b1e7fb',-11,-16,19,7);
+        r('#fff699',17,-5,5,4);r('#fc6562',-22,-5,5,4);
+        if(type<6){
+          for(const u of [-14,14]){orb(ctx,'#172441',u,4,6);orb(ctx,'#bbc9da',u,4,3)}
+          if(type===5)r(colour,-24,-14,11,5)
+        }else if(type===6){r('#203145',-1,-23,3,6);r('#24304f',-24,-24,48,3)}
+        else if(type===7)r('#fff',-20,2,40,5);
+        else if(type===8){r('#ecf7ff',-8,-23,8,37);r(colour,-22,-18,6,10)}
+        else {for(let u=-19;u<21;u+=8)orb(ctx,'#bdfda8',u,0,2)}
+      }
+      ctx.restore()
+    }
     function frame(t){
       if(!canvas.isConnected||!d.open)return;
-      const speed=Math.min(40,t-last)*(.12+m.car*.028);last=t;
-      x+=speed*(keys.has('ArrowRight')-keys.has('ArrowLeft'));
-      y=Math.max(88,Math.min(232,y+speed*(keys.has('ArrowDown')-keys.has('ArrowUp'))));
-      if(x<0||x>600){
-        m.district=(m.district+(x<0?10:1))%11;
-        d.querySelector('h2').textContent=districts[m.district];x=x<0?595:5;persist()
+      const dt=Math.min(42,t-last);last=t;
+      const step=dt*(.14+m.car*.025);
+      const dx=target?target.x-x:keys.has('ArrowRight')-keys.has('ArrowLeft');
+      const dy=target?target.y-y:keys.has('ArrowDown')-keys.has('ArrowUp');
+      const distance=Math.hypot(dx,dy),ratio=distance?Math.min(target?1:Infinity,step/distance):0;
+      x+=dx*ratio;y=Math.max(100,Math.min(280,y+dy*ratio));
+      if(x<0||x>720){
+        const stops=districts.map((_,i)=>i).filter(i=>!lockedRoute(i));
+        const index=stops.indexOf(m.district);
+        m.district=stops[(index+(x<0?-1:1)+stops.length)%stops.length];
+        d.querySelector('h2').textContent=districts[m.district];x=x<0?716:4;target=null;persist()
       }
-      const box=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
-      const night=weather()==='Sunset'||m.district>6;
-      box(night?'#283257':'#6cbe93',0,0,600,320);
-      box('#c9beae',0,77,600,166);box('#45526b',0,112,600,96);
-      for(let i=0;i<600;i+=35)box('#ffe4a9',i,159,20,3);
-      ctx.textAlign='center';near=-1;
-      places.forEach((icon,i)=>{
-        const bx=60+120*(i%5),by=i<5?6:248;
-        box('#182749',bx-49,by+4,100,66);
-        box('hsl('+((i*53+m.district*24)%360)+' 60% 57%)',bx-50,by,100,62);
-        box('#192946',bx-50,by+42,100,20);
-        ctx.font='29px serif';ctx.fillText(icon,bx,by+32);
-        ctx.font='bold 13px sans-serif';ctx.fillStyle='white';ctx.fillText(labels[i],bx,by+57);
-        if(Math.abs(x-bx)<52&&Math.abs(y-(i<5?88:232))<26)near=i
-      });
-      ctx.font='24px serif';ctx.fillText('🚌',600-(t/15)%650,143);ctx.fillText('🚕',(t/11)%650,194);
-      ctx.fillText('🚶',(t/37)%630,104);
-      ctx.save();ctx.filter='hue-rotate('+(m.paint||0)+'deg)';ctx.font='32px serif';ctx.fillText(vehicle,x,y+10);ctx.restore();
-      if(companion.naturalWidth)ctx.drawImage(companion,x-38,y-10,23,23);
-      if(weather()==='Rain')for(let i=0;i<80;i++)box('#bbecff88',(i*137)%600,(i*57+t/4)%320,2,9);
-      d.querySelector('#hint').textContent=near<0?cars[m.car]+' · '+weather():'Enter '+labels[near];
+      const k=m.district,w=weather(),night=w==='Sunset'||[7,10,11].includes(k),time=still?0:t;
+      if(painted!==k+w){build(night);painted=k+w}
+      ctx.drawImage(backdrop,0,0,720,380);
+      near=-1;
+      for(let n=0;n<10;n++){
+        const a=72+144*(n%5),b=n<5?116:264;
+        if(Math.abs(x-a)<55&&Math.abs(y-b)<20){
+          near=n;ctx.strokeStyle='#fff098';ctx.lineWidth=3;ctx.strokeRect(a-64,n<5?7:288,128,84)
+        }
+      }
+      if(target&&distance<=step){
+        const door=target.door;target=null;
+        if(door&&near>=0)return enter()
+      }
+      const cycle=time%10000,go=cycle<6500;
+      for(const a of [133,565])orb(ctx,go?'#63f7b7':'#ff5d6b',a,go?123:111,5);
+      const off=Math.min(6500,cycle)*800/6500;
+      const kind=[6,7].includes(k)?7:k===12?8:4;
+      vehicle(760-off,172,kind,'#ffb942',true);vehicle(off-40,222,kind,'#fa6676');
+      for(const a of [146,578])person(a,130+((Math.floor(time/10000)%2?1:-1)*(1-Math.max(0,(cycle-6500)/1750))+1)*70,time,'#954fc4','#df9c6b');
+      if(w==='Rain'&&!still&&k!==10)for(let i=0;i<72;i++)rect(ctx,'#ccf4ff88',(i*137)%720,(i*57+t/3)%380,2,10);
+      if(target)orb(ctx,'#fff6',target.x,target.y,7);
+      const colour='hsl('+(m.paint||210)+' 85% 65%)';
+      if(m.car)vehicle(x,y,m.car,colour,dx<0);
+      else {person(x,y,distance?t:0,colour,'#f4b98f');text(ctx,['🎓','👒','🎩','👑'][m.outfit],x,y-24,17)}
+      if(buddy.naturalWidth)ctx.drawImage(buddy,x+(dx<0?17:-46),y-20,32,32);
+      const status=near<0?cars[m.car]+' · '+w:'Enter '+labels[shopAt(near)];
+      if(hint!==status){message.textContent=status;hint=status}
       requestAnimationFrame(frame)
     }
-    const companion=new Image();
-    companion.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(sprite(m.lead).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="100" height="90" '));
     requestAnimationFrame(frame)
   }
+  function lockedRoute(i){
+    if(i===11&&m.badges.length<8)return 'Collect all eight city licences.';
+    if(i===12&&![6,8,9].includes(m.car)&&m.chapter<20)return 'Choose an aircraft in the garage or finish the story.';
+    return ''
+  }
+  function postcard(){
+    const i=m.district;
+    const tour=borough(i), has=m.postcards?.includes(i);
+    const blocked=i===6&&m.car!==7?'Board a yacht for the harbour cruise.':i===5&&![1,2,3].includes(m.car)?'Ride a bike, scooter or hoverboard for the park trail.':'';
+    page(tour.name,skyline(i)+'<article>'+tour.tip+'</article>'+
+      (has?'✓ Stamp collected':blocked?blocked+' '+btn('Garage',garage):btn('Solve for a stamp',()=>{
+        task(i%8,()=>{
+          m.postcards ||= [];
+          if(!m.postcards.includes(i)){m.postcards.push(i);m.cash+=2500;receipt('Postcard reward',2500)}
+          note('✉ '+districts[i]+' stamped! $25 earned. '+m.postcards.length+' / '+districts.length,streets)
+        })
+      },'gold'))+'<p>'+btn('Back to the street',streets)+'</p>')
+  }
   function map(){
-    page('WildMaps · '+cars[m.car],btn('Garage',garage)+list(districts,(s,i)=>btn(s,()=>{
-      if(i===11&&m.badges.length<8)return note('Earn all eight licences.');
-      if(i===12&&m.car<6&&m.chapter<20)return note('Choose an aircraft or finish the story.');
-      travel(i)
-    })))
+    page('WildMaps · '+cars[m.car],btn('Garage',garage)+btn('Postcard · '+(m.postcards?.length||0)+' / 13',postcard)+
+      '<p>Visit each landmark to collect its stamp.</p>'+list(districts,(s,i)=>btn((lockedRoute(i)?'🔒 ':m.postcards?.includes(i)?'✓ ':'')+s+'<br><small>'+borough(i).name+'</small>',()=>{
+        const reason=lockedRoute(i);
+        if(reason)return note(reason,map);
+        travel(i)
+      },i===m.district?'gold':'')))
+  }
+  function borough(i){
+    const [name,hue,tip]=[
+      ['Sunrise Terrace',16,'The roofs here collect rainwater for the street gardens.'],
+      ['Market Arcade',338,'Compare unit prices before picking the biggest packet.'],
+      ['Clock Exchange',202,'The bank clock rings every quarter of an hour.'],
+      ['Spice Market',28,'Twelve slices feed four people if each gets three.'],
+      ['Crane Point',42,'A perimeter measures the whole way around a site.'],
+      ['Gumtree Trail',117,'Only small wheels fit through the gates on this trail.'],
+      ['Beacon Island',190,'Count the containers on a cruise round the lighthouse.'],
+      ['Starlight Wheel',268,'Look for reflections below the wheel at sunset.'],
+      ['Orbit Labs',175,'Every experiment starts by asking a question.'],
+      ['Pearl Palace',37,'A high price does not guarantee better value.'],
+      ['Tunnel Nine',242,'Follow the lamps back to the old tram stop.'],
+      ['Golden Spire',48,'The biggest vault in town has the smallest key.'],
+      ['Cloud Terminal',214,'Clouds float past the runway high above the harbour.']
+    ][i];
+    return {name,hue,tip}
   }
   function skyline(i){
-    const night=weather()==='Sunset'||i>6;
-    return '<div class="city" style="background:linear-gradient('+(night?'#342967,#fa8589':'#57cbff,#fff5bd')+')">'+
-    '<svg viewBox="0 0 600 176"><defs><pattern id="windows" width="16" height="19" patternUnits="userSpaceOnUse"><rect x="4" y="3" width="7" height="9" fill="#ffdc87"/></pattern></defs><circle cx="480" cy="43" r="28" fill="#fff8d6"/>'+
-    Array.from({length:14},(_,n)=>{const y=15+(n*59+i*37)%85;return '<g transform="translate('+n*44+' '+y+')"><rect width="41" height="140" rx="4" fill="hsl('+(190+i*11+n*4)+' 45% 36%)"/><rect width="41" height="140" fill="url(#windows)"/></g>'}).join('')+
-    '<path fill="#459f82" d="M0 115H600V176H0Z"/><path stroke="#39415a" stroke-width="38" d="M0 151H600"/><path stroke="white" stroke-dasharray="15 12" d="M0 151H600"/><text class="traffic" y="153" font-size="31">🚕</text><text x="246" y="128" font-size="29">'+['🎓','👒','🎩','👑'][m.outfit]+['🚶','🚲','🛴','🛹','🚗','🏎️','🚁','🛥️','✈️','🛸'][m.car]+'</text></svg>'+sprite(m.lead)+'</div>'
+    const night=weather()==='Sunset'||[7,10,11].includes(i),rain=weather()==='Rain'&&i!==10;
+    const {hue}=borough(i), accent='hsl('+hue+' 73% 58%)';
+    const repeat=(n,f)=>Array.from({length:n},(_,k)=>f(k)).join('');
+    const landmark=[
+      repeat(3,k=>'<path d="M'+(k*44-67)+' 108v-32l22-19 22 19v32" fill="#fff2bc"/><path d="M'+(k*44-71)+' 76l26-22 26 22" stroke="#df6258" stroke-width="6" fill="#df6258"/>'),
+      '<path d="M-64 112V64Q0 4 64 64V112" fill="#ffc184"/><circle cy="60" r="16" fill="#b64572"/><text text-anchor="middle" y="68" fill="#fff" font-size="22">$</text>',
+      '<path d="M-18 112V33L0 8 18 33V112" fill="#365373"/><circle cy="45" r="14" fill="#fff6cc"/><path d="M0 34V45L10 50" stroke="#224764" stroke-width="3" fill="none"/>',
+      '<path d="M-68 80L0 22 68 80" fill="#fff2ce"/><path d="M-45 80L0 22 -18 80H18L0 22 45 80" fill="#e25455"/>',
+      '<path d="M0 112V18M-40 33H76M-37 33L0 18 76 33M54 33V74" stroke="#f4b536" stroke-width="6" fill="none"/><rect x="39" y="69" width="30" height="20" fill="#825643"/>',
+      repeat(8,k=>'<circle cx="'+(18*k-65)+'" cy="'+(65+k*19%32)+'" r="22" fill="hsl(140 54% '+(32+k%3*9)+'%)"/>'),
+      '<path d="M-19 111L-9 45H9L19 111" fill="#fff9ed"/><path d="M-13 66H13L16 81H-16M-18 45L0 22 18 45" fill="#e34855"/><rect x="-7" y="42" width="14" height="13" fill="#ffcf53"/>',
+      '<path d="M-24 112L0 62 24 112" stroke="#ffae94" stroke-width="5" fill="none"/><circle cy="62" r="45" stroke="#ffdada" stroke-width="3" fill="none"/>'+repeat(12,k=>'<g transform="rotate('+k*30+' 0 62)"><path d="M0 62V17" stroke="#ebaeff"/><circle cy="17" r="6" fill="'+(k%2?'#ffd772':'#78fcff')+'"/></g>'),
+      '<circle cy="62" r="36" fill="#157580"/>'+repeat(3,k=>'<ellipse cy="62" rx="59" ry="17" stroke="#9efff4" stroke-width="3" fill="none" transform="rotate('+k*60+' 0 62)"/>'),
+      '<path d="M-56 110V60L-42 22 -28 60H-18V42L0 8 18 42V60H28L42 22 56 60V110" fill="#fff6c8"/>',
+      '<path d="M-55 111Q-55 -23 0 16Q55 -23 55 111" fill="#15192c" stroke="#9866cc" stroke-width="10"/>',
+      '<path d="M-40 112V58H-26V34H-12L0 2 12 34H26V58H40V112" fill="#ffbd38"/><path d="M-15 48H15V98H-15" fill="#34243d"/>',
+      '<path d="M-27 112L-9 56H9L27 112" fill="#f6e5ca"/><path d="M-46 44H46L20 66H-20" fill="#7351a8"/><ellipse cy="43" rx="45" ry="12" fill="#baecff"/>'
+    ][i];
+    return '<div class="city" style="background:linear-gradient('+(night?'#171843,#845db6':rain?'#6590b4,#c4d1cc':'#50bdeb,#ffe4a9')+')">'+
+      '<svg aria-hidden="true" viewBox="0 0 600 176"><defs><pattern id="metroWindows" width="12" height="15" patternUnits="userSpaceOnUse"><rect x="3" y="3" width="6" height="8" fill="'+(night?'#ffe292':'#d2f0ff')+'"/></pattern></defs><circle cx="465" cy="39" r="23" fill="#fff6cd"/>'+
+      repeat(24,k=>'<rect x="'+25*k+'" y="'+(35+(k*29+i*11)%60)+'" width="24" height="89" fill="#31578a" opacity=".35"/>')+
+      repeat(14,k=>'<g transform="translate('+k*44+' '+(56+(k*59+i*37)%42)+')"><rect width="41" height="90" fill="'+(k%3?night?'#242454':'#3b6186':accent)+'"/><rect width="41" height="76" fill="url(#metroWindows)" opacity=".69"/></g>')+
+      '<g transform="translate(140 0)">'+landmark+'</g><rect y="104" width="600" height="34" fill="'+([6,7].includes(i)?'#2982ab':'#458266')+'"/>'+
+      repeat(9,k=>'<g transform="translate('+(k*73)+' 101)"><path d="M0 0V18" stroke="#58493c" stroke-width="5"/><circle r="14" fill="#23645b"/><circle cy="-5" r="12" fill="#61a36f"/></g>')+
+      '<path fill="#e6c6a3" d="M0 120H600V140H0Z"/><path stroke="#39415a" stroke-width="38" d="M0 157H600"/><path stroke="white" stroke-dasharray="15 12" d="M0 157H600"/><text class="traffic" y="163" font-size="28">🚕</text><text x="206" y="140" font-size="29">'+['','🚲','🛴','🛹','🚗','🏎️','🚁','🛥️','✈️','🛸'][m.car]+'</text>'+
+      (rain?repeat(60,k=>'<path stroke="#ffffff80" d="M'+k*10+' '+(k*67%160)+'l-3 11"/>'):'')+'</svg>'+
+      (typeof metroAvatar==='function'?'<div style="position:absolute;left:41%;width:12%;bottom:19%">'+metroAvatar()+'</div>':'')+sprite(m.lead)+'</div>'
   }
   start()
 }
@@ -355,8 +958,37 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #metro .pet{width:90px;display:block;margin:auto}
 #metro .city .pet{position:absolute;bottom:20%;left:53%;width:9%}
 #metro .traffic{animation:drive 7s linear infinite}
-#metro .v1,#metro .v2,#metro .v3,#metro .v4,#metro .v5{animation:shine 3s linear infinite}
+#metro .v1{filter:drop-shadow(0 0 4px #b9fbff)}
+#metro .v2{filter:drop-shadow(0 0 6px gold)}
+#metro .v3{animation:shine 3s linear infinite}
+#metro .v4{filter:drop-shadow(0 0 8px #bd76f6)}
+#metro .v5{filter:drop-shadow(0 0 9px #679fff)}
+#metro .award>svg{width:100%;height:auto}
+#metro .city>div>svg{width:100%;height:auto}
+#metro .city{margin-bottom:10px}
 @keyframes drive{from{transform:translateX(600px)}to{transform:translateX(-45px)}}
 @keyframes shine{50%{filter:hue-rotate(180deg) drop-shadow(0 0 7px gold)}}
+#metro{width:min(860px,96vw);color-scheme:dark;background:radial-gradient(ellipse at top,#2b4274,#101b3e 85%);border:1px solid #7085ad;box-shadow:0 28px 80px #050b27aa;font:600 17px/1.42 'Atkinson Hyperlegible',sans-serif}
+#metro h2,#metro h3{font-family:'Baloo 2',system-ui;line-height:1.12;margin:12px;color:#fff1c3}
+#metro header{box-shadow:0 2px 15px #070e27aa;padding:8px 16px}
+#metro header strong{color:#94f7cf;font-size:1.1em;overflow-wrap:anywhere}
+#metro button{transition:background .15s,transform .15s;overflow-wrap:anywhere}
+#metro button:focus-visible,#metro canvas:focus-visible{outline:3px solid #74f6de;outline-offset:2px}
+#metro button:active{transform:translateY(2px)}
+#metro article{text-wrap:pretty;border:1px solid #536e9b;background:#192e57}
+#metro article p{margin:.55em 0}
+#metro .film{position:relative;overflow:hidden;border-radius:16px;border-block:10px solid #0a1232}
+#metro .film svg{display:block}
+#metro .film .pet{position:absolute;bottom:3%;right:18%;width:23%}
+#metro .actor{animation:metroActor .8s ease-out}
+#metro .train{animation:metroTrain 4s ease-out}
+#metro .arena{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;background:linear-gradient(#295187,#723976 68%,#362251 69%);border-radius:20px;padding:12px;overflow-wrap:anywhere}
+#metro .arena .pet{width:min(150px,90%);animation:metroActor .45s ease-out}
+#metro .arena meter{max-width:65%}
+#metro .arena b{color:#ffda7a;font-size:1.5em;font-style:italic}
+@keyframes metroActor{from{transform:translateY(55px);opacity:0}}
+@keyframes metroTrain{from{transform:translateX(-650px)}}
+@media(max-width:550px){#metro header{padding:4px;font-size:14px}#metro main{padding:10px}#metro section{grid-template-columns:repeat(2,minmax(0,1fr))}#metro button{padding:8px}}
+
 @media(prefers-reduced-motion:reduce){#metro *{animation:none!important}}
 </style>`);
