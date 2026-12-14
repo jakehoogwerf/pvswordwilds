@@ -1,0 +1,130 @@
+<!doctype html><html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Metropolis • Creature field guide</title>
+<style>
+*{box-sizing:border-box}body{background:#0f1b33;color:white;margin:auto;padding:24px;max-width:1300px;font:16px system-ui}b{color:#79e8ce;letter-spacing:3px;font-size:13px}h1{margin:6px 0 15px;color:#ffdc94}nav{position:sticky;top:0;background:#0f1b33ee;padding:10px 0;display:flex;gap:8px;flex-wrap:wrap}input,select,button{font:inherit;color:white;background:#21395d;border:1px solid #45658f;border-radius:12px;padding:10px;cursor:pointer}input{flex:1;min-width:140px}input::placeholder{color:#bbcae0}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}button:hover,button:focus-visible{border-color:#ffcd71;background:#2e4972}svg{width:100%;display:block}strong,small{display:block}small,p{color:#b9d1eb}small{font-size:12px;margin:6px 0}dialog{background:#152749;color:white;border:1px solid #58749e;border-radius:20px;text-align:center;width:min(430px,94vw)}dialog::backdrop{background:#071123db}dialog svg{max-height:43vh}dialog h2{margin:4px}dialog p{margin:10px}.v3{animation:prism 4s linear infinite}@keyframes prism{to{filter:hue-rotate(360deg)}}@media(prefers-reduced-motion:reduce){.v3{animation:none}}@media(max-width:450px){body{padding:12px}main{grid-template-columns:1fr 1fr}}
+</style>
+<b>WORD WILDS &nbsp; / &nbsp; METROPOLIS</b><h1>Creature field guide</h1>
+<nav><input id="search" type="search" placeholder="Search names or fusion parents" aria-label="Search"><select id="group" aria-label="Group"><option>All creatures</option><option>Starter families</option><option>Wild companions</option><option>Mythicals</option><option>Secret fusions</option></select><select id="variant" aria-label="Variant"></select><select id="stars" aria-label="Ascension"></select></nav>
+<p id="total" aria-live="polite"></p><main></main>
+<dialog><div></div><button id="prev">← Previous</button> <button id="close">Close</button> <button id="next">Next →</button></dialog>
+<script>
+const m={pets:{},stars:{}};  const types=['Wealth','Machine','Digital','Crystal','Shadow','Cosmic','Fusion'];
+  const variants=['','Shimmer','Golden','Prismatic','Shadow','Cosmic'];
+  const starters=['Pennypig','Piggybank','Fortuneboar','Centipent','Cashcobra','Fortunaga','Buckaroo','Coinwing','Millionhawk'];
+  const roots=[
+    'Nickelnose Trufflet Mintusk Porkfolio Hampercent Snoutlet Bankboar Coppercurl Plumplinth Dimehog',
+    'Changeadder Slipcoil Medalisk Tillboa Vipersum Intersting Rattlecash Scalecent Coindaconda Vaultviper',
+    'Budgetbudgie Flockbook Gulliverge Kookacoin Owlgebra Coinquet Eaglequity Piechart Wrenvenue Magprice',
+    'Taxfox Ledgerlynx Bargainbobcat Tigertally Calicost Cheetahque Stampurr Meowney Felinear Profitiger',
+    'Chipbot Geardoor Cylindroid Pocketron Bitbank Servolet Bitmatrix Socketicket Pixelplate Bytekeeper',
+    'Wagewallaby Kangacoin Chanceroo Skipjack Hophold Jumpchange Lepuslux Springcent Bonusrabbit Dashdeposit',
+    'Tellerfin Loanshark Sailfishy Currentsea Payray Pufferbill Gillt Tidebond Waverate Surplusquid',
+    'Crowncub Bushbank Koalculator Growlth Grizzledger Honeyfund Shareteddy Honeybearer Yieldcub Beartender',
+    'Sapphirax Rubidrake Opalith Pyritail Gemgross Crystoll Dividendrake Quartzilla Ametwist Glimmerwyrm',
+    'Vaultagon Solstara Nebuluxe Moondrake Giltwing Stardebt Reservereign Auralis Novarex Orbitlion',
+    'Eclipsar'
+  ];
+  const myth=['Avarion','Aureon Infinity','Chronora','Nebulark','Quantara','Eternox'];
+  const names=[...starters,...roots.flatMap(row=>row.split(' ')),...myth];
+  // Preserve all 30 original recipe pairs, including previously fused saves.
+  const recipes='Tuskarat Pigmenta Aurumboar Midasnout Giltusk Salvault Crownpork Mintaur Pearlsnout Vipertusk Coilspark Cobraxis Prismadder Regalisk Fortunafang Chequercoil Viperion Goldenloop Electroadder Plumeasp Swiftbill Magpieon Hawkflare Ledgerwing Aquilux Monarchirp Owlumen Skymint Sovereagle Griffincome'.split(' ').map((name,i)=>[9+i,10+i,name]);
+  function sprite(i,partner=i===m.fusion?.a?m.fusion.b:null){
+    // Also serialised as a stand-alone SVG image by the street renderer.
+    const fused=partner!=null, b=fused?partner:i;
+    const family=id=>id<9?Math.floor(id/3):Math.min(9,Math.floor((id-9)/10));
+    const f=family(i),g=family(b);
+    const v=Math.max(m.pets[i]?.v||0,m.pets[b]?.v||0);
+    const stars=Math.min(5,Math.max(m.stars[i]||0,m.stars[b]||0));
+    const hue=id=>id<9?[345,156,203][family(id)]+(id%3)*12:(id*137+47)%360;
+    const ink='#171935',cream='#fff4c8',gold='#ffcd45';
+    const primary=[`hsl(${hue(i)},76%,65%)`,'#8ff7fc',gold,'#fa94d2','#514477','#28347c'][v];
+    const accent=[`hsl(${(hue(b)+(fused?0:45))%360},83%,48%)`,'#128ca8','#d37519','#58e1dd','#b961eb','#80bfff'][v];
+    const path=(d,fill=primary,w=2.3)=>`<path d="${d}" fill="${fill}" stroke="${ink}" stroke-width="${w}"/>`;
+    const mirror=s=>s+'<g transform="translate(100 0) scale(-1 1)">'+s+'</g>';
+    const round=(x,y,r,fill,stroke='none',w=2)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
+    const gem=(x,y,z,colour)=>`<path transform="translate(${x} ${y}) scale(${z})" d="M0-9 3-2 8 0 3 2 0 9-3 2-8 0-3-2Z" fill="${colour}"/>`;
+    const crown=path('M34 22 29 7 42 14 50 3 58 14 71 7 66 22Z',gold)+gem(50,15,.52,'#f86a5e');
+    if(i===111&&!fused){
+      const feather=path('M39 45Q20 43 3 11Q2 39 12 43L4 40Q8 56 20 58L11 58Q20 69 42 61Z',gold)+path('M14 31L31 48 15 44 33 55','none',1.5);
+      return '<svg class="pet v'+v+'" viewBox="0 0 100 90" stroke-linejoin="round">'+mirror(feather)+
+        path('M50 64C19 38 19 87 50 64C81 38 81 87 50 64','none',8)+
+        '<path d="M50 64C19 38 19 87 50 64C81 38 81 87 50 64" fill="none" stroke="#ffce54" stroke-width="4"/>'+
+        mirror(path('M44 30L24 10Q23 28 34 35Z',gold))+path('M29 32Q50 5 71 32L65 50 50 58 35 50Z',v?primary:'#273382')+
+        mirror(path('M34 34L46 39Q37 44 34 34Z',cream,1))+gem(50,30,.75,gold)+crown+
+        Array.from({length:stars},(_,j)=>gem(50+(j-(stars-1)/2)*10,81,.6,gold)).join('')+'</svg>'
+    }
+    const ears=[
+      path('M28 41Q14 37 15 12Q38 11 41 29Z')+path('M23 20Q32 20 34 30L24 30Z',accent,0),
+      path('M37 25Q8 16 8 34T35 70L42 47Z',accent)+path('M17 33L31 38M16 42L26 46','none'),
+      path('M36 50Q19 40 3 30Q3 46 12 48L5 51Q13 64 31 60Z',accent),
+      path('M21 40L18 6 45 24Z')+path('M26 33L24 16 37 26Z',cream,0),
+      path('M25 39H17V17','none',4)+round(17,15,5,accent,ink)+path('M25 33H11V54H27Z',accent),
+      path('M37 37Q6 3 24 2Q39 0 42 30Z')+path('M35 28Q19 5 26 8Q34 12 37 26',accent,0),
+      path('M26 42L5 28 10 49 4 62 32 55Z',accent),
+      round(24,26,16,primary,ink)+round(24,26,10,cream),
+      path('M36 36L15 32 7 14 22 20 26 4 42 30Z',accent)+gem(24,25,.65,cream),
+      path('M32 63Q2 53 3 14L17 30 12 10Q30 18 35 43Z',cream)+path('M26 64Q8 66 3 42L24 52Z',accent)
+    ];
+    const head=[
+      'M21 48C21 8 79 8 79 48C82 81 18 81 21 48Z',
+      'M18 45Q18 18 50 21Q82 18 82 45L71 60Q50 77 29 60Z',
+      'M20 48Q30 19 44 23L39 10 56 20 63 14 62 24Q79 28 80 48Q81 68 50 71Q19 68 20 48Z',
+      'M21 44Q28 15 50 22Q72 15 79 44L87 51 77 55 82 59 50 73 18 59 23 55 13 51Z',
+      'M20 33Q20 21 32 21H68Q80 21 80 33V54Q80 66 68 66H32Q20 66 20 54Z'
+    ];
+    const feet=f===1?path('M35 59Q0 74 24 81Q64 92 90 67L77 68Q92 63 93 53Q73 64 57 59Z',accent):
+      mirror(path('M40 60Q14 69 24 78L44 78 49 63Z',accent));
+    const mark=[round(50,30,6,gold,ink)+path('M50 26V34','none'),gem(50,30,.8,cream),
+      path('M41 26L50 36 59 26 50 29Z',accent,0),mirror(path('M34 30L43 35 40 26Z',accent,0)),
+      path('M43 26H57V33H43Z',accent,1),mirror(round(44,30,3,cream))][(i+g)%6];
+    const mouth=[
+      path('M39 54C36 41 64 41 61 54C60 63 40 63 39 54Z','#ffa498')+mirror(round(46,53,2,ink)),
+      path('M43 53Q50 57 57 53M50 55V62L46 65M50 62L54 65','none'),
+      path('M39 51L50 44 61 51 50 62Z',gold),
+      path('M42 54Q46 59 50 54Q54 59 58 54M46 49L50 53 54 49Z',ink),
+      path('M41 51H59V58H41Z',cream)+path('M47 51V58M53 51V58','none',1)
+    ][[0,1,2,3,4,3,1,3,1,3][f]];
+    const eyes=mirror(round(35,44,6,ink)+round(33,42,2.5,'white')+round(29,51,2.4,cream));
+    const halo=stars||v||fused?round(50,44,39,'none',v===5?'#95caff':gold,1.8)+mirror(gem(8,24,.7,'white')+gem(10,68,.9,gold)):'';
+    const aura=v===5?mirror(gem(26,38,.42,'white')+gem(37,61,.37,'white')+round(29,56,1,'white')):v===4?mirror(path('M27 34L43 41','none',4)):'';
+    return `<svg class="pet v${v}" viewBox="0 0 100 90" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="50" cy="79" rx="35" ry="5" fill="#101432" opacity=".34"/>${halo}${feet}
+      ${fused?mirror(ears[f]):''}${mirror(ears[g])}${path(head[f%5])}
+      ${mark}${eyes}${mouth}${aura}${(i<9&&i%3===2)||i>=98||stars===5?crown:''}
+      ${fused?gem(50,67,1.2,cream)+gem(50,67,.7,accent):''}
+      ${Array.from({length:stars},(_,j)=>gem(50+(j-(stars-1)/2)*10,83,.65,gold)).join('')}</svg>`;
+  }
+  function typeOf(i){
+    if(i===m.fusion?.a)return 6;
+    if(i<9)return [0,0,3,4,4,4,2,2,5][i];
+    if(i>=110)return i===110?4:5;
+    return [0,4,2,0,1,2,3,0,3,5][Math.floor((i-9)/10)]??4;
+  }
+const el=id=>document.getElementById(id),grid=document.querySelector('main'),modal=document.querySelector('dialog');
+const cards=names.map((name,i)=>({name,i,j:null,group:i<9?1:i<110?2:3})).concat(recipes.map(([i,j,name])=>({name,i,j,group:4})));
+let visible=[],idx=0;
+variants.forEach(v=>el('variant').add(new Option(v||'Original colours')));
+for(let i=0;i<=5;i++)el('stars').add(new Option(i?'Ascension '+i:'No ascension'));
+function draw(c){
+  const {name,i,j}=c;
+  const note=j===null?types[typeOf(i)]:names[i]+' + '+names[j];
+  return sprite(i,j)+'<strong>'+name+'</strong><small>'+note+'</small>'
+}
+function focusCard(n){
+  idx=(n+visible.length)%visible.length;
+  const c=visible[idx];
+  modal.querySelector('div').innerHTML='<b>'+el('group').options[c.group].text.toUpperCase()+'</b>'+draw(c)+'<p>'+(idx+1)+' / '+visible.length+'</p>';
+  if(!modal.open)modal.showModal()
+}
+function refresh(){
+  names.forEach((_,i)=>{m.pets[i]={v:el('variant').selectedIndex};m.stars[i]=el('stars').selectedIndex});
+  const q=el('search').value.trim().toLowerCase(),g=el('group').selectedIndex;
+  visible=cards.filter(c=>(!g||c.group===g)&&[c.name,names[c.i],names[c.j]].join(' ').toLowerCase().includes(q));
+  el('total').textContent=visible.length+' of 146 entries · Select a creature to enlarge it.';
+  grid.innerHTML=visible.map(c=>'<button>'+draw(c)+'</button>').join('');
+  [...grid.children].forEach((b,n)=>b.onclick=()=>focusCard(n))
+}
+document.querySelector('nav').oninput=refresh;
+el('prev').onclick=()=>focusCard(idx-1);el('next').onclick=()=>focusCard(idx+1);el('close').onclick=()=>modal.close();
+modal.onkeydown=e=>{if(e.key==='ArrowRight')focusCard(idx+1);if(e.key==='ArrowLeft')focusCard(idx-1)};
+refresh()
+</script></html>
