@@ -11,7 +11,7 @@ test('Offline city script is current',()=>{
   expect(html.includes('<script id="metropolis-bundle">\n'+source+'</script>'),'Run node scripts/sync-metropolis.cjs').toBe(true);
 });
 
-test('Standalone Map and Y open all campuses, then WildMaps handles travel and fares',async({page})=>{
+test('Standalone Map and Y open all campuses, then WildMaps handles discovery, travel and fares',async({page})=>{
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>r.request().resourceType()==='script'?r.abort():r.fallback());
@@ -33,11 +33,15 @@ test('Standalone Map and Y open all campuses, then WildMaps handles travel and f
   await page.locator('[data-act=metro]').click();
   const city=page.locator('#metro');
   await city.getByText('Pennypig').click();
-  await city.getByText('📱 WildPhone').click();
-  await city.getByText('🗺 Map',{exact:true}).click();
+  await city.getByText('☰ Menu').click();
+  await expect(city.locator('.sixKeys button')).toHaveCount(6);
+  await city.getByRole('button',{name:'Map',exact:true}).click();
   await expect(city.locator('.rail button')).toHaveCount(13);
   await city.getByRole('button',{name:/Capital Square/}).click();
-  await expect(city.locator('h2')).toHaveText('Capital Square');
+  await expect(city).toContainText('on foot first');
+  await city.getByRole('button',{name:'Continue',exact:true}).click();
+  await city.getByRole('button',{name:'Copperwood Forest',exact:true}).click();
+  await expect(city.locator('h2')).toHaveText('Copperwood Forest');
   await city.getByText('🗺 Travel').click();
   await city.getByText('Fare challenge').click();
   const single=city.getByText(/Single tickets ·/),group=city.getByText(/Group pass ·/);
