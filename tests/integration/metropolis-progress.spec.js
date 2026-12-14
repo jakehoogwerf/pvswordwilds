@@ -148,7 +148,10 @@ test('Cross Copperwood using the mini-map and hatch an egg on the way',async({pa
   p.on('pageerror',e=>errors.push(e.message));
   await p.route('https://**',r=>r.abort());
   await p.goto(require('node:url').pathToFileURL(require('node:path').resolve(__dirname,'../../index.html')).href);
+  // Simulate a busy tablet with a paint roughly every 250 ms.
   await p.evaluate(()=>{
+    const frame=window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame=fn=>setTimeout(()=>frame(fn),250);
     save=newSave();save.chapters={u6:true};enterMetro();
     save.metro.hatchSteps=59;
     Math.random=()=>.42;
@@ -156,6 +159,7 @@ test('Cross Copperwood using the mini-map and hatch an egg on the way',async({pa
   const city=p.locator('#metro');
   await city.getByText('Pennypig').click();
   const walk=async(x,y)=>{
+    await city.locator('.trailMap img').scrollIntoViewIfNeeded();
     const box=await city.locator('.trailMap img').boundingBox();
     await p.mouse.click(box.x+box.width*(x+.5)/35,box.y+box.height*(y+.5)/26);
   };
@@ -202,13 +206,13 @@ async function train(city,index){
   await city.locator('.rail button').filter({hasText:stops[index]}).click();
 }
 
-test('All thirteen stops and twelve landmark conversations via the street mini-map',async({page:p})=>{
-  test.setTimeout(90000);
+// Keep each journey independent on software-rendered CI runners.
+for(const first of [1,5,9])test('Street mini-map rescues from '+stops[first]+' to '+stops[first+3],async({page:p})=>{
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   const city=await graduate(p,{chapter:20});
   await onStreet(city,0);
-  for(let i=1;i<stops.length;i++){
+  for(let i=first;i<first+4;i++){
     await test.step(stops[i],async()=>{
       await train(city,i);
       await onStreet(city,i);
@@ -228,7 +232,7 @@ test('All thirteen stops and twelve landmark conversations via the street mini-m
         return Math.abs(x-16)+Math.abs(y-7);
       })).toBe(1);
       await city.locator('.localAnswer').first().click();
-      expect(await p.evaluate(()=>save.metro.landmarks)).toEqual(Array.from({length:i},(_,k)=>k+1));
+      expect(await p.evaluate(()=>save.metro.landmarks)).toEqual(Array.from({length:i-first+1},(_,k)=>k+first));
       await city.locator('.localBack').click();
       await onStreet(city,i);
       if(i===1){
@@ -243,7 +247,7 @@ test('All thirteen stops and twelve landmark conversations via the street mini-m
   }
   await train(city,0);
   await onStreet(city,0);
-  expect(await p.evaluate(()=>save.metro.visited)).toEqual(stops.map((_,i)=>i));
+  expect(await p.evaluate(()=>save.metro.visited)).toEqual([0,first,first+1,first+2,first+3]);
   expect(errors).toEqual([]);
 });
 
