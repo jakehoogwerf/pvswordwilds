@@ -1,0 +1,25 @@
+const {test,expect}=require('@playwright/test');
+const {readFileSync}=require('node:fs');
+const {resolve}=require('node:path');
+test('Field guide renders every creature and previews both kinds of fusion',async({page})=>{
+  const root=resolve(__dirname,'../..');
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.setContent(readFileSync(resolve(root,'creatures.html'),'utf8'));
+  await expect(page.locator('main svg')).toHaveCount(146);
+  await page.click('summary');
+  await expect(page.locator('#result')).toContainText('Tuskarat');
+  await page.selectOption('#parentA',{index:10});
+  await expect(page.locator('#mix svg')).toHaveCount(0);
+  await page.selectOption('#parentB',{index:9});
+  await expect(page.locator('#result')).toContainText('Tuskarat');
+  await page.selectOption('#parentB',{index:111});
+  await expect(page.locator('#mix svg')).toHaveCount(3);
+  await page.selectOption('#variant',{index:5});
+  await page.selectOption('#stars',{index:5});
+  await page.selectOption('#group',{index:4});
+  await expect(page.locator('main svg.v5')).toHaveCount(30);
+  await page.locator('main button').first().click();
+  await expect(page.locator('dialog .family svg')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
