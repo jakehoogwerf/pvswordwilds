@@ -18,7 +18,7 @@ nav{z-index:2}
 <dialog><div></div><button id="prev">← Previous</button> <button id="close">Close</button> <button id="next">Next →</button></dialog>
 <script>
 const m={pets:{},stars:{}};  const types=['Wealth','Machine','Digital','Crystal','Shadow','Cosmic','Fusion'];
-  const variants=['','Shimmer','Golden','Prismatic','Shadow','Cosmic'];
+  const variants=['','Shiny','Golden','Prismatic','Shadow','Celestial'];
   const starters=['Pennypig','Piggybank','Fortuneboar','Centipent','Cashcobra','Fortunaga','Buckaroo','Coinwing','Millionhawk'];
   const roots=[
     'Nickelnose Trufflet Mintusk Porkfolio Hampercent Snoutlet Bankboar Coppercurl Plumplinth Dimehog',
@@ -37,10 +37,10 @@ const m={pets:{},stars:{}};  const types=['Wealth','Machine','Digital','Crystal'
   const names=[...starters,...roots.flatMap(row=>row.split(' ')),...myth];
   // Preserve all 30 original recipe pairs, including previously fused saves.
   const recipes='Tuskarat Pigmenta Aurumboar Midasnout Giltusk Salvault Crownpork Mintaur Pearlsnout Vipertusk Coilspark Cobraxis Prismadder Regalisk Fortunafang Chequercoil Viperion Goldenloop Electroadder Plumeasp Swiftbill Magpieon Hawkflare Ledgerwing Aquilux Monarchirp Owlumen Skymint Sovereagle Griffincome'.split(' ').map((name,i)=>[9+i,10+i,name]);
-  function sprite(i,partner=i===m.fusion?.a?m.fusion.b:null){
+  function sprite(i,partner=i===m.fusion?.a?m.fusion.b:null,variant=null){
     const fused=partner!=null;
     if(fused&&partner<i&&recipes.some(([x,y])=>x===partner&&y===i)) [i,partner]=[partner,i];
-    const v=Math.max(m.pets[i]?.v||0,fused?m.pets[partner]?.v||0:0);
+    const v=variant??Math.max(m.pets[i]?.v||0,fused?m.pets[partner]?.v||0:0);
     const stars=Math.min(5,Math.max(m.stars[i]||0,fused?m.stars[partner]||0:0));
     // A shared palette ties each starter's three ages together.
     const hue=n=>n<9?[345,159,207][Math.floor(n/3)]+(n%3)*7:(n*137+35)%360;
