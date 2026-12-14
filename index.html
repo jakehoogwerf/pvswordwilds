@@ -9529,6 +9529,11 @@ function cityRecord(source) {
   if(m.fusion && (![m.fusion.a,m.fusion.b].every(i=>integer(i,115,-1)>=0 && m.pets[i])||m.fusion.a===m.fusion.b))delete m.fusion;
   m.films=indices(m.films,20);
   m.postcards=indices(m.postcards,13);
+  m.visited=indices(m.visited,13);
+  m.speed=integer(m.speed,2);
+  if(![0,3,6].includes(m.starter))delete m.starter;
+  m.forest=m.district===0&&m.forest===true;
+  m.sound=m.sound===true;
   m.services=indices(m.services,10);
   m.training=record(m.training);
   m.moveSets=record(m.moveSets);
@@ -9565,32 +9570,33 @@ function enterMetro() {
   const types=['Wealth','Machine','Digital','Crystal','Shadow','Cosmic','Fusion'];
   const jobs=['Retail','Hospitality','Banking','Construction','Veterinary','Space agency','Sport','Technology','Entertainment','Detective','Emergency services','Science'];
   const salaries=[20,50,150,500,1500,5000,25000,100000,500000,2500000];
-  const licences=['Currency','Commerce','Banking','Engineering','Hospitality','Transport','Data','Innovation'];
-  const titles=['Welcome to the Real World','Fifty Dollars and a Dream','Your First Paycheck','The New Neighbourhood','Something Doesn’t Add Up','Meet Team Profit','A Friend’s Fortune','The Great Shopping Mystery','Trouble at the Bank','The Fusion Laboratory','Sunny’s Secret','The Price of Power','Locked Out','Dr Nought’s Discovery','The Billionaire’s Ball','Betrayal','The Golden Skyscraper','Best Friends, Worst Enemies','The Creature That Bought the World','Some Things Are Priceless'];
+  const topics=['Currency','Commerce','Banking','Engineering','Hospitality','Transport','Data','Innovation'];
+  const licences=['Coin','Market','Vault','Factory','Harvest','Clocktower','Signal','Power'];
+  const titles=['An invitation','Your first catch','Into Copperwood','The bridge rival','The Coin Gym','Meet Team Profit','A Friend’s Fortune','The Great Shopping Mystery','Trouble at the Bank','The Fusion Laboratory','Sunny’s Secret','The Price of Power','Locked Out','Dr Nought’s Discovery','The Billionaire’s Ball','Betrayal','The Golden Skyscraper','Best Friends, Worst Enemies','The Creature That Bought the World','Some Things Are Priceless'];
   const scenes=[
-    'Sunny waves from the train. “Two graduates, one tiny flat and fifty dollars each. Race you to our first million!”',
-    'Your new landlord hands you a key. “The studio is yours. Can you help me count the float for the corner shop?”',
-    'Sunny has an interview at Team Profit. You have your first shift. Open Careers and finish a job.',
-    'A neighbour has lost a little creature. Win a wild encounter to bring it home.',
-    'Two identical receipts show different totals. Earn the Currency Licence to investigate.',
+    'Graduation day! Dr Nought sends a train ticket. “Creatures are vanishing near Penny Lane. Can you help?”',
+    'Meet me by the grass! Weaken a creature with Fight, then use a Wild Orb from your Bag.',
+    'Pip saw a Team Profit van in Copperwood. Follow the path east.',
+    'Pip is waiting by the forest bridge. Show him how you battle!',
+    'Sterling guards the Coin Gym. Win his badge to open the market gate.',
     'Chairman Cash smiles from every screen. “At Team Profit, even friendship earns interest.” His collector blocks the road.',
     'Sunny pulls up in a golden limo. “I got the job! I can buy anything now.” Except the driver won’t let Sunny get out.',
-    'A price label changes as you reach for it. Earn the Commerce Licence to prove the shop is overcharging.',
-    'Every missing cent goes into one account. The bank needs your Banking Licence to trace it.',
-    'Professor Dividend has built a machine powered by the missing cents. Try a reversible fusion in the lab.',
+    'A price label changes as you reach for it. Earn the Market badge to prove the shop is overcharging.',
+    'Every missing cent goes into one account. The bank needs your Vault badge to trace it.',
+    'Professor Dividend has built a machine powered by the missing cents. Find out why the creatures are disappearing.',
     'A familiar signature is on the approval form. Sunny has authorised every experiment.',
-    'A fused creature is trying to break free. Earn the Engineering Licence to stop the conveyor.',
+    'A fused creature is trying to break free. Earn the Factory badge to stop the conveyor.',
     'Sunny cancels your access pass. “You had your turn being the hero.” A Shadow guard approaches.',
     'Dr Nought calls. “Their account ends in forty zeroes. Even I think that’s excessive! Something ancient is feeding on greed.”',
-    'The invitation says catering staff only. Bring a Hospitality Licence to the ball.',
-    'Sunny hands your evidence to Chairman Cash. “I was tired of always coming second.” Stop the getaway train with a Transport Licence.',
-    'Collect all eight licences. The lift rises through Profit Tower. Chairman Cash and Professor Dividend are waiting.',
+    'The invitation says catering staff only. Bring a Harvest badge to the ball.',
+    'Sunny hands your evidence to Chairman Cash. “I was tired of always coming second.” Stop the getaway train with a Clocktower badge.',
+    'Collect all eight badges. The lift rises through Profit Tower. Chairman Cash and Professor Dividend are waiting.',
     'Sunny sends out an old friend. The starter refuses to attack. “You remember us?” Sunny whispers. A shadow takes its place.',
     'Avarion bursts from the vault. Sunny grabs your hand. “Let’s do this together, like we used to.”',
     'Sunny returns every stolen cent. Dr Nought grins. “Your debt to each other? Zero.” A golden infinity symbol lights the sky.']
-  const route=[0,0,1,5,0,1,9,1,2,8,8,4,10,8,3,6,11,11,11,0];
+  const route=[0,0,0,0,1,1,9,1,2,8,8,4,10,8,3,6,11,11,11,0];
   const needs={4:0,7:1,8:2,11:3,14:4,15:5};
-  const variants=['','Shimmer','Golden','Prismatic','Shadow','Cosmic'];
+  const variants=['','Shiny','Golden','Prismatic','Shadow','Celestial'];
   const starters=['Pennypig','Piggybank','Fortuneboar','Centipent','Cashcobra','Fortunaga','Buckaroo','Coinwing','Millionhawk'];
   const roots=[
     'Nickelnose Trufflet Mintusk Porkfolio Hampercent Snoutlet Bankboar Coppercurl Plumplinth Dimehog',
@@ -9621,6 +9627,8 @@ function enterMetro() {
     ['Team Profit',48,[0,12,3,10,0,7,6,3,1,13,5,8,7,6,3,1]],
     ['Sunny’s promise',58,[0,7,12,15,14,12,7,5,3,10,14,17,15,12,10,7]],
     ['Above the vault',62,[0,7,11,14,19,16,14,11,4,11,14,16,21,19,16,14]]
+    ,['Copperwood',57,[0,7,12,10,7,5,2,5,3,7,10,14,12,10,7,2]],
+    ['Gym showdown',52,[0,7,12,0,15,12,7,5,2,9,14,2,17,14,9,7]]
   ];
   function silence(){clearInterval(timer);audio?.close();audio=null}
   function tone(note,len,gain,shape='sine'){
@@ -9634,18 +9642,18 @@ function enterMetro() {
   }
   function volume(){return [0,25,50,75,100].includes(m.volume)?m.volume:50}
   function music(){
-    if(audio){silence();return town()}
+    if(audio){m.sound=false;silence();return soundDesk()}
     if(!window.AudioContext)return note('Audio is unavailable on this device.');
-    audio=new AudioContext();audio.resume();
+    m.sound=true;audio=new AudioContext();audio.resume();
     timer=setInterval(()=>{
       const [,base,tune]=score[m.track>=0&&Number.isInteger(m.track)&&m.track<score.length?m.track:currentTrack];
       const i=beat++%16;
       tone(base+tune[i],.48,.08);
       if(i%4===0)tone(base-12+[0,0,5,7][i/4],1,.04,'triangle');
-    },245);town()
+    },245);persist()
   }
   function soundDesk(){
-    page('Sound studio',btn(audio?'Mute':'Start music',music)+'<p>Volume</p>'+
+    page('Sound studio',btn(audio?'Mute':'Start music',()=>{music();soundDesk()})+'<p>Volume</p>'+
       [0,25,50,75,100].map(v=>btn(v+'%',()=>{m.volume=v;soundDesk()},v===volume()?'gold':'')).join('')+
       '<p>Choose a track or let the music follow your journey.</p>'+
       list(['Automatic',...score.map(t=>t[0])],(t,i)=>btn(t,()=>{m.track=i-1;if(!audio)music();soundDesk()},(m.track??-1)===i-1?'gold':'')))
@@ -9653,27 +9661,20 @@ function enterMetro() {
   const btn=(label,fn,cls='')=>'<button class="'+cls+'" data-m="'+(handlers.push(fn)-1)+'">'+label+'</button>';
   d.onclick=e=>{const b=e.target.closest('[data-m]');if(b&&d.contains(b)) handlers[b.dataset.m]()};
   function page(title,body){
-    currentTrack=m.district===11?3:m.district>=7?2:m.district>0?1:0;
+    currentTrack=m.forest?6:m.district===11?3:m.district>=7?2:m.district>0?1:0;
     persist();
     d.classList.toggle('walking',body.includes('class="walk"'));
-    d.innerHTML='<header>'+btn('🏙 City',town)+btn('📱 WildPhone',phone)+'<strong>'+money(m.cash)+'</strong>'+btn('🚆 Return',()=>d.close())+'</header><main><h2>'+title+'</h2>'+body+'</main>';
+    d.innerHTML='<header>'+btn('🏙 City',town)+(m.lead==null?'':btn('☰ Menu',startMenu))+'<strong>'+money(m.cash)+'</strong>'+btn('🚆 Return',()=>d.close())+'</header><main><h2>'+title+'</h2>'+body+'</main>';
     d.style.setProperty('--shell',consoleColour());
     const main=d.querySelector('main'),titleBar=main.querySelector('h2');
-    const scene=main.querySelector(':scope > :is(.walk,.inside,.duelStage,.film,[data-estate],.rail)');
+    const scene=main.querySelector(':scope > :is(.walk,.inside,.duelStage,.film,.questStrip,[data-estate],.rail)');
     const lower=document.createElement('div');
     lower.className='touchScreen';
     while(titleBar.nextSibling)lower.append(titleBar.nextSibling);
     if(scene)main.append(scene);
     main.insertAdjacentHTML('beforeend','<div class="hinge" aria-hidden="true">WORD WILDS &nbsp; ✦ &nbsp; IV</div>');
     main.append(lower);
-    const row=lower.querySelector('.walkRow');
-    if(row){
-      const pad=row.querySelector('.walkPad'),actions=document.createElement('div');
-      actions.className='faceKeys';
-      actions.append(...row.querySelectorAll(':scope > button'));
-      row.prepend(pad,actions);
-      row.after(lower.querySelector('small'));
-    }
+
     d.scrollTop=0;
     // Only the current screen needs callbacks.
     const live=[];
@@ -9684,7 +9685,7 @@ function enterMetro() {
   const list=(items,fn)=>'<section>'+items.map(fn).join('')+'</section>';
   function rollVariant(){
     const roll=Math.random();
-    const v=roll<.0002?5:roll<.0006?4:roll<.0016?3:roll<.0036?2:roll<.0136?1:0;
+    const v=roll<.0004?5:roll<.0024?4:roll<.0124?1:0;
     return v;
   }
   function addPet(id,v=rollVariant()){
@@ -9696,7 +9697,7 @@ function enterMetro() {
   function start(){
     if(m.lead!=null)return town();
     page('🚆 Welcome to Metropolis',scenes[0]+btn('Watch arrival',()=>screen(0,start))+'<p>Choose your travelling companion.</p>'+list([0,3,6],i=>btn(sprite(i)+names[i],()=>{
-      addPet(i);m.lead=i;m.chapter=1;town()
+      addPet(i);m.starter=i;m.lead=i;m.chapter=1;town()
     })));
   }
   function sprite(i,partner=i===m.fusion?.a?m.fusion.b:null,variant=null){
@@ -10501,26 +10502,47 @@ function enterMetro() {
   }
   function town(){
     if(m.lead==null)return start();
+    if(!m.visited.includes(m.district))m.visited.push(m.district);
+    if(m.forest&&m.chapter===2)m.chapter=3;
     streets()
   }
   function story(){
     const c=m.chapter;
     if(c>=20)return mythHunt();
     if(c===16&&m.badges.length<8)return badges();
-    if(route[c]!==m.district)return travel(route[c]);
+    if(c===1){
+      if(!m.caught)return note('Step into tall grass. Choose Fight and land one hit. Then open Bag and choose a Wild Orb.');
+      m.chapter=2;
+      return screen(1,town)
+    }
+    if(c===2||c===3&&!m.forest)return forestGate();
+    if(c===3){
+      const rival=3*((Math.floor((m.starter??m.lead)/3)+1)%3);
+      const challenge=()=>battle(rival,()=>{
+        m.chapter=4;
+        note('Pip points east. “You win! The Coin Gym is just beyond the trees.”')
+      },false,'Pip');
+      return premiere(3,challenge)
+    }
+    if(route[c]!==m.district||m.forest)return travel(route[c]);
     if(scripts[c]&&!m.films.includes(c))return premiere(c,story);
-    if(c===2&&!Object.values(m.jobs).some(Boolean))return careers();
-    if(c===3&&!m.caught)return note('Walk into the tall grass beside the path in Central Park. Look for a moving creature and step onto its tile.');
-    if(c===9&&!m.fused&&m.cash<500)return note('Fusion costs $5. Finish a shift or withdraw some savings first.',careers);
-    if(c===9&&!m.fused)return lab();
     if(needs[c]!=null&&!m.badges.includes(needs[c]))return badges();
-    const done=()=>{m.chapter++;m.cash+=5000;receipt(titles[c],5000);
-      if(c===19){m.owned.push('Celestial Palace');m.house=8;return note('🎆 Master of the Wilds! Your celestial palace awaits. '+mythHint()+'')}
-      note('Chapter complete! You earned $50.')}
-    if([5,10,12,16,17,18].includes(c))return battle([,,,,,51,,,,,75,,84,,,,101,109,110][c],done);
-    if(c===1||c===6||c===13)return task(0,done);
+    const done=()=>{
+      m.chapter++;m.cash+=5000;receipt(titles[c],5000);
+      if(c===19){m.owned.push('Celestial Palace');m.house=8;return note('🎆 Master of the Wilds! Your celestial palace awaits. '+mythHint())}
+      town()
+    };
+    if(c===5&&!m.toll){
+      const reply=line=>{m.toll=true;note(line,story)};
+      return page('The toll gate','<article>“That’ll be $500 to cross,” says Bill. Penny holds the sign upside down.</article>'+
+        btn('Student discount?',()=>reply('“Right! Five dollars off!” Penny turns the sign over. It says FREE.'))+
+        btn('Challenge them',()=>reply('“Nobody mentioned a battle in our job interview!”')));
+    }
+    if([5,10,12,16,17,18].includes(c))return battle([,,,,,51,,,,,75,,84,,,,101,109,110][c],done,false,c===5?'Bill & Penny':'Team Profit');
+    if(c===6||c===13)return task(0,done);
     done();
   }
+
   function task(k,done,shift=null){
     // All currency uses integer cents. Mastery is separate for each activity.
     const hard=(m.skills[k]||0)>=3;
@@ -10598,7 +10620,7 @@ function enterMetro() {
     }
     let hintMessage='';
     function draw(){
-      page('Year '+(hard?4:3)+' · '+(licences[k]||'Practice'),'<article>'+text+'</article>'+
+      page('Year '+(hard?4:3)+' · '+(topics[k]||'Practice'),'<article>'+text+'</article>'+
         (work?'<small>'+work+'</small>':'')+visual+'<div role="status">'+hintMessage+'</div>'+
         (cash?'<article id="counter" style="padding:6px">Drag or tap notes and coins. Practice money only.<div id="pieces"></div><strong aria-live="polite" id="total"></strong> '+btn('Undo',()=>{pile.pop();refresh()})+btn('Clear',()=>{pile=[];refresh()})+btn('Check',()=>check(sum(pile)),'gold')+'</article>'+
         '<div style="display:flex;flex-wrap:wrap;justify-content:center">'+available.map(n=>btn(money(n),()=>{if(pile.length<100)pile.push(n);refresh()},n>=500?'note':'coin')).join('')+'</div>':
@@ -10666,30 +10688,88 @@ function enterMetro() {
     const n=m.gymStops?.[i];
     return Number.isInteger(n)&&n>=0&&n<=4?n:0
   });
+  // The vault opens behind the leader. Keep the door and medal as vectors so
+  // the same artwork works on the travel screen, gym floor and victory card.
+  function gymVault(x,y,scale,lit=false){
+    return '<g transform="translate('+x+' '+y+') scale('+scale+')">'+
+      '<circle cy="4" r="48" fill="#100f24"/><circle r="46" fill="#422939" stroke="#f4c765" stroke-width="3"/>'+
+      '<circle r="38" stroke="#ffdb88" stroke-dasharray="2 7.95" stroke-width="6" fill="#17243d"/>'+
+      '<g class="gyWheel"><circle r="29" fill="'+(lit?'#c6812e':'#304666')+'" stroke="#10132c" stroke-width="3"/>'+
+      '<circle r="21" fill="#211e38" stroke="#ffda80" stroke-width="2"/>'+
+      [0,60,120,180,240,300].map(angle=>'<rect x="-3" y="-28" width="6" height="28" rx="3" fill="#ffce66" transform="rotate('+angle+')"/>').join('')+
+      '<circle r="12" fill="#c47428" stroke="#21142e" stroke-width="2"/><circle r="9" fill="#ffe49a"/><path d="M0-6 5 0 0 6-5 0Z" fill="#88432e"/></g></g>'
+  }
+  function gymMedal(i){
+    return '<svg class="gyMedal" viewBox="0 0 90 90" aria-hidden="true"><path d="M24 33L11 85 33 76 42 88 45 54 50 88 63 76 80 85 66 32" fill="hsl('+gyms[i][5]+' 70% 46%)" stroke="#141a39" stroke-width="3"/>'+
+      '<circle cx="45" cy="37" r="33" fill="#d78529" stroke="#141a39" stroke-width="4"/><circle cx="45" cy="34" r="31" fill="#ffe284"/>'+
+      '<circle cx="45" cy="34" r="24" fill="#502945" stroke="#a8571e" stroke-width="3"/>'+
+      (i?'<text x="45" y="45" text-anchor="middle" font-size="29">'+gyms[i][1]+'</text>':gymVault(45,34,.5,true))+
+      '<path d="M19 4L22 13 31 16 22 19 19 28 16 19 7 16 16 13Z" fill="white"/></svg>'
+  }
+  function gymPortrait(i){
+    const tint='hsl('+gyms[i][5]+' 68% 46%)';
+    const skin=['#965337','#efbc8a','#b17652','#613d38'][i%4];
+    const hair=['#f8ead1','#551a31','#3b2432','#1e1930'][i%4];
+    return '<svg class="gyLeader" viewBox="0 0 180 188" aria-hidden="true">'+
+      '<g stroke="#18172f" stroke-width="4" stroke-linejoin="round"><path d="M33 190L40 140Q43 117 70 114H110Q138 117 144 143L151 190" fill="#233354"/>'+
+      '<path d="M59 118L90 175 120 118" fill="#fffbdf"/><path d="M74 120L90 129 106 120 102 141 90 136 78 141Z" fill="'+tint+'"/>'+
+      '<path d="M46 57Q23 58 35 86L48 91M134 57Q157 58 145 86L132 91" fill="'+skin+'"/><rect x="42" y="24" width="96" height="94" rx="37" fill="'+skin+'"/>'+
+      '<path d="M42 81Q24 51 36 28L28 17Q53 23 64 8L69 16Q127-14 145 36L139 77 122 44Q82 70 51 50Z" fill="'+hair+'"/>'+
+      '<path d="M51 35Q64 43 86 33M103 27Q122 20 129 39" fill="none" stroke="#ffffff7a"/>'+
+      '<path d="M55 61L76 65M104 65L125 61" fill="none" stroke-linecap="round"/>'+
+      '<path d="M79 99Q94 108 103 96" fill="none" stroke-linecap="round"/>'+
+      [67,113].map(x=>'<g transform="translate('+x+' 78)"><ellipse rx="5" ry="8" fill="#18172f" stroke="none"/><circle cx="1" cy="-3" r="2" stroke="none" fill="white"/></g>').join('')+
+      '<circle cx="113" cy="79" r="15" fill="#fff3" stroke="#ffdc67" stroke-width="3"/><path d="M128 78Q148 110 119 128" fill="none" stroke="#ffdc67" stroke-width="2"/>'+
+      '<path d="M39 131L56 114 69 148 48 173 19 152Z" fill="'+tint+'"/><path d="M22 139Q4 128 16 114Q13 86 30 94L41 107 51 101Q67 102 57 118L43 141Z" fill="'+skin+'"/>'+
+      '<path d="M16 114L31 124M40 108L46 116" fill="none" stroke-width="3"/></g>'+gymVault(19,77,.35,true)+'</svg>'
+  }
+  function gymEntrance(i,first,second,onStart){
+    const name=gyms[i][3],hue=gyms[i][5];
+    const quote=[
+      'A single coin can tip the scales. Let’s see what you’re made of!',
+      'My market runs on fair trades. Can your team strike a deal?',
+      'Small savings add up. One careful move at a time!',
+      'A good team stands as strong as a bridge.',
+      'Today’s special? Two companions with a spicy finish!',
+      'Tickets ready? Our express team is leaving the station!',
+      'I can count every leaf in the garden. But can I predict your next move?',
+      'I’ve built a new circuit. Let’s see if you can break the pattern!'
+    ][i];
+    const scene='<div class="inside gyIntro" style="--gymHue:'+hue+'"><svg viewBox="0 0 560 240" aria-hidden="true">'+
+      '<path fill="#ffffff11" d="M0 0H65L225 240H175ZM100 0H120L285 240H254ZM470 0H560L415 240H323Z"/>'+
+      gymVault(280,118,2.14,true)+'<path d="M0 215H560V240H0Z" fill="#201832"/><path d="M0 216H560" stroke="#ffde8e" stroke-width="3"/></svg>'+
+      gymPortrait(i)+'<div class="gyLeft">'+sprite(first,null)+'</div><div class="gyRight">'+sprite(second,null)+'</div></div>';
+    page('Leader '+name+' · '+licences[i]+' Gym',scene+
+      '<div class="gySpeech"><b>“'+quote+'”</b><br>'+names[first]+' and '+names[second]+'</div>'+
+      btn('Battle '+name,onStart,'gold gyNext')+btn('Back to gym',()=>gymFloor(i)));
+    currentTrack=3;
+    tone(52,.88,.1,'triangle');tone(59,.6,.06);tone(68,.38,.04);
+    d.querySelector('.gyNext').focus({preventScroll:true})
+  }
   function badges(){
     const recommended=needs[m.chapter];
-    page('City licences · '+m.badges.length+'/8',
+    page('Gym badges · '+m.badges.length+'/8',
       '<p>Choose a gym. Each station saves your progress.</p>'+list(licences,(s,i)=>{
         const [place,icon]=gyms[i],earned=m.badges.includes(i),urgent=i===recommended&&!earned;
-        return btn(icon+' '+s+(earned?' ✓':'')+'<br><small>'+place+'<br>'+(earned?'Meet '+names[89+i]:urgent?'Story objective':m.gymStops[i]+' of 5 stops')+'</small>',()=>{
+        return btn(gymMedal(i)+s+(earned?' ✓':'')+'<br><small>'+place+'<br>'+(earned?'Meet '+names[89+i]:urgent?'Story objective':m.gymStops[i]+' of 5 stops')+'</small>',()=>{
           if(!earned)return gymFloor(i);
-          page(s+' licence',sprite(89+i,null)+'<p>You beat '+gyms[i][3]+' and befriended '+names[89+i]+'.</p>'+btn('Practice',()=>task(i,badges))+btn('All gyms',badges))
+          page(s+' badge',gymMedal(i)+sprite(89+i,null)+'<p>You beat '+gyms[i][3]+' and befriended '+names[89+i]+'.</p>'+btn('Practice',()=>task(i,badges))+btn('All gyms',badges))
         },urgent?'gold':'')
       }))
   }
   function gymFloor(i){
     const [place,icon,trainee,boss,rival,hue,challenge,question,answers,clue]=gyms[i];
     const k=m.gymStops[i],name=licences[i],leader=89+i;
-    const stations=['Warm up',challenge,'Trainer '+trainee,'Final puzzle','Leader '+boss];
+    const stations=[i?'Warm up':'The coin chute',challenge,'Trainer '+trainee,i?'Final puzzle':'The vault lock','Leader '+boss];
     const messages=[
-      'Step onto the welcome mat for a practice question.',
-      'Use the control panel to unlock the next gate.',
+      i?'Step onto the welcome mat for a practice question.':'Count out the coins to start the vault machinery.',
+      i?'Use the control panel to unlock the next gate.':'Pick the handful worth exactly one dollar.',
       trainee+' has brought '+names[rival]+' for a friendly battle.',
       'Solve one more '+name.toLowerCase()+' problem to reach the podium.',
-      boss+' and '+names[leader]+' are ready! Win to earn your licence.'
+      boss+' and '+names[leader]+' are ready! Win to earn your badge.'
     ];
     const layout=[
-      [28,21,23,16,18,11],[28,30,23,25,18,16],[28,21,19,12,10,3],[28,26,19,16,9,11],
+      [31,29,15,19,12,10],[28,30,23,25,18,16],[28,21,19,12,10,3],[28,26,19,16,9,11],
       [28,25,22,15,18,11],[28,30,16,18,11,9],[28,26,12,10,17,15],[28,21,19,17,15,8]
     ][i];
     // Seven columns with a continuous carpet connecting all five stops.
@@ -10706,31 +10786,51 @@ function enterMetro() {
     function activate(){
       if(k===1)return puzzle();
       if(k===2)return battle(rival,step,false,trainee);
-      if(k===4)return battle(leader,()=>{
-        if(m.badges.includes(i))return badges();
-        m.badges.push(i);const friend=addPet(leader);
-        note(sprite(leader,null)+'<p>'+boss+' awards your '+name+' licence! '+friend+' joins your team.</p>'+m.badges.length+' of 8 licences earned.')
-      },false,boss);
+      if(k===4){
+        const first=[17,43,28,58,82,68,76,55][i];
+        return gymEntrance(i,first,leader,()=>battle(first,()=>{
+          if(m.badges.includes(i))return badges();
+          m.badges.push(i);const friend=addPet(leader);
+          tone(72,.7,.08);tone(76,.6,.06);tone(79,.8,.05);
+          note('<div class="gyPrize">'+gymMedal(i)+sprite(leader,null)+'</div><h3>'+name+' badge earned!</h3><p>'+boss+' pins your badge on. '+friend+' joins your team.</p>'+m.badges.length+' of 8 badges earned.')
+        },false,boss,0,[leader]))
+      }
       task(i,step)
+    }
+    function treasure(x,y,n){
+      let stacks='';
+      for(let j=0;j<3;j++){
+        const left=x-20+j*19,h=3+(j*5+n)%7;
+        for(let v=0;v<h;v++)stacks+='<ellipse cx="'+left+'" cy="'+(y+13-v*4)+'" rx="12" ry="5" fill="'+(v===h-1?'#ffe18a':'#d58e28')+'" stroke="#63322a" stroke-width="1.7"/>';
+      }
+      return stacks+'<path d="M'+x+' '+(y-32)+'l3 8 7 2-7 2-3 8-2-8-8-2 8-2Z" fill="#fff6be"/>'
     }
     const mapTiles=Array.from({length:35},(_,n)=>{
       const [x,y]=xy(n);
+      if(i===0){
+        return '<rect x="'+(x-39)+'" y="'+(y-32)+'" width="78" height="64" rx="4" fill="'+(n%2?'#413253':'#503b54')+'"/>'+
+          '<path d="M'+(x-34)+' '+(y+26)+'v-52h68" fill="none" stroke="#b79682" opacity=".38"/>'+
+          ([0,6,7,13,21,23,24,25,27,28,34].includes(n)?treasure(x,y,n):'')
+      }
       return '<rect x="'+(x-39)+'" y="'+(y-32)+'" width="78" height="64" rx="5" fill="hsl('+hue+' 36% '+(n%2?29:33)+'%)"/>'+
         (n%7&&n%7!==6?'':'<text x="'+x+'" y="'+(y+10)+'" opacity=".4" font-size="27">'+icon+'</text>')
     }).join('');
+    const vault=i?'':'<path d="M0 0H560V27H0Z" fill="#1b1b2d"/><path d="M0 28H560" stroke="#daa040" stroke-width="4"/>'+
+      gymVault(280,54,1.1,k>=4)+[132,428].map(x=>'<rect x="'+x+'" y="3" width="12" height="35" rx="3" fill="#fff6ce"/><path d="M'+x+' 12h12l50 163H'+(x-50)+'Z" fill="#facc641f"/>').join('');
     const marks=layout.slice(1).map((n,j)=>{
       const [x,y]=xy(n);
-      return '<g transform="translate('+x+' '+y+')"><circle r="29" fill="'+(j===k?'#ffcd56':j<k?'#55deb1':'#162b52')+'" stroke="'+(j===k?'white':'#7592ae')+'" stroke-width="3"/>'+
+      return '<g transform="translate('+x+' '+y+')">'+(j===k?'<circle class="gyGlow" r="34" fill="none" stroke="#ffe585" stroke-width="3"/>':'')+'<circle r="29" fill="'+(j===k?'#ffcd56':j<k?'#55deb1':'#162b52')+'" stroke="'+(j===k?'white':'#7592ae')+'" stroke-width="3"/>'+
         '<text y="7" font-size="26">'+(j<k?'✓':[icon,'🔐','🧢','🧩','👑'][j])+'</text><text y="22" font-size="13" fill="'+(j<=k?'#162b52':'white')+'">'+(j+1)+'</text></g>'
     }).join('');
     const room='<div tabindex="0" class="inside gyBoard" role="group" aria-label="Gym floor. Use arrow keys to move and Enter to play the gold station.">'+
-      '<svg viewBox="0 0 560 334" aria-hidden="true">'+mapTiles+'<polyline points="'+path+'" stroke="#17203f" stroke-width="29" fill="none" stroke-linejoin="round"/>'+
+      '<svg viewBox="0 0 560 334" aria-hidden="true">'+mapTiles+vault+'<polyline points="'+path+'" stroke="#efb656" stroke-width="36" fill="none" stroke-linejoin="round"/><polyline points="'+path+'" stroke="#822849" stroke-width="29" fill="none" stroke-linejoin="round"/>'+
       '<polyline points="'+path+'" stroke="#f3dd91" stroke-width="4" stroke-dasharray="8 6" fill="none"/>'+marks+'</svg><div class="walker">'+metroAvatar()+'</div></div>';
     page(name+' gym · '+place,room+'<div class="gyBrief">'+sprite(k<3?rival:leader,null)+'<div><b>Stop '+(k+1)+' / 5 · '+stations[k]+'</b><br>'+messages[k]+'</div></div>'+
-      btn('Go to '+stations[k],activate,'gold gyNext')+btn('All gyms',badges)+'<p>Tap the gold station, or move with arrows and press Enter.</p>');
+      btn('Play · '+stations[k],activate,'gold gyNext')+btn('All gyms',badges)+'<small class="gyTip">Tap the gold station, or use arrows and Enter.</small>');
     const board=d.querySelector('.gyBoard'),hero=board.querySelector('.walker');
     let tile=layout[k];
     function move(n){
+      if(i===0&&!([31,30,29,22,15,16,17,18,19,12,11,10].includes(n)))return;
       tile=n;const [x,y]=xy(n);
       hero.style.left=x/5.6+'%';hero.style.top=(y+26)/3.34+'%';
     }
@@ -10753,6 +10853,7 @@ function enterMetro() {
     }
   }
   // Previous saves that received Aureon at graduation keep their companion.
+
   const goldenTrail=[
     [5,'Leaf','Where city birds hide in the trees, a feather grows beside a silver stream.','A feather catches the sunlight. Dr Nought needs a count of the trees to pinpoint the next signal.',6],
     [6,'Tide','Follow the ferries to a bell that rings at high tide.','A second feather is caught in the rigging. Work out the tide window to retrieve it.',5],
@@ -10789,7 +10890,9 @@ function enterMetro() {
   }
 
   const scripts={
-    0:['Platform four','Sunny','The train’s here! Bet I can save a hundred dollars before you do.','I kept our school photo. Here, you take the window seat.'],
+    1:['A new friend','Sunny','Your first catch! Look at those tiny footprints. They lead east.','Pip saw a Team Profit van in Copperwood. Let’s follow it!'],
+    3:['The bridge rival','Pip','Team Profit just put a price tag on this forest. Even the squirrels owe rent!','If we want to stop them, we’ll need practice. Ready to battle?'],
+    0:['Platform four','Sunny','Two graduates on a mission! Dr Nought says creatures are disappearing.','I kept our school photo. Here, you take the window seat.'],
     5:['A golden offer','Chairman Cash','We round every purchase up. Who will miss five cents?','A million customers, though… that’s fifty thousand dollars for us.'],
     6:['Behind the glass','Sunny','They gave me the keys to the penthouse!','I thought the lift went both ways. Why is there no button for the ground floor?'],
     9:['Double exposure','Professor Dividend','Two creatures can share one form without losing themselves.','Cash wants me to remove the switch that lets them separate. I hid it in your lab.'],
@@ -10810,7 +10913,7 @@ function enterMetro() {
       '<text x="480" y="185" font-size="63">Master of the Wilds</text>'+
       '<text x="480" y="255" font-size="26">Presented to</text>'+
       '<text x="480" y="330" font-size="'+Math.min(47,1150/name.length)+'">'+esc(name)+'</text>'+
-      '<text x="480" y="398" font-size="24">For earning eight city licences and bringing Sunny home.</text>'+
+      '<text x="480" y="398" font-size="24">For earning eight city badges and bringing Sunny home.</text>'+
       '<text x="480" y="465" font-size="22" fill="#765624">Professor P · Infinity University</text></g>'+
       '<g transform="translate(417 470)">'+sprite(111).replace('<svg ','<svg width="126" height="120" ')+'</g></svg>';
     page('Your certificate','<div class="award">'+card+'</div>'+btn('Save certificate',()=>{
@@ -10821,17 +10924,114 @@ function enterMetro() {
   }
   // Each district hosts eight residents. The field guide also shows the next
   // available fusion pair so collectors never have to guess how to start.
-  function guide(){
-    const residents=[...new Set(Array.from({length:8},(_,j)=>9+(m.district*8+j)%101))];
-    const found=residents.filter(i=>m.pets[i]).length;
+  // City collection records only use species or district numbers, never imported labels.
+  const forestIDs=[29,31,32,69,70,76,89,90];
+  function outbreak(){
+    if(m.chapter<20)return null;
+    const period=Math.floor(Date.now()/900000),district=period%13;
+    return {district,id:districtIDs(district)[period%8]}
+  }
+  const guideIDs=names.map((_,i)=>i);
+  const districtIDs=k=>Array.from({length:8},(_,n)=>9+(8*k+n)%101);
+  const caughtCity=i=>!!m.pets[i];
+  const uniqueEntries=(items,limit)=>[...new Set(Array.isArray(items)?items:[])].filter(i=>Number.isInteger(i)&&i>=0&&i<limit);
+  m.showcase=uniqueEntries(m.showcase,names.length).filter(caughtCity).slice(0,6);
+  m.districtPrizes=uniqueEntries(m.districtPrizes,districts.length);
+  m.guidePrize=m.guidePrize===true;
+  const eggDistance=60;
+  if(!Number.isInteger(m.hatchSteps)||m.hatchSteps<0||m.hatchSteps>=eggDistance)m.hatchSteps=0;
+  if(!Number.isSafeInteger(m.eggCount)||m.eggCount<0)m.eggCount=0;
+  if(!guideIDs.includes(m.hatchNotice)||!caughtCity(m.hatchNotice))delete m.hatchNotice;
+  function eggStep(){
+    if(++m.hatchSteps<eggDistance)return;
+    m.hatchSteps=0;
+    const area=districtIDs(m.district),missing=area.filter(i=>!caughtCity(i));
+    const startersLeft=[0,3,6].filter(i=>!caughtCity(i));
+    const pool=startersLeft.length&&m.eggCount%3===0?startersLeft:missing.length?missing:area;
+    const id=pool[rand(pool.length)];
+    addPet(id);
+    m.hatchNotice=id;
+    m.eggCount++;
+  }
+  function trainerCard(){
+    const owned=guideIDs.filter(caughtCity);
+    const rare=owned.filter(i=>m.pets[i].v>0).length;
+    const pins=m.showcase.length?m.showcase:[...new Set([m.lead,...owned])].slice(0,6);
+    const badgeRow=licences.map((s,i)=>'<span class="'+(m.badges.includes(i)?'earned':'')+'">'+(m.badges.includes(i)?'✓ ':'○ ')+s+'</span>').join('');
+    page('Trainer card','<article class="trainerPass"><div class="trainerPortrait">'+metroAvatar()+'<div><h3>'+esc(String(save.name||'Explorer').slice(0,32))+'</h3>'+
+      (m.guidePrize?'✦ City naturalist':m.chapter===20?'Master of the Wilds':'Metropolis explorer')+
+      '<p>'+owned.length+' / '+names.length+' companions · '+rare+' rare variants<br>'+m.badges.length+' badges · '+m.eggCount+' eggs hatched</p></div></div>'+
+      '<div class="trainerBadges">'+badgeRow+'</div></article>'+
+      '<h3>Showcase</h3>'+list(pins,i=>btn(sprite(i,null)+'<small>'+names[i]+' · Lv '+m.pets[i].lv+'</small>',()=>guideEntry(i,trainerCard)))+
+      '<p>Pin up to six favourites in the field guide.</p>'+btn('Field guide',guide,'gold')+btn('Menu',startMenu))
+  }
+  const fieldNotes=[
+    'Hears a dropped coin from three streets away.|Keeps spare change behind a tiny brass lock.|Guards the oldest vault in the city.',
+    'Leaves a winding trail like a string of cents.|Fans out a hood shaped like a banknote.|Ties a lucky knot around its golden treasure.',
+    'Sings two notes for every coin it finds.|Flashes its wing to signal a bargain.|Keeps watch over the city from the highest rooftop.',
+    'Glides on silver wings.|Hides truffles under its spotted cap.|Fresh mint grows between its tusks.|Delivers sealed envelopes before breakfast.|Turns somersaults in the shape of a percent sign.|Charges its tail at a wall socket.|Sorts coins by the sound they make.|Its curls shine brightest after rain.|Balances treasures on its flat back.|Burrows beneath old ticket machines.',
+    'Counts loose change while it coils.|Sheds strips of paper like long receipts.|Awards itself a medal after every race.|Sleeps curled around a shop till.|Draws plus signs in the dust.|Finds the missing number in a trail of sums.|Shakes a stack of coins like a rattle.|Balances two treasures with its tail.|Knots its body into a golden loop.|Stores sparks behind its hood.',
+    'Chirps when a shopper stays under budget.|Records each flock that flies past.|Spots ferry tickets from the pier.|Laughs like coins falling into a jar.|Solves number puzzles after dark.|Repeats the last price it hears.|Divides its catch into equal shares.|Cuts circular nests into even slices.|Counts the takings on market day.|Decorates its nest with price tags.',
+    'Sniffs out a missing receipt.|Keeps neat columns of paw prints.|Waits for a sale before it pounces.|Adds a stripe for every fifth mark.|Compares prices before choosing a snack.|Races the last train to the bank.|Presses a paw print onto letters.|Makes a different sound for each coin.|Walks a perfectly straight line.|Guards the shop after closing time.',
+    'Builds nests from spare circuit boards.|Turns a hidden cog to open doors.|Rolls uphill on a tiny motor.|Sleeps inside old coat pockets.|Stores its favourite numbers in pairs.|Fixes broken toys while the city sleeps.|Sorts flashing lights into rows.|Collects tickets from charging stations.|Lines its shell with tiny glowing squares.|Remembers every code it has heard.',
+    'Hops home with its weekly pay.|Keeps coins safe inside its pouch.|Changes direction with a flip of a coin.|Counts each second leap aloud.|Guards a tiny savings pouch.|Can clear a checkout counter in one jump.|Follows the glow of city lights.|Bounces once for every cent it collects.|Shares extra carrots with friends.|Races to the bank before the doors close.',
+    'Counts bubbles behind the bank.|Lends shells to smaller fish.|Races the ferries at sunrise.|Finds lost coins in the current.|Glides along the harbour floor on payday.|Puffs up when the bill arrives.|Wears bright gold scales.|Returns to the same rock each tide.|Measures waves with its fins.|Saves spare shells in its den.',
+    'Balances a crown between its ears.|Hides its savings in a hollow tree.|Counts gum leaves before lunch.|Measures growing saplings every week.|Leaves a record of honey jars on bark.|Saves a drop of honey every day.|Always leaves a share for a friend.|Carries honey to the market.|Counts the fruit on each branch.|Runs a tiny juice stall at dusk.',
+    'Its blue scales glow near running water.|Hides rubies beneath warm stones.|Changes colour as the sun moves.|Strikes sparks from the cavern floor.|Collects twelve groups of twelve gems.|Charges one crystal to cross its bridge.|Divides gems equally among hatchlings.|Sleeps under towers of quartz.|Twists purple stones into spirals.|Leaves a sparkling trail in the dark.',
+    'Listens for the click of a vault door.|Only sings at the longest sunset.|Builds a nest from scattered starlight.|Circles the moon in a dream.|Reflects sunlight off golden feathers.|Returns borrowed stars before dawn.|Guards the last seed of every harvest.|Paints a ribbon of light across the sky.|Roars when a new star appears.|Circles its den like a little planet.',
+    'Unfolds its wings when the moon hides the sun.|Once fed on the city’s greed.|Its looping tail glows when friends share.|Keeps the station clocks in time.|Carries songs between distant stars.|Counts the smallest sparks of light.|Watches over the city until sunrise.'
+  ].join('|').split('|');
+  function cityHabitat(i){
+    if(i<9)return i%3?'Train '+names[i-1]+' to level '+(i%3*20)+' in battle.':'Choose at arrival, hatch an egg or search tall grass in any district.';
+    if(i<110)return (forestIDs.includes(i)?'Copperwood Forest or ':'')+districts.filter((_,k)=>districtIDs(k).includes(i)).join(' or ')+' · search the tall grass.';
+    if(i===110)return 'Face Avarion at Profit Tower in chapter 19.';
+    if(i===111)return mythHint();
+    return 'Help '+(i-111)*10+' neighbours around the city.';
+  }
+  function guideEntry(i,back){
+    const owned=caughtCity(i),pet=m.pets[i],pinned=m.showcase.includes(i);
+    const chain=i<9?names.slice(i-i%3,i-i%3+3).join(' → '):'';
+    function toggle(){
+      if(pinned)m.showcase=m.showcase.filter(j=>j!==i);
+      else if(m.showcase.length<6)m.showcase.push(i);
+      guideEntry(i,back)
+    }
+    page(names[i],'<article class="guideBio">'+sprite(i,null)+'<b>#'+String(i+1).padStart(3,'0')+' · '+types[typeOf(i)]+'</b>'+
+      '<p>'+fieldNotes[i]+'</p><p>'+cityHabitat(i)+'</p>'+
+      (chain?'<p>'+chain+'<br>Stages unlock at levels 20 and 40.</p>':'')+
+      (owned?'<strong>'+variants[pet.v]+' · Level '+pet.lv+' · '+(m.stars[i]||0)+' stars</strong>':'Still in the wild')+'</article>'+
+      (owned?(pinned||m.showcase.length<6?btn(pinned?'Unpin':'Pin to card',toggle,'gold'):'<p>Unpin a favourite to free a slot.</p>'):'')+
+      btn('Back',back)+btn('Trainer card',trainerCard))
+  }
+  function guide(view='Nearby',offset=0){
+    const area=m.forest?forestIDs:districtIDs(m.district),found=area.filter(caughtCity).length,owned=guideIDs.filter(caughtCity);
+    const groups={Nearby:area,All:guideIDs,Missing:guideIDs.filter(i=>!caughtCity(i)),Starters:guideIDs.slice(0,9),Mythical:guideIDs.slice(110),Variants:owned.filter(i=>m.pets[i].v)};
+    const entries=groups[view],visible=entries.slice(offset,offset+8);
     const trail=recipes.find(r=>!m.discoveries.includes(r[2]));
     const target=trail?trail.slice(0,2).map(i=>names[i]+' · '+districts[Math.floor((i-9)/8)]).join('<br>'):'Every secret fusion discovered!';
-    page('Field guide · '+districts[m.district],'<p>'+found+' / '+residents.length+' residents befriended</p>'+
-      btn('Return to the trails',town,'gold')+btn('Travel',map)+btn('Team',team)+
-      list(residents,i=>'<article>'+sprite(i,null)+names[i]+'<br><small>'+types[typeOf(i)]+' · '+(m.pets[i]?'Befriended':'Wild')+'</small></article>')+
+    const back=()=>guide(view,offset);
+    const prize=!m.forest&&found===8&&!m.districtPrizes.includes(m.district)?btn('Collect $100 district prize',()=>{
+      if(m.districtPrizes.includes(m.district))return;
+      m.districtPrizes.push(m.district);m.cash+=10000;receipt('District collection',10000);back()
+    },'gold'):'';
+    const crown=owned.length===names.length&&!m.guidePrize?btn('Claim City naturalist title and $1,000',()=>{
+      if(m.guidePrize)return;
+      m.guidePrize=true;m.cash+=100000;receipt('Field guide complete',100000);trainerCard()
+    },'gold'):'';
+    const hatch=m.hatchNotice;
+    page('Field guide · '+(m.forest?'Copperwood Forest':districts[m.district]),'<p>'+found+' / 8 local friends · '+owned.length+' / '+names.length+' citywide</p>'+
+      btn('Menu',startMenu)+btn('Team',team)+btn('Trainer card',trainerCard)+prize+crown+
+      '<article>'+(hatch!=null?btn('Hatched! '+names[hatch],()=>{delete m.hatchNotice;guideEntry(hatch,back)},'gold'):'')+
+      ' 🥚 '+(eggDistance-m.hatchSteps)+' steps to hatch <progress max="'+eggDistance+'" value="'+m.hatchSteps+'"></progress></article>'+
+      Object.keys(groups).map(k=>btn(k,()=>guide(k),k===view?'gold':'')).join('')+
+      '<p>'+(offset?btn('Previous',()=>guide(view,offset-8)):'')+
+      (entries.length?(offset+1)+'–'+(offset+visible.length)+' of '+entries.length:'No entries yet')+
+      (offset+8<entries.length?btn('Next',()=>guide(view,offset+8)):'')+'</p>'+
+      list(visible,i=>btn(sprite(i,null)+names[i]+'<br><small>'+types[typeOf(i)]+' · '+(m.pets[i]?'✓ '+(variants[m.pets[i].v]||'Friend'):'Wild')+'</small>',()=>guideEntry(i,back)))+
       '<article><b>Next fusion clue</b><p>'+target+'</p>'+btn('Fusion lab',shortcut(4,lab))+'</article>'+
-      '<p>Type advantage follows this loop. Each type deals more damage against the next.</p>'+types.join(' → ')+' → '+types[0])
+      '<p>Each type deals extra damage to the next one.</p>'+types.join(' → ')+' → '+types[0])
   }
+
   function theatre(){
     page('City cinema',list(Object.keys(scripts).map(Number).filter(i=>i<=m.chapter),i=>btn(scripts[i][0],()=>screen(i,theatre))))
   }
@@ -10871,8 +11071,7 @@ function enterMetro() {
     battle(id,()=>{
       m.caught=true;
       const visitor=addPet(id,variant);
-      const rescue=Object.keys(m.pets).length<2&&m.chapter===3?'<p>Your neighbour also entrusted you with '+addPet(9)+'!</p>':'';
-      note(sprite(id,null,variant)+'Befriended '+visitor+'!'+rescue)
+      page('New friend!',sprite(id,null,variant)+'<h3>Befriended '+visitor+'!</h3>'+btn('Continue',town,'gold')+btn('Guide entry',()=>guideEntry(id,town)))
     },true,'',variant)
   }
   // Four equipped slots per companion. Save stable slot indices, never copies of
@@ -10925,52 +11124,144 @@ function enterMetro() {
     }
     draw();
   }
-  function battle(id,win,isWild=false,trainerName='',variant=0){
+  function orbTypes(){
+    return [
+      ['Wild Orb',0,0,'#57e9ae'],
+      ['Super Orb',2500,17,'#56c7ff'],
+      ['Ultra Orb',12500,35,'#e997ff'],
+      ['Royal Orb',250000,100,'#ffd555']
+    ];
+  }
+  function orbStock(){
+    if(!Array.isArray(m.orbs))m.orbs=[0,3,1,0];
+    m.orbs=orbTypes().map((_,i)=>i&&Number.isSafeInteger(m.orbs[i])&&m.orbs[i]>0?Math.min(m.orbs[i],999):0);
+    return m.orbs;
+  }
+  function orbArt(index){
+    const fill=orbTypes()[index][3];
+    return '<svg aria-hidden="true" viewBox="0 0 48 48" width="32" height="32" style="vertical-align:middle"><circle cx="24" cy="24" r="21" stroke="#121632" stroke-width="3" fill="'+fill+'"/><path d="M7 31Q15 45 32 41Q43 37 43 20Q32 40 7 31Z" fill="#122654" opacity=".4"/><path d="M9 20Q12 9 23 8" stroke="white" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M24 11L28 21L38 24L28 28L24 38L20 28L10 24L20 21Z" fill="#fffce0" stroke="#23315a" stroke-width="2"/>'+
+      (index===3?'<path d="M11 13L9 3L18 8L24 1L30 8L39 3L37 13Z" fill="#ffcf54" stroke="#1c2046" stroke-width="2"/>':'')+'</svg>';
+  }
+  function orbBag(back=town,feedback=''){
+    const stock=orbStock();
+    page('Wild Orbs','<p>Weaken a wild creature before you throw. Answer correctly to activate the orb. An incorrect answer never costs an orb.</p>'+
+      '<div role="status">'+feedback+'</div>'+list(orbTypes(),([name,price,bonus],i)=>{
+        const card=orbArt(i)+' '+name+' · '+(i?stock[i]:'∞')+'<br><small>'+(i===3?'Guaranteed after a correct answer':i?'Adds '+bonus+' percentage points':'Unlimited')+'</small>';
+        if(!i)return '<article>'+card+'</article>';
+        return btn(card+'<br>Buy one · '+money(price),()=>{
+          if(stock[i]>=999)return orbBag(back,'Your bag is full.');
+          if(m.cash<price)return orbBag(back,'You need '+money(price-m.cash)+' more.');
+          m.cash-=price;m.orbs[i]++;receipt(name,-price);orbBag(back,name+' added.');
+        },'buyOrb');
+      })+btn('Back',back,'gold'));
+  }
+  function orbFlight(index,caught,done){
+    const stage=d.querySelector('.duelStage');
+    if(!stage||m.speed===2||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return done();
+    const ball=document.createElement('div'),actor=stage.querySelector('.duelActor.rival');
+    ball.innerHTML=orbArt(index);
+    ball.style.cssText='position:absolute;z-index:8;left:77%;top:41%;margin:-16px;pointer-events:none';
+    stage.append(ball);
+    const duration=m.speed===1?480:1250;
+    actor.animate([{opacity:1},{offset:.36,opacity:1},{offset:.49,opacity:0,transform:'scale(.12)'},{offset:.88,opacity:0},{opacity:caught?0:1}],{duration,fill:'forwards'});
+    const frames=[
+      {left:'24%',top:'67%',transform:'scale(.6)'},
+      {offset:.23,left:'53%',top:'7%',transform:'rotate(190deg)'},
+      {offset:.45,left:'77%',top:'41%',transform:'rotate(360deg) scale(1.5)'},
+      ...[1,-1,1,-1].map((n,i)=>({offset:.55+i*.1,transform:'rotate('+(360+24*n)+'deg) scale(1.5)'})),
+      {transform:'rotate(360deg) scale('+(caught?1.8:.2)+')',filter:caught?'drop-shadow(0 0 12px gold) brightness(1.7)':'none'}
+    ];
+    ball.animate(frames,{duration,easing:'ease-in-out',fill:'forwards'});
+    tone(69,.25,.06);
+    setTimeout(()=>{if(stage.isConnected&&d.open){tone(caught?88:50,.26,.07);done()}},duration);
+  }
+  function battle(id,win,isWild=false,trainerName='',variant=0,lineup=[]){
     if(isWild)return begin(cityParty());
     selectTrio(begin);
     function begin(fighters){
       if(!fighters.length)return note('Choose a companion to battle.',team);
-      const party=fighters.map(f=>({...f}));
-      let mine=party[0],message='Solve the maths to land a hit. Every third correct answer in a row hits harder.',streak=0,best=0,charged=false;
-      const difficulty=!isWild&&id>=98?2:isWild?0:1;
-      const level=Math.min(100,Math.ceil((mine.lv+Math.max(...party.map(f=>f.lv)))/2)+difficulty*2);
-      const maxHp=Math.round((26+level*2.4)*(1+difficulty*.25+variant*.03));
-      const foe={name:names[id],type:typeOf(id),lv:level,hp:maxHp,maxHp,art:sprite(id,null,variant),attack:10+level,defence:5+Math.floor(level/2)};
-      const title=(isWild?'Wild ':'')+(variant?variants[variant]+' ':'')+foe.name+' · Lv '+level;
-      const pageBattle=body=>{
-        page(title,battleScene(mine,foe,trainerName||(isWild?"":"Challenger"),variant)+body);
-        currentTrack=difficulty===2?3:2;
-      };
+      const party=fighters.map(f=>({...f})),opponents=isWild?[id]:[id,...lineup];
+      let mine=party[0],round=0,foe,title,streak=0,best=0,charged=false,finished=false;
+      let message=isWild?'Choose Fight. Land one hit, then open Bag to catch.':'Three correct in a row land a critical hit.';
+      const difficulty=isWild?0:opponents.some(who=>who>=98)?2:1;
+      const level=isWild?mine.lv:Math.min(100,Math.ceil((mine.lv+Math.max(...party.map(f=>f.lv)))/2)+difficulty*2);
+      const rare=variant>0||id>=89,first=isWild&&!m.caught;
+      function sendOut(){
+        const who=opponents[round],maxHp=Math.round((26+level*2.4)*(1+difficulty*.25+variant*.03));
+        foe={name:names[who],type:typeOf(who),lv:level,hp:maxHp,maxHp,art:sprite(who,null,variant),attack:10+level,defence:5+Math.floor(level/2)};
+        title=(isWild?'Wild ':'')+(variant?variants[variant]+' ':'')+foe.name+' · Lv '+level+(opponents.length>1?' · '+(round+1)+'/'+opponents.length:'');
+        creatureCry(who);
+        turn();
+        if(variant&&m.speed===0){
+          d.querySelector('.duelStage').classList.add('rareArrival');
+          [76,83,88].forEach((n,i)=>setTimeout(()=>{if(d.open)tone(n,.3,.07)},i*90))
+        }
+      }
+      function pageBattle(body){
+        page(title,battleScene(mine,foe,trainerName||(isWild?'':'Challenger'),variant)+body);
+        currentTrack=opponents.length>1?7:difficulty===2?3:2;
+      }
       const bonus=t=>(t+1)%7===foe.type;
       const status=()=>'<div role="status">'+message+'</div><small>Correct streak '+streak+(charged?' · Next hit boosted':'')+'</small>';
       function turn(){
-        const book=moveBook(mine);
-        pageBattle(status()+
-          '<section style="grid-template-columns:1fr 1fr">'+equipped(mine).map(n=>{
-            const move=book[n];
-            return btn('<b>'+move.name+'</b><small>'+types[move.type]+' · '+move.force+'×'+(bonus(move.type)?' · Advantage!':'')+'<br>'+move.detail+'</small>',
-              ()=>question(move),'battleMove type'+move.type);
-          }).join('')+'</section>'+
-          party.filter(f=>f!==mine&&f.hp>0).map(f=>btn('Swap to '+esc(f.name)+' · '+f.hp+' HP',()=>{
+        pageBattle(status()+'<section style="grid-template-columns:1fr 1fr">'+
+          btn('Fight',fight,'battleFight gold')+btn('Bag',bag,'battleBag')+
+          btn('Team',swap,'battleTeam')+btn('Run',town,'battleRun')+'</section>');
+      }
+      function swap(){
+        pageBattle(list(party,f=>f===mine||f.hp===0?'<article>'+esc(f.name)+(f.hp?' · Active':' · Resting')+'</article>':
+          btn('Swap to '+esc(f.name)+' · '+f.hp+' HP',()=>{
             mine=f;charged=false;message='Go, '+esc(f.name)+'!';turn()
-          },'battleSwap')).join('')+
-          btn('Learn moves',()=>learnMoves(mine,turn))+(isWild?btn('Run away',town):btn('Rest and leave',town)));
+          },'battleSwap'))+btn('Learn moves',()=>learnMoves(mine,swap))+btn('Back',turn));
+      }
+      function fight(){
+        const book=moveBook(mine);
+        pageBattle('<section style="grid-template-columns:1fr 1fr">'+equipped(mine).map(n=>{
+          const move=book[n];
+          return btn('<b>'+move.name+'</b><small>'+types[move.type]+' · '+move.force+'×'+(bonus(move.type)?' · Advantage!':'')+'<br>'+move.detail+'</small>',
+            ()=>question(move),'battleMove type'+move.type);
+        }).join('')+'</section>'+btn('Back',turn));
+      }
+      function odds(index){
+        if(first||index===3)return 100;
+        const weak=1-foe.hp/foe.maxHp;
+        return Math.min(96,Math.max(5,Math.round(36+54*weak-(rare?20:0)-Math.min(10,level/10)+orbTypes()[index][2])));
+      }
+      function bag(){
+        if(isWild&&foe.hp===foe.maxHp)return pageBattle('<p>Weaken it with one hit first.</p>'+btn('Fight',fight,'gold battleFight')+btn('Back',turn));
+        if(!isWild)return pageBattle('<p>Orbs only work with wild creatures. Choose a healing move from Fight to recover HP.</p>'+btn('Back',turn));
+        const stock=orbStock();
+        pageBattle('<p>'+(foe.hp===0?'Last chance! One final throw. ':first?'Your first correct throw always works. ':'')+'Answer correctly to throw.</p>'+
+          list(orbTypes(),([name],i)=>{
+            const card=orbArt(i)+' '+name+' · '+(i?stock[i]:'∞')+'<br>'+odds(i)+'%';
+            if(i&&!stock[i])return '<div style="opacity:.6">'+card+'</div>';
+            return btn(card,()=>question({name,orb:i}),'orbThrow');
+          })+(foe.hp?btn('Back',turn):btn('Let it go',town)));
       }
       function question(move){
-        const advanced=move.effect==='power'||(m.skills[8]||0)>=3;
+        const finance=rand(5)===4,skill=finance?1:8;
+        const advanced=move.effect==='power'||(m.skills[skill]||0)>=3;
         const a=rand(advanced?9:4)+2,b=advanced?2+rand(9):[2,3,4,5][rand(4)];
         const x=a*(advanced?100:10)+b,y=b*2;
-        const [expr,answer,hint]=[
-          [a+' × '+b,a*b,'Think of '+a+' groups of '+b+'.'],
-          [a*b+' ÷ '+b,a,'What times '+b+' makes '+a*b+'?'],
-          [x+' + '+y,x+y,'Add tens and ones separately.'],
-          [x+' − '+y,x-y,'Count up from '+y+' to '+x+'.']
-        ][rand(4)];
-        const options=[answer,answer+a,answer-1];options.push(...options.splice(0,rand(3)));
-        pageBattle('<div class="battleOptions">'+move.name+' · '+hint+'<h3>'+expr+' = ?</h3>'+
-          list(options,n=>btn(n,()=>resolve(n===answer,move,expr+' = '+answer),'battleAnswer'))+'</div>');
+        const price=a*100+(advanced?5:10)*rand(10),tender=advanced?2000:1000;
+        const visual='<div style="margin:5px auto;font-size:.9em;color:#fff2a7">';
+        const [expr,answer,hint,diagram]=finance?[
+          'Change from '+money(tender)+'?',tender-price,'Count up from the ticket price.',
+          '🎟 Ticket '+money(price)+' · Paid '+money(tender)
+        ]:[
+          [a+' × '+b,a*b,'Count equal groups.',Array(a).fill('●'.repeat(b)).join(' ')],
+          [a*b+' ÷ '+b,a,'Share equally between the boxes.',a*b+' stars → '+'▢ '.repeat(b)],
+          [x+' + '+y,x+y,'Break the second number into tens and ones.',x+' → +'+(y-y%10)+' → +'+y%10],
+          [x+' − '+y,x-y,'Jump backwards in tens, then ones.',x+' → −'+(y-y%10)+' → −'+y%10],
+          ['How many minutes until 10 o’clock?',60-a*5,'Count the remaining 5-minute jumps.','9:'+String(a*5).padStart(2,'0')+' → 10:00'],
+          ['How many shaded parts out of '+b+'?',Math.min(a,b-1),'Count the filled squares.','■ '.repeat(Math.min(a,b-1))+'□ '.repeat(b-Math.min(a,b-1))]
+        ][rand(6)];
+        const label=n=>finance?money(n):String(n);
+        const options=[answer,answer+(finance?100:a),answer-(finance?10:1)];options.push(...options.splice(0,rand(3)));
+        pageBattle('<div class="battleOptions">'+move.name+' · '+hint+visual+diagram+'</div><h3>'+expr+(expr.endsWith('?')?'':' = ?')+'</h3>'+
+          list(options,n=>btn(label(n),()=>resolve(n===answer,move,expr+' → '+label(answer),skill),'battleAnswer'))+'</div>');
       }
-      function resolve(correct,move,solution){
+      function resolve(correct,move,solution,skill){
         // Ignore callbacks from an encounter the player left during an effect.
         const panel=d.querySelector('.battleOptions');
         if(!panel||panel.dataset.resolved)return;
@@ -10978,8 +11269,8 @@ function enterMetro() {
         panel.querySelectorAll('button').forEach(el=>el.disabled=true);
         const animate=(ally,type,damage,next)=>animateBattle(ally,type,damage,()=>{
           if(panel.isConnected&&d.open)next();
-        });
-        m.skills[8]=Math.min(8,Math.max(0,(m.skills[8]||0)+(correct?1:-1)));
+        },ally?move:{});
+        m.skills[skill]=Math.min(8,Math.max(0,(m.skills[skill]||0)+(correct?1:-1)));
         streak=correct?streak+1:0;
         best=Math.max(best,streak);
         message=correct?'Correct! ':solution+'. Try again! ';
@@ -10987,7 +11278,7 @@ function enterMetro() {
           const heavy=Math.random()<.25;
           const edge=(foe.type+1)%7===mine.type;
           const amount=calcDmg({atk:foe.attack},heavy?'power':'quick',edge);
-          const scale=(correct ? .32 : .95)*(1+.10*difficulty)*(correct&&move.effect==='guard' ? .22 : 1);
+          const scale=(correct ? (opponents.length>1 ? .19 : .32) : .95)*(1+.10*difficulty)*(correct&&move.effect==='guard' ? .22 : 1);
           const damage=Math.min(mine.hp,Math.max(1,Math.round((amount-mine.defence*.18)*scale)));
           animate(false,foe.type,damage,()=>{
             mine.hp-=damage;
@@ -10997,14 +11288,33 @@ function enterMetro() {
               charged=false;
               if(!mine){
                 m.battleWins=0;
-                return note('Your team needs a rest. '+solution+'. Everyone recovers before the next battle.');
+                return healCentre(true);
               }
               message+=' Go, '+esc(mine.name)+'!';
             }
             turn();
           });
         }
-        if(!correct){tone(48,.45,.06);return reply()}
+        if(!correct){
+          tone(48,.45,.06);
+          if(first&&move.orb!=null){
+            return pageBattle(message+' Your orb is safe.'+btn('Try again',bag,'retryOrb'));
+          }
+          if(!foe.hp)return note(solution+'. '+foe.name+' got away. You kept your orb.');
+          return reply();
+        }
+        if(move.orb!=null){
+          const tier=move.orb,stock=orbStock();
+          if(tier&&!stock[tier])return bag();
+          if(tier){m.orbs[tier]--;persist()}
+          const caught=100*Math.random()<odds(tier);
+          return orbFlight(tier,caught,()=>{
+            if(caught)return victory();
+            if(!foe.hp)return note(foe.name+' escaped the final orb.');
+            message='It broke free. Lower its HP or try a stronger orb. ';
+            reply()
+          })
+        }
         const strong=bonus(move.type);
         const base=calcDmg({atk:mine.attack},move.effect==='power'?'power':'quick',strong);
         const multiplier=move.force/(move.effect==='power'?1.6:1);
@@ -11021,24 +11331,33 @@ function enterMetro() {
             mine.hp+=heal;message+='Recovered '+heal+' HP. ';
           }
           if(foe.hp>0)return reply();
-          const run=(Number.isSafeInteger(m.battleWins)&&m.battleWins>0?m.battleWins:0)+1;
-          const prize=100*(5+level+10*difficulty+5*variant+Math.min(run,10)*2+best);
-          const unlocked=party.map(f=>[f,moveBook(f).filter(move=>move.lv>f.lv&&move.lv<=Math.min(100,f.lv+5)).map(move=>move.name)]);
-          let settled=false;
-          pageBattle('<b>Victory! '+money(prize)+'</b> · Best answer streak '+best+' · Win streak '+run+
-            '<p>Your battle team gains experience.</p>'+
-            unlocked.filter(([,moves])=>moves.length).map(([f,moves])=>'<p>'+esc(f.name)+' · Upcoming moves: '+moves.join(', ')+'</p>').join('')+
-            '<section>'+btn(isWild?'Befriend '+foe.name:'Collect rewards',()=>{
-              if(settled)return;
-              settled=true;m.battleWins=run;m.cash+=prize;
-              m.bestStreak=Math.max(best,Number.isSafeInteger(m.bestStreak)?m.bestStreak:0);
-              awardPartyXP(party);
-              if(id===110&&!isWild)addPet(id);
-              win();
-            },'battleWin gold')+'</section>');
+          if(isWild){
+            if(rare||first)return bag();
+            return note(foe.name+' slipped away. Use Bag before its HP reaches zero.');
+          }
+          if(++round<opponents.length){
+            message=foe.name+' is resting. The next challenger steps up!';
+            return sendOut();
+          }
+          victory();
         });
       }
-      turn();
+      function victory(){
+        if(finished)return;
+        finished=true;
+        const run=(Number.isSafeInteger(m.battleWins)&&m.battleWins>0?m.battleWins:0)+1;
+        const prize=100*(5+level+10*difficulty+5*variant+Math.min(run,10)*2+best+10*(opponents.length-1));
+        m.battleWins=run;
+        m.cash+=prize;
+        receipt(isWild?'Wild rescue':'Battle win',prize);
+        m.bestStreak=Math.max(best,Number.isSafeInteger(m.bestStreak)?m.bestStreak:0);
+        awardPartyXP(party);
+        if(isWild)return win();
+        if(id===110)addPet(id);
+        pageBattle('<b>Victory! '+money(prize)+'</b> · Best streak '+best+' · Win streak '+run+
+          '<section>'+btn('Continue',win,'battleWin gold')+'</section>');
+      }
+      sendOut();
     }
   }
 
@@ -11254,25 +11573,68 @@ function enterMetro() {
   function shortcut(id,open){
     return knownService(id)?open:()=>note('Visit this building on foot first. Its door will unlock your shortcut.')
   }
-  function phone(){
-    if(m.lead==null)return start();
-    const total=m.cash+m.bank+(m.assets||0);
-    const rank=[0,100,1000,1e4,1e5,1e6,1e7,1e8,1e9,1e11,1e12].filter(n=>total>=n*100).length-1;
-    const title=rank===10&&m.gifts>=10?'Beyond Wealth':['Broke Graduate','Penny Saver','Money Maker','Rising Star','High Roller','Millionaire','Multimillionaire','Tycoon','Billionaire','Economic Overlord','Master of Money'][rank];
-    const visits=new Map([[bank,0],[careers,1],[housing,2],[shop,6],[lab,4],[garage,7]]);
-    const apps=[
-      ['Battle party',()=>partyMenu(phone)],['Console skins',consoleShop],
-      ['🎬 Story replay',theatre],['🎚 Sound settings',soundDesk],
-      ['🏦 WildBank',bank],['🗺 Map',map],['💬 Messages',()=>note(scenes[m.chapter]||'Sunny: Thank you.',phone)],['💼 Careers',careers],['🏡 Property',housing],['🛍 Shop',shop],['🧬 Fusion',lab],['🚘 Garage',garage],['🎵 Music '+(audio?'off':'on'),music],['🌤 Weather',()=>note(weather()+' in '+districts[m.district],phone)],
-      ['🧢 Wardrobe',wardrobe],['🧾 Receipts',receipts],['📊 Net worth',()=>note('Wallet '+money(m.cash)+'<br>+ savings '+money(m.bank)+'<br>+ purchases '+money(m.assets||0)+'<h3>'+money(total)+'</h3>',phone)],
-      ['📰 City news',()=>note((titles[m.chapter]||'Team Profit falls')+'<p>'+m.side.length+' neighbours helped · '+m.badges.length+' licences earned.</p>',phone)],
-      ['📷 Album',()=>page('Companion album',list(Object.keys(m.pets),id=>'<article>'+sprite(+id,null)+names[id]+'</article>')+btn('Back',phone))],
-      ['🏆 Milestones',()=>note('Licences '+m.badges.length+'/8<br>Chapters '+m.chapter+'/20<br>Neighbours '+m.side.length+'/40<br>Gifts '+(m.gifts||0),phone)]
-    ];
-    page('WildPhone','<article style="background:linear-gradient(145deg,'+(wallpaper[m.wall]||wallpaper[0])+',#16214b);border:4px solid #526aa1;border-radius:25px">'+metroAvatar()+'<h3>'+title+'</h3>Net worth '+money(total)+chooseColour('Wallpaper','wall',wallpaper,phone)+list(apps,([label,action])=>{const id=visits.get(action);return id==null||knownService(id)?btn(label,action):btn('🔒 '+label,shortcut(id,action))})+'</article>')
+  function objective(){
+    const c=m.chapter;
+    if(c>=20)return mythHint();
+    if(c===1&&!m.caught)return 'Walk into tall grass. Weaken a creature, then use Bag.';
+    if(c===1)return 'Show Sunny your first catch.';
+    if(c===2)return 'Follow the east path into Copperwood.';
+    if(c===3)return m.forest?'Meet Pip at the forest bridge.':'Find Pip in Copperwood Forest.';
+    if(c===16&&m.badges.length<8)return 'Earn all eight badges.';
+    if(m.forest||route[c]!==m.district)return 'Head to '+districts[route[c]]+'.';
+    if(needs[c]!=null&&!m.badges.includes(needs[c]))return 'Win the '+licences[needs[c]]+' Gym badge.';
+    return titles[c]+' · Talk to the ! guide.';
   }
+  function startMenu(){
+    if(m.lead==null)return start();
+    const tiles=[
+      ['Team','M16 21Q6 23 7 16Q9 11 12 10Q16 6 20 10Q26 15 25 19Q24 24 16 21ZM6 9a2 3 0 1 0 0-.01M12 5a2 3 0 1 0 0-.01M20 5a2 3 0 1 0 0-.01M26 9a2 3 0 1 0 0-.01',()=>partyMenu(startMenu)],
+      ['Bag','M12 8V4H20V8M6 26V13Q6 8 11 8H21Q26 8 26 13V26ZM10 26V17H22V26M14 17V20',()=>orbBag(startMenu)],
+      ['Creature Guide','M16 9Q10 5 4 7V25Q10 23 16 27Q22 23 28 25V7Q22 5 16 9V27M8 12L12 13M20 13L24 12M20 17L24 16',guide],
+      ['Map','M3 8L12 5L20 8L29 5V24L20 27L12 24L3 27ZM12 5V24M20 8V27',map],
+      ['Adventure','M16 3L20 11L29 12L22 19L24 28L16 24L8 28L10 19L3 12L12 11Z',adventure],
+      ['Settings','M5 8H27M5 16H27M5 24H27M11 5V11M21 13V19M14 21V27',preferences]
+    ];
+    page('Menu','<div class="questStrip">'+sprite(m.lead)+'<div><b>'+(m.forest?'Copperwood Forest':districts[m.district])+'</b><br>'+objective()+'</div></div>'+
+      '<section class="sixKeys">'+tiles.map(([label,path,action])=>btn('<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+path+'"/></svg>'+label,action)).join('')+'</section>');
+  }
+  function adventure(){
+    const event=outbreak();
+    page('Adventure','<article><b>'+ (titles[m.chapter]||'The golden trail')+'</b><p>'+objective()+'</p>'+
+      btn(m.chapter<20?'Continue story':'Mythical trail',story,'gold')+(m.chapter>=20?btn('Certificate',certificate):'')+'</article>'+
+      (event?btn('Outbreak · '+names[event.id]+' at '+districts[event.district]+' · Double rare rolls',()=>travel(event.district),'gold'):'')+
+      list([['WildPhone',phone],['Trainer card',trainerCard],['Gym badges',badges],['Local places',placesMenu],['Money practice',practice],['Story replay',theatre]],([label,fn])=>btn(label,fn)));
+  }
+  function placesMenu(){
+    const stops=[['WildBank',bank],['Career',careers],['Property',housing],['Gym',badges],['Lab',lab],['Home',visitHome],['Shop',shop],['Garage',garage],['Help neighbours',side]];
+    page('Local places','<p>Visit a building to open its shortcut.</p>'+list(stops,([label,fn],i)=>{
+      const id=i===5?2:i;
+      return btn((knownService(id)?'':'🔒 ')+label,shortcut(id,fn));
+    })+btn('Back',adventure))
+  }
+  function phone(){
+    page('WildPhone','<article class="messageCard"><b>Sunny</b><p>'+ (scenes[m.chapter]||'We did it! Follow the golden feathers.')+'</p></article>'+btn('Back',adventure));
+  }
+  function preferences(){
+    page('Settings','<h3>Battle animations</h3>'+['Normal','Fast','Instant'].map((name,i)=>btn(name,()=>{m.speed=i;preferences()},m.speed===i?'gold':'')).join('')+
+      '<h3>Personalise</h3>'+btn('Sound settings',soundDesk)+btn('Console skins',consoleShop)+btn('Wardrobe',wardrobe)+btn('Back',startMenu))
+  }
+  function healCentre(blackout=false){
+    if(blackout){
+      if(m.forest){m.district=0;m.forest=false}
+      delete m.position;
+    }
+    page('Healing Centre','<article><h3>'+(blackout?'Good effort! Your team has recovered.':'Your team is ready!')+'</h3><div class="healed">'+cityParty().map(f=>f.art).join('')+'</div>'+
+      (blackout?'Your money and progress are safe.':'Rest here for free or choose your team.')+'</article>'+btn('Continue',town,'gold')+btn('Creature storage',()=>partyMenu(()=>healCentre())))
+  }
+  function forestGate(){
+    m.district=0;m.forest=true;
+    m.position={district:0,x:1,y:12,dir:'right'};
+    town()
+  }
+
   function weather(){return ['Clear','Rain','Sunset'][Math.floor(Date.now()/120000)%3]}
-  function travel(i){if(i!==m.district)delete m.position;m.district=i;town()}
+  function travel(i){if(i!==m.district||m.forest)delete m.position;m.forest=false;m.district=i;town()}
   function visitRoom(id,label,service){
     const [icon,counter,alt,activity,line]=[
       ['🏦','Teller','Receipts',receipts,'Save a little each payday and watch your balance grow.'],
@@ -11336,9 +11698,11 @@ function enterMetro() {
   // so a return trip never changes the campus map, NPCs or player position.
   function streets(cavern=false,trail=-1){
     const k=m.district, c=m.chapter, width=35,height=26,cols=15,rows=11;
-    const labels=['WildBank','Jobs','Home','Licences','Fusion lab','Ranger','Shop','Garage','Neighbours','Station'];
+    const forest=k===0&&m.forest===true&&!cavern, village=k===0&&!forest&&!cavern;
+    const region=forest?'Copperwood Forest':cavern?districts[k]+' · Crystal grotto':districts[k];
+    const labels=['WildBank','Jobs','Home','Gyms','Fusion lab','Ranger','Shop','Garage','Neighbours','Station','Healing Centre'];
     const actions=[bank,careers,visitHome,badges,lab,guide,shop,garage,side,map];
-    const floor=['.','q','p','q','r','g','s','s','p','q','k','m','q'][k];
+    const floor=forest?'g':['.','q','p','q','r','g','s','s','p','q','k','m','q'][k];
     const doors=[],tiles=Array.from({length:height},()=>Array(width).fill('.'));
     function fill(x,y,w,h,t){
       for(let r=y;r<y+h;r++)for(let j=x;j<x+w;j++)tiles[r][j]=t;
@@ -11383,6 +11747,37 @@ function enterMetro() {
       do{i=(i+delta+districts.length)%districts.length}while(lockedRoute(i));
       return i
     });
+    // The west and east exits always line up with the two avenues. The
+    // northern bridge offers a safe path while the southern trail has grass.
+    if(forest){
+      doors.length=patches.length=0;
+      fill(0,0,width,height,'T');
+      for(let u=2;u<width-2;u++){
+        const rise=3+Math.floor(hash(u,17)*3);
+        for(let v=rise;v<height-rise;v++)tiles[v][u]=hash(u,v)<.21?'F':'.'
+      }
+      for(const [u,v,w,h] of [[6,4,2,6],[9,12,4,3],[11,14,2,3],[4,17,3,4],[21,10,4,4],[24,12,3,3],[29,5,2,4],[26,18,3,3],[12,20,3,4]])fill(u,v,w,h,'T');
+      for(let v=0;v<height;v++)fill(v<5||v>20?15:16,v,3,1,'W');
+      fill(14,10,6,6,'W');
+      fill(0,12,6,2,'=');fill(29,12,6,2,'=');
+      for(const u of [5,29])fill(u,10,1,6,'=');
+      fill(5,10,4,1,'=');fill(8,7,1,4,'=');
+      fill(8,7,19,1,'=');fill(26,7,1,4,'=');fill(26,10,4,1,'=');
+      fill(5,15,4,1,'=');fill(8,15,1,4,'=');fill(8,18,16,1,'=');
+      fill(23,16,1,3,'=');fill(23,16,7,1,'=');fill(29,15,1,2,'=');
+      for(const v of [7,18])fill(15,v,5,1,'d');
+      for(const patch of [[2,6,4,4],[9,8,5,3],[20,4,5,3],[27,6,2,4],[6,16,4,4],[20,17,3,4]]){
+        patches.push(patch);fill(...patch,',')
+      }
+      fill(30,16,3,5,'=');fill(26,21,7,1,'=');
+      fill(13,12,1,3,'.');fill(19,11,1,2,'W');
+      fill(23,13,1,3,'=');tiles[5][11]='T';
+    }
+    if(village){
+      // The clinic has its own entrance on the eastern avenue.
+      fill(27,8,5,4,'#');tiles[11][29]='D';
+      doors.push({id:10,x:29,y:11})
+    }
     // A pocket cave keeps its own coordinates. The main save always remembers
     // the safe landing outside, including when a battle ends inside the cave.
     if(cavern){
@@ -11399,39 +11794,40 @@ function enterMetro() {
     const walkable=(x,y)=>'.F=,dD'.includes(tiles[y]?.[x]||'!');
     const pos=m.position;
     const valid=!cavern&&pos?.district===k&&Number.isInteger(pos.x)&&Number.isInteger(pos.y)&&walkable(pos.x,pos.y)&&tiles[pos.y][pos.x]!=='D';
-    let x=valid?pos.x:17,y=cavern?13:valid?pos.y:9,dir=valid&&Object.hasOwn(DIRS,pos.dir)?pos.dir:'down';
+    let x=valid?pos.x:forest?1:17,y=cavern?13:valid?pos.y:forest?12:9,dir=valid&&Object.hasOwn(DIRS,pos.dir)?pos.dir:'down';
     let rustled=-500;
     let bx=walkable(x-1,y)&&x>1?x-1:x,by=y,step=null,path=[],last=0,frameNo=0,cameraX=0,cameraY=0,grass=0,paused=false;
     const held=new Set(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const remember=()=>{if(!cavern)m.position={district:k,x,y,dir}};
     remember();
-    const quest=c<20?(route[c]===k?'Continue story':'Go to '+districts[route[c]]):'Certificate';
-    const objective=c>=20?'You defeated Team Profit. Explore the city and finish your collection.':c===3&&!m.caught&&k===5?'Search the tall grass for your neighbour’s lost friend.':scenes[c]||'Aureon Infinity has joined your team!';
+    const goal=objective();
     if(!Array.isArray(m.services))m.services=[];
     const normalise=(a,n)=>Array.isArray(a)?[...new Set(a.filter(j=>Number.isInteger(j)&&j>=0&&j<n))]:[];
-    m.fieldWins=normalise(m.fieldWins,26);
+    m.fieldWins=normalise(m.fieldWins,28);
     m.trailMarks=normalise(m.trailMarks,65);
-    const goal=c===16&&m.badges.length<8?'Collect the remaining licences before visiting Profit Tower.':route[c]!==k&&c<20?'Take the train to '+districts[route[c]]+'.':c===2&&!Object.values(m.jobs).some(Boolean)?'Find Jobs and finish one shift.':c===3&&!m.caught?'Look for movement in the tall grass.':c===9&&!m.fused?'Take two companions and $5 to Fusion lab.':needs[c]!=null&&!m.badges.includes(needs[c])?'Visit Licences for the '+licences[needs[c]]+' challenge.':c<20?'Talk to the guide with the ! sign.':mythHint();
-    page(cavern?districts[k]+' · Crystal grotto':districts[k],
-      '<div class="walk"><canvas tabindex="0" width="960" height="704" aria-label="Explore '+districts[k]+'. Walk with arrows or WASD, Shift to run, Enter to interact. Tap the ground to walk."></canvas>'+
-      '<div class="walkHUD"><span id="terrain" role="status"></span><span>'+m.badges.length+'/8 licences</span></div></div>'+
-      '<div class="walkRow"><div class="walkPad">'+['left','up','down','right'].map((a,i)=>'<button aria-label="Walk '+a+'" data-dir="'+a+'">'+['◀︎','▲','▼','▶︎'][i]+'</button>').join('')+'</div>'+
-      btn('A · Talk',interact,'gold')+btn('🗺 Travel',map)+btn('Field guide',guide)+(cavern?btn('Exit cave',town):btn('Trail signs',trails)+(c>=20?btn('Mythical trail',mythHunt):''))+'</div>'+
-      '<small>Arrows / WASD · Shift to run · Enter to interact · Tap anywhere to walk</small>'+
-      '<article class="mission"><b>'+goal+'</b><br><b>'+(c<20?'Chapter '+(c+1)+' · '+titles[c]:'Master of the Wilds')+'</b><p>'+objective+'</p>'+btn(quest,c<20?story:certificate,'gold')+'</article>'+
-      '<details><summary>City shortcuts</summary>'+list(['💼 Career','🏅 Licences','🏠 Home','🧬 Lab','🐾 Team','💵 Money practice','📬 Help neighbours','Postcard','Garage'],(s,i)=>{
-        const id=[1,3,2,4,5,5,8,9,7][i];
-        if(knownService(id))return btn(s,[careers,badges,visitHome,lab,team,practice,side,postcard,garage][i]);
-        return btn('🔒 '+s,()=>note('Visit '+labels[id]+' once to unlock this shortcut.'))
-      })+
-      (m.car?btn('Paint vehicle',()=>{m.paint=((m.paint||0)+60)%360;town()}):'')+'</details>');
+    page(region,
+      '<div class="walk"><canvas tabindex="0" width="960" height="704" aria-label="Explore '+region+'. Walk with arrows or WASD, Shift to run, Enter to interact. Tap the ground to walk."></canvas>'+
+      '<div class="walkHUD"><span id="terrain" role="status"></span><span>'+m.badges.length+'/8 badges</span></div></div>'+
+      '<div class="walkRow"><div class="walkPad">'+['left','up','down','right'].map((a,i)=>'<button aria-label="Walk '+a+'" data-dir="'+a+'">'+['◂','▴','▾','▸'][i]+'</button>').join('')+'</div>'+
+      btn('A · Talk',interact,'gold')+btn('🗺 Travel',map)+(cavern?btn('Exit cave',town):btn('Trail signs',trails))+'</div><small hidden></small>'+
+      '<div class="trailMap"><img width="210" height="156" alt="Local map. Tap to walk. White marks your position, gold marks the guide.">'+
+      '<div><b>'+goal+'</b>'+(c>=20?btn('Certificate',certificate):btn('Continue story',story))+'</div></div>');
     const canvas=d.querySelector('.walk canvas'),ctx=canvas.getContext('2d'),status=d.querySelector('#terrain');
     const updateHint=text=>{if(status.textContent!==text)status.textContent=text};
     const active=()=>d.open&&canvas.isConnected;
     canvas.focus({preventScroll:true});
     const npcs=cavern?[]:[{x:18,y:7,label:'!',fn:story},{x:13,y:14,label:'?',fn:side},{x:21,y:21,label:'★',fn:postcard}];
-    if(!cavern&&c>=20)Object.assign(npcs[0],{fn:mythStep,label:'∞',hint:'Ask about the Mythical trail'});
-    const spots=[
+    if(forest){
+      npcs.splice(0,npcs.length,
+        {x:14,y:6,label:'!',hint:'Meet your rival',fn:story},
+        {x:6,y:11,label:'?',hint:'Ask Fern about the forest',fn:()=>note('Fern · Follow the lanterns north across Copper Creek for a quiet walk. The southern bridge leads to the nesting grounds. Keep an eye out for a hidden box beyond the twin pines.')},
+        {x:20,y:8,label:'+',hint:'Visit the forest medic',fn:healCentre})
+    }
+    if(!forest&&!cavern&&c>=20)Object.assign(npcs[0],{fn:mythStep,label:'∞',hint:'Ask about the Mythical trail'});
+    const spots=forest?[
+      [14,12,'Fish','Fish in Copper Creek'],[29,20,'Dig','Dig near the pines'],
+      [11,5,'Fruit','Shake a copper tree'],[31,13,'Bin','Sort recycling'],[23,12,'Cave','Enter the hillside cave']
+    ]:[
       [lake+1,21,'Fish','Cast a line'],[15,11,'Dig','Dig for tracks'],
       [k===6||k===7||k===12?16:7,k===6||k===7||k===12?15:9,'Fruit','Shake the tree'],
       [21,7,'Bin','Sort recycling'],[k%2?25:9,15,'Cave','Explore the grotto']
@@ -11441,7 +11837,7 @@ function enterMetro() {
     });
     function explore(id){
       const key=k*5+id;
-      if(!m.trailMarks.includes(key))m.trailMarks.push(key);
+      if(!forest&&!m.trailMarks.includes(key))m.trailMarks.push(key);
       if(id===4)return streets(true);
       const type=['Fishing hole','Buried tracks','Fruit tree','Recycling bin'][id];
       const r=rand(3),chances=[79,9,29,49],who=chances[id]+(k+3*r)%10;
@@ -11482,16 +11878,17 @@ function enterMetro() {
     const rivals=['Kit','Sam','Pia','Noah','Ali','Finn','Tilly','Ollie','Ren','Max','Tess','Zoe','Ari'];
     const patrols=[];
     if(!cavern)for(let j=0;j<2;j++){
-      const index=k*2+j;
-      const name=rivals[(k+6*j)%13],id=9+(k*8+3*j+1)%101;
+      const index=forest?26+j:k*2+j;
+      const name=forest?['Gum','Hazel'][j]:rivals[(k+6*j)%13],id=forest?[32,70][j]:9+(k*8+3*j+1)%101;
       const done=m.fieldWins.includes(index);
       const n={x:j?26:8,y:j?14:7,left:j?22:4,sign:1,next:0,label:done?'✓':'VS',hint:'Challenge '+name,fn:()=>{
         page('Trainer '+name,sprite(id,null)+'<article>Fancy a friendly match against '+names[id]+'? '+(done?'Ready for a rematch?':'Earn $20 for your first win.')+'</article>'+
           btn('Battle',()=>battle(id,()=>{
             if(!done){m.fieldWins.push(index);m.cash+=2000;receipt('Trainer '+name,2000)}
-            note('Good match! '+(done?'':'You earned $20. ')+m.fieldWins.length+' / 26 trainers defeated.')
+            note('Good match! '+(done?'':'You earned $20. ')+m.fieldWins.length+' / 28 trainers defeated.')
           },false,name),'gold')+btn('Later',town))
       }};
+      if(forest)Object.assign(n,{x:j?25:11,y:j?15:6,left:j?21:9});
       patrols.push(n);npcs.push(n)
     }
     function patrol(now){
@@ -11500,13 +11897,13 @@ function enterMetro() {
         if(now<n.next||Math.abs(x-n.x)+Math.abs(y-n.y)<=2)continue;
         n.next=now+1200;
         const a=n.x+n.sign;
-        if(a<n.left||a>n.left+6||!walkable(a,n.y)||npcAt(a,n.y))n.sign*=-1;
+        if(forest&&a===14||a<n.left||a>n.left+6||!walkable(a,n.y)||npcAt(a,n.y))n.sign*=-1;
         else n.x=a
       }
     }
     function trails(){
       page('Trail signs','<article>'+goal+'</article>'+
-        '<p>'+m.trailMarks.length+' / 65 sites visited · '+m.fieldWins.length+' / 26 trainers defeated</p>'+
+        '<p>'+m.trailMarks.length+' / 65 sites visited · '+m.fieldWins.length+' / 28 trainers defeated</p>'+
         '<p>Choose a trail to walk there. A sparkle marks a rare visitor. Step onto it for an encounter.</p>'+
         list(spots,([a,b,name,hint],id)=>btn((m.trailMarks.includes(k*5+id)?'✓ ':'')+hint,()=>streets(false,id)))+
         btn('Return',town))
@@ -11516,6 +11913,7 @@ function enterMetro() {
     const doorAt=(u,v)=>doors.find(n=>n.x===u&&n.y===v);
     const nearby=()=>npcAt(x+DIRS[dir][0],y+DIRS[dir][1])||npcs.find(n=>Math.abs(n.x-x)+Math.abs(n.y-y)===1);
     function enterDoor(b){
+      if(b.id===10){x=b.x;y=b.y+1;dir='down';remember();return healCentre()}
       if(!knownService(b.id))(m.services ||= []).push(b.id);
       x=b.x;y=b.y+1;dir='down';remember();
       visitRoom(b.id,labels[b.id],actions[b.id]);
@@ -11527,7 +11925,7 @@ function enterMetro() {
       if(b)return enterDoor(b);
       if(nearby())return nearby().fn();
       if(cavern&&x===17&&y>=13)return town();
-      if(!cavern&&(y===12||y===13))return map();
+      if(!forest&&!cavern&&(y===12||y===13))return map();
       updateHint('Walk up to a door or someone with a ! or ?')
     }
     const buddies=new Map();
@@ -11540,30 +11938,46 @@ function enterMetro() {
       }
       return buddies.get(key)
     }
-    const resident=n=>9+(k*8+n)%101;
+    const swarm=outbreak();
+    const activeSwarm=swarm&&swarm.district===k&&!forest&&!cavern;
+    const woodland=forestIDs;
+    const resident=n=>{
+      if(activeSwarm&&rand(2)===0)return swarm.id;
+      const local=forest?woodland:districtIDs(k);
+      // Rain and night favour different residents without excluding the others.
+      if(weather()!=='Clear'&&rand(4)===1)return local[weather()==='Rain'?6:7];
+      return local[n%local.length];
+    };
+    const fieldVariant=()=>activeSwarm?Math.max(rollVariant(),rollVariant()):rollVariant();
     const roam=patches.slice(0,6).map(([u,v,w,h],i)=>({
-      x:u+(i%2?1:w-2),y:v+1,u,v,w,h,id:cavern?99+(k+i)%11:resident((i+rand(3))%8),variant:rollVariant(),next:1400+i*330
+      x:u+(i%2?1:w-2),y:v+1,u,v,w,h,id:cavern?99+(k+i)%11:resident((i+rand(3))%8),variant:fieldVariant(),next:1400+i*330
     }));
-    const treasure={x:lake===4?30:4,y:23};
-    const chestHere=()=>!cavern&&!m.finds.includes(k);
-    function encounter(id,now,variant=rollVariant()){
+    const treasure=forest?{x:30,y:20}:{x:lake===4?30:4,y:23};
+    const chestHere=()=>!cavern&&(forest?!m.copperCache:!m.finds.includes(k));
+    function encounter(id,now,variant=fieldVariant()){
       paused=true;held.clear();path=[];m.cooldown=4;remember();persist();
       updateHint('Something is moving in the grass!');
-      SFX.rustle();
+      if(audio)tone(51,.12,.045,'triangle');
       draw(now);
       setTimeout(()=>{if(active())wild(id,variant)},reduced?0:360);
     }
     function arrive(now){
+      eggStep();
       remember();
       const b=doorAt(x,y);
       if(b)return enterDoor(b);
       if(cavern&&y===14&&x===17)return town();
       if(x===0||x===width-1){
         const left=x===0;
-        m.district=exits[left?0:1];m.position={district:m.district,x:left?width-2:1,y,dir};
+        m.forest=!forest&&((k===0&&!left)||(k===1&&left));
+        m.district=m.forest?0:forest?(left?0:1):exits[left?0:1];m.position={district:m.district,x:left?width-2:1,y,dir};
         return town()
       }
       if(chestHere()&&x===treasure.x&&y===treasure.y){
+        if(forest){
+          m.copperCache=true;m.cash+=5000;receipt('Copper Creek cache',5000);
+          return note('A copper box! You found $50 hidden among the pines.')
+        }
         m.finds.push(k);m.cash+=2500;receipt('Hidden city cache',2500);
         return note('You found the '+districts[k]+' cache! $25 earned · '+m.finds.length+' / 13 discovered.')
       }
@@ -11595,7 +12009,7 @@ function enterMetro() {
         for(const [direction,[dx,dy]] of Object.entries(DIRS)){
           const a=u+dx,h=v+dy,key=h*width+a;
           if(seen.has(key)||!walkable(a,h)||npcAt(a,h))continue;
-          if((b||npc)&&tiles[sy][sx]!==','&&tiles[h][a]===',')continue;
+          if((b||npc||forest&&tiles[ty]?.[tx]!==',')&&tiles[sy][sx]!==','&&tiles[h][a]===',')continue;
           if((tiles[h][a]==='D'||a===0||a===width-1)&&(a!==tx||h!==ty))continue;
           seen.add(key);queue.push([a,h,route.concat(direction)])
         }
@@ -11608,6 +12022,7 @@ function enterMetro() {
       navigate(Math.floor(cameraX+(e.clientX-r.left)*cols/r.width),Math.floor(cameraY+(e.clientY-r.top)*rows/r.height))
     };
     canvas.onkeydown=e=>{
+      if(e.key==='m'||e.key==='M'){e.preventDefault();if(!e.repeat)startMenu();return}
       const key=KEYMAP[e.key];
       if(key||e.key==='Shift'){
         e.preventDefault();if(!e.repeat){path=key&&!step?[key]:[];held.add(e.key)}
@@ -11682,20 +12097,46 @@ function enterMetro() {
       const variant=Math.floor(hash(u+k,v)*4)%4;
       const base=tile==='T'?treeTile(floor,variant):tile==='='?pathTile(variant,0,floor):groundTile(floor,variant);
       g.drawImage(base,u*16,v*16,16,16);
+      if(forest){
+        const ox=u*16,oy=v*16;
+        const block=(col,a,b,w,h)=>rect(g,col,ox+a,oy+b,w,h);
+        if(tile==='T'){
+          block('#224f40',0,0,16,16);
+          block('#542a27',6,9,5,7);block('#a24d2d',7,9,2,6);
+          const copper=hash(u+3,v+5)>.25;
+          const tones=copper?['#703137','#be452b','#e9712c','#ffc453']:['#173e3d','#22605a','#339263','#88c857'];
+          for(let z=0;z<3;z++){
+            const dy=z*4;
+            block(tones[0],0,dy+3,16,3);block(tones[0],2,dy,12,5);
+            block(tones[1],1,dy+2,14,3);block(tones[1],4,dy,8,3);
+            block(tones[2],3,dy+1,6+variant,3);block(tones[3],3+variant,dy+1,3,1)
+          }
+          block(tones[0],0,0,16,2);block(tones[1],5,0,6,3);block(tones[2],6,0,3,2)
+        }else if(tile==='d'){
+          block('#53352c',0,0,16,16);
+          for(let j=0;j<16;j+=4){block('#c97139',j,1,3,14);block('#f5bb61',j,1,1,12)}
+          for(const a of [0,13]){block('#9f482f',0,a,16,2);block('#ffba64',0,a,16,1);block('#5f352c',3,a,2,3)}
+        }else if(tile!=='W'){
+          block('#eda33c40',0,0,16,16);
+          for(let j=1;j<=3;j++)block(j===1?'#ffca4a':'#bc5f32',Math.floor(hash(u+j,v)*14),Math.floor(hash(u,v+j)*15),2,1)
+        }
+      }
+
       if(tile===',')g.drawImage(tallGrass(),u*16,v*16,16,16);
-      if(tile==='d')paintTile(g,'d',u,v,0);
+      if(!forest&&tile==='d')paintTile(g,'d',u,v,0);
       if(tile==='F')for(let j=0;j<3;j++){
         const xx=u*16+3+j*5,yy=v*16+3+(j*7+variant)%10;
         g.fillStyle='#337544';g.fillRect(xx,yy,1,4);
         g.fillStyle=['#fff6b4','#ffa5bf','#fff'][j];g.fillRect(xx-1,yy-1,3,2)
       }
-      if(!cavern&&(v===12||v===13)){
+      if(!forest&&!cavern&&(v===12||v===13)){
         g.fillStyle='#4a5570';g.fillRect(u*16,v*16,16,16);
         g.fillStyle='#ffe493';g.fillRect(u*16,v*16+(v===12?15:0),9,1);
         if([3,17,31].includes(u))for(let j=1;j<16;j+=4){g.fillStyle='#eee9cf';g.fillRect(u*16+1,v*16+j,14,2)}
       }
     }));
     const palette=['#329bb6','#ce5541','#599553','#b06bc1','#477bd2','#339475','#db8251','#5c648a','#c54870','#387799'];
+    palette.push('#d24355');
     const windowCount=WINDOWS.length;
     for(const b of doors){
       paintBuilding(g,{kind:'city',id:'metro'+b.id,x:b.x-2,y:b.y-3,w:5,h:4,doorOff:2,roof:palette[(b.id+k)%10],label:labels[b.id]});
@@ -11704,9 +12145,70 @@ function enterMetro() {
       g.fillStyle='#a6e1ef';g.fillRect(u+3,v,10,6);g.fillStyle='#ffee93';g.fillRect(u+11,v+8,2,2);
       g.fillStyle='#ad3947';g.fillRect(u-1,v+15,18,3)
     }
+    if(village){
+      for(const {id,x:a,y:b} of doors){
+        const X=a*16+8,Y=b*16;
+        const block=(col,u,v,w,h)=>rect(g,col,X+u,Y+v,w,h);
+        for(const s of [-1,1]){
+          block('#7b493a',s*32-4,8,9,7);block('#d58853',s*32-3,10,7,4);
+          orb(g,'#3b7d46',X+s*32,Y+6,5);
+          for(let j=-3;j<=3;j+=3)orb(g,j?'#ffdd69':'#ff8379',X+s*32+j,Y+4+Math.abs(j),1.6)
+        }
+        if(id===10){
+          block('#faeef2',-13,-32,26,16);block('#d22a56',-3,-32,6,16);block('#d22a56',-9,-27,18,6)
+        }else if([1,6,8].includes(id)){
+          for(let j=-40;j<40;j+=5){const col=(j/5)%2?'#ffedcf':palette[id];block(col,j,-20,5,6);orb(g,col,X+j+2.5,Y-14,2.5)}
+        }else if([3,0].includes(id)){
+          for(const n of [-28,28]){block('#fdebce',n-3,-14,6,30);block('#d6b487',n+1,-14,2,30);block('#aa845f',n-5,-14,10,3)}
+          orb(g,'#513839',X,Y-20,8);orb(g,'#ffefc1',X,Y-20,6);block('#372845',-1,-24,1,5);block('#372845',0,-20,4,1)
+        }else{
+          block('#582f32',25,-54,9,13);block('#9a4933',26,-54,6,13);block('#e29863',24,-54,11,3)
+        }
+      }
+      for(const [u,v] of [[14,7],[20,7],[1,11],[12,11],[24,11],[30,15],[6,21],[26,21]]){
+        const a=u*16+8,b=v*16+14;
+        rect(g,'#364157',a-1,b-16,2,16);rect(g,'#364157',a-3,b-3,6,3);
+        orb(g,'#ffca6d55',a,b-17,9);orb(g,'#49374a',a,b-17,5);orb(g,'#ffec9e',a,b-17,4);orb(g,'#fffad8',a-1,b-18,2)
+      }
+    }
+    if(forest){
+      for(const [u,v] of [[5,9],[8,6],[13,7],[21,7],[25,9],[29,11]]){
+        const a=u*16+8,b=v*16;
+        rect(g,'#46223c',a-1,b-5,2,14);rect(g,'#46223c',a-4,b-5,8,8);
+        rect(g,'#ffad34',a-3,b-4,6,6);rect(g,'#fff8b4',a-1,b-3,2,4)
+      }
+      label(g,'Copper Creek',278,162,'#ffdd91')
+    }
+
     WINDOWS.length=windowCount;
-    if(!cavern)label(g,'◀ '+districts[exits[0]],52,193);
-    if(!cavern)label(g,districts[exits[1]]+' ▶',width*16-52,193);
+    if(!cavern)label(g,'◀ '+(forest?districts[0]:k===1?'Copperwood':districts[exits[0]]),52,193);
+    if(!cavern)label(g,(forest?districts[1]:village?'Copperwood':districts[exits[1]])+' ▶',width*16-52,193);
+    const mini=d.querySelector('.trailMap img'),chart=document.createElement('canvas');
+    chart.width=210;chart.height=156;
+    const mg=chart.getContext('2d');
+    let lastCell=-1;
+    mini.onpointerdown=event=>{
+      event.preventDefault();
+      const r=mini.getBoundingClientRect();
+      canvas.focus({preventScroll:true});held.clear();
+      navigate(Math.floor((event.clientX-r.left)*width/r.width),Math.floor((event.clientY-r.top)*height/r.height))
+    };
+    function minimap(){
+      const cell=y*width+x;
+      if(cell===lastCell)return;
+      lastCell=cell;
+      const colours={T:forest?'#784637':'#25584d',W:'#368fb6','#':'#74727f',D:'#ffefa0','=':'#f6d78b',d:'#c1934c',',':'#58a466'};
+      tiles.forEach((row,b)=>row.forEach((tile,a)=>rect(mg,colours[tile]||'#90c490',6*a,6*b,6,6)));
+      for(const door of doors){
+        const a=door.x*6+3,b=door.y*6-6;
+        rect(mg,palette[door.id],a-13,b-9,26,14);
+        if(door.id===10){rect(mg,'white',a-6,b-4,12,4);rect(mg,'white',a-2,b-8,4,12)}
+      }
+      if(npcs[0]){orb(mg,'#462145',npcs[0].x*6+3,npcs[0].y*6+3,8);orb(mg,'#ffd635',npcs[0].x*6+3,npcs[0].y*6+3,5)}
+      if(chestHere())rect(mg,'#6a372a',treasure.x*6,treasure.y*6,7,7);
+      orb(mg,'#162340',x*6+3,y*6+3,8);orb(mg,'white',x*6+3,y*6+3,5);mini.src=chart.toDataURL();
+    }
+
     const stride=(a,b,t)=>a+(b-a)*t;
     const colours=['orange','pink','green'];
     const friends=colours.map(colour=>trainerCanvas('down',0,colour));
@@ -11716,14 +12218,33 @@ function enterMetro() {
       cameraX=Math.max(0,Math.min(width-cols,px-7));
       cameraY=Math.max(0,Math.min(height-rows,py-5-Math.max(0,Math.min(2,11-py))));
       ctx.setTransform(4,0,0,4,-Math.round(cameraX*64),-Math.round(cameraY*64));
+      minimap();
       ctx.drawImage(bg,0,0,width*16,height*16);
       for(let j=0;j<height;j++)for(let i=0;i<width;i++){
         if(tiles[j][i]==='W')ctx.drawImage(waterTile(Math.floor(now/500)%2,hash(i,j)<.16),i*16,j*16,16,16)
       }
+      if(forest){
+        ctx.fillStyle='#ffbe3918';ctx.fillRect(cameraX*16,cameraY*16,240,176);
+        const time=reduced?0:now;
+        for(let a=0;a<4;a++){
+          const baseX=cameraX*16+a*82+6*Math.cos(a+time/1700),baseY=cameraY*16;
+          ctx.fillStyle='#ffec9430';ctx.beginPath();ctx.moveTo(baseX,baseY);ctx.lineTo(baseX+20,baseY);
+          ctx.lineTo(baseX-50,baseY+176);ctx.lineTo(baseX-99,baseY+176);ctx.fill()
+        }
+        for(let n=0;n<44;n++){
+          const ax=cameraX*16+(n*71+time/93+5*Math.sin(n+time/800))%240;
+          const ay=cameraY*16+(n*37+time/120)%176;
+          rect(ctx,['#ffc963','#f47729','#ffe5a0'][n%3],ax,ay,2+Math.sin(time/100+n),1.3)
+        }
+        for(const [u,v] of [[5,9],[8,6],[13,7],[21,7],[25,9],[29,11]]){
+          orb(ctx,'#ffce5244',u*16+8,v*16,8+Math.sin(time/250+u))
+        }
+      }
+
       if(cavern||weather()==='Sunset'||k===10){
         ctx.fillStyle='#30246542';ctx.fillRect(0,0,width*16,height*16)
       }
-      if(!reduced&&!cavern){
+      if(!reduced&&!forest&&!cavern){
         const carX=((now/55+k*37)%600)-18;
         ctx.save();ctx.translate(carX,208);ctx.scale(.54,.54);
         vehicle(0,0,4,'#f6ab49');ctx.restore()
@@ -11768,7 +12289,7 @@ function enterMetro() {
         ctx.fillStyle='#ffdf62';ctx.beginPath();ctx.arc(ux*16+8,uy*16-7,1.7,0,Math.PI*2);ctx.fill()
       }
       dropShadow(ctx,px*16,py*16);
-      if(m.car&&!cavern&&[12,13].includes(y)){
+      if(m.car&&!forest&&!cavern&&[12,13].includes(y)){
         ctx.save();ctx.translate(px*16+8,py*16+10);ctx.scale(.65,.65);
         vehicle(0,0,m.car,'hsl('+(m.paint||210)+' 85% 65%)',dir==='left');ctx.restore()
       }else ctx.drawImage(pFrame(dir,step?1+frameNo%2:0),px*16,py*16-5,16,20);
@@ -11790,16 +12311,18 @@ function enterMetro() {
       if(!active()||paused)return;
       patrol(now);
       const shop=doorAt(x,y-1);
-      updateHint(shop?'Enter '+labels[shop.id]:nearby()?(nearby().hint||'Press Enter to talk'):cavern?'Explore the crystals · south to exit':tiles[y][x]===','?'🌿 Tall grass · listen for rustling':y===12||y===13?'Follow the road to the next district':'Walk through tall grass to find creatures');
+      updateHint(shop?'Enter '+labels[shop.id]:nearby()?(nearby().hint||'Press Enter to talk'):cavern?'Explore the crystals · south to exit':tiles[y][x]===','?'🌿 Tall grass · listen for rustling':forest?'West · Penny Lane   /   East · Bargain Boulevard':y===12||y===13?'Follow the road to the next district':'Walk through tall grass to find creatures');
       draw(now);requestAnimationFrame(loop)
     }
+    if(trail===-2)return trails();
     if(trail>=0)navigate(spots[trail][0],spots[trail][1]);
     draw(0);requestAnimationFrame(loop)
   }
+
   function knownService(id){return id===5||id===9||!!(Array.isArray(m.services)&&m.services.includes(id))}
 
   function lockedRoute(i){
-    if(i===11&&m.badges.length<8)return 'Collect all eight city licences.';
+    if(i===11&&m.badges.length<8)return 'Collect all eight city badges.';
     if(i===12&&![6,8,9].includes(m.car)&&m.chapter<20)return 'Choose an aircraft in the garage or finish the story.';
     return ''
   }
@@ -11823,6 +12346,7 @@ function enterMetro() {
     function ride(i){
       const reason=lockedRoute(i);
       if(reason)return note(reason,map);
+      if(!m.visited.includes(i)&&i!==target&&m.chapter<20)return note('Explore this stop on foot first. Follow the road east or west to discover new places.',map);
       travel(i)
     }
     const line=(ids,colour,dash='')=>'<polyline fill="none" stroke="'+colour+'" stroke-width="5" stroke-linejoin="round" stroke-dasharray="'+dash+'" points="'+ids.map(id=>stops[id][0]*6+','+stops[id][1]*4).join(' ')+'"/>';
@@ -11834,13 +12358,13 @@ function enterMetro() {
       line([0,1,4,5,9,11],'#72e7b4')+line([0,3,7,6,10,11],'#ffb764')+line([1,2,8,10],'#bdabff')+
       line([3,2,5],'#bdabff')+line([7,8,9],'#72e7b4')+line([5,12,9],'#fff','7 7')+'</svg>'+
       stops.map(([x,y],i)=>{
-        const mark=lockedRoute(i)?'🔒':i===m.district?(i===target?'● ★':'●'):i===target?'★':m.postcards.includes(i)?'✓':'';
+        const mark=lockedRoute(i)||(!m.visited.includes(i)&&i!==target&&m.chapter<20)?'🔒':i===m.district?(i===target?'● ★':'●'):i===target?'★':m.postcards.includes(i)?'✓':'';
         return '<div style="left:'+x+'%;top:'+y+'%">'+btn('<span>'+symbols[i]+' '+mark+'</span>'+districts[i],()=>ride(i),i===m.district?'gold':i===target?'nextStop':'')+'</div>'
       }).join('')+'</div>';
     page('WildMaps · '+cars[m.car],'<div class="railkey">● '+districts[m.district]+
       (target!=null?' &nbsp; ★ Story · '+districts[target]:'')+' &nbsp; ✓ Stamped</div>'+grid+
-      btn('Garage',garage)+btn('Postcard · '+m.postcards.length+' / 13',postcard)+btn('Fare challenge',fareChallenge)+
-      '<p>Choose a stop to travel for free. Visit each landmark for a stamp.</p>')
+      btn('Copperwood Forest',forestGate)+btn('Postcard · '+m.postcards.length+' / 13',postcard)+btn('Fare challenge',fareChallenge)+
+      '<p>Travel free to places you know or your next story stop. Walk along the main road to discover more.</p>')
   }
   function fareChallenge(){
     const start=m.district;
@@ -12090,48 +12614,189 @@ function enterMetro() {
   }
 
   // Attach the effect to one turn. A player can leave the battle mid-animation.
-  function animateBattle(sourceIsPlayer,moveType,damage,done){
+  // Two short, pitched calls per companion. Reuse the music bus and its mute state.
+  function creatureCry(id){
+    if(!audio||audio.state==='closed'||!volume()||document.hidden)return;
+    const seed=Array.from(String(id)).reduce((n,c)=>(n*31+c.charCodeAt(0))%997,0);
+    const root=150+seed%29*13,interval=[1.5,.75,1.25,1.33,1.125][seed%5];
+    const span=m.speed===1?.085:.145;
+    for(let j=0;j<2;j++){
+      const t=audio.currentTime+j*span,o=audio.createOscillator(),gain=audio.createGain();
+      const freq=root*(j?interval:1);
+      o.type=seed%3===0?'sine':'triangle';
+      o.frequency.setValueAtTime(freq*(j?1.15:.83),t);
+      o.frequency.exponentialRampToValueAtTime(freq*1.15,t+span*.36);
+      o.frequency.exponentialRampToValueAtTime(freq*(.75+seed%6*.09),t+span);
+      gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(.09*volume()/100,t+.012);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+span);
+      o.connect(gain).connect(audio.destination);o.start(t);o.stop(t+span+.01);
+    }
+  }
+
+  // The move determines the path, the element supplies its shape and secondary motion.
+  function animateBattle(sourceIsPlayer,moveType,damage,done,move={}){
     const stage=d.querySelector('.duelStage');
-    if(!stage||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden)return done();
+    if(!stage)return done();
     const from=sourceIsPlayer?'ally':'rival',to=sourceIsPlayer?'rival':'ally';
-    const attacker=stage.querySelector('.duelActor.'+from);
-    const defender=stage.querySelector('.duelActor.'+to);
-    const fx=document.createElement('div');
-    const kind=Number.isInteger(moveType)?moveType:types.indexOf(moveType);
-    fx.className='duelFx type'+kind;
-    const symbols=['M0-11a11 11 0 1 0 .01 0M-1-6h2V6h-2Z','M-9-8L-3-12H3L9-8L6 0L10 6L0 12L-10 6L-6 0Z','M-11-10H0V0H11V11H0V0H-11ZM3-5H8V-10H3Z','M0-14L10 0L0 14L-10 0Z','M6-12Q-4 3 11 6Q-2 18-11 3Q-14-9 6-12Z','M0-13L4-4L13 0L4 4L0 13L-4 4L-13 0L-4-4Z','M-4-13H8L3-3H11L-6 14L-1 3H-10Z'];
-    fx.innerHTML='<svg viewBox="-16 -16 32 32" aria-hidden="true"><path d="'+(symbols[kind]||symbols[5])+'" stroke="white" stroke-width="2" fill="currentColor" fill-rule="evenodd"/></svg>';
-    stage.append(fx);
-    const source=sourceIsPlayer?[24,62]:[77,38],target=sourceIsPlayer?[77,38]:[24,62];
-    const nudge=sourceIsPlayer?1:-1;
-    attacker.animate([{transform:'translateX(0)'},{transform:'translateX('+(-8*nudge)+'%) rotate('+(-6*nudge)+'deg)'},{transform:'translateX('+(24*nudge)+'%)'},{transform:'translateX(0)'}],{duration:310,easing:'ease-out'});
-    fx.animate([{left:source[0]+'%',top:source[1]+'%',transform:'scale(.25)'},{left:target[0]+'%',top:target[1]+'%',transform:'rotate(220deg) scale(1.15)'}],{delay:75,duration:235,easing:'ease-in',fill:'both'});
-    tone(60+Math.max(0,kind)*2,.2,.06,'triangle');
-    setTimeout(()=>{
-      if(!stage.isConnected||!d.open)return;
-      tone(46,.17,.075,'triangle');
-      defender.animate([{filter:'brightness(1.85)',transform:'translateX(0)'},{transform:'translateX('+(13*nudge)+'%) rotate('+(9*nudge)+'deg)'},{transform:'translateX('+(-6*nudge)+'%)'},{filter:'brightness(1)',transform:'translateX(0)'}],260);
-      const meter=stage.querySelector('.duelStatus.'+to+' [role=meter]');
-      const next=Math.max(0,+meter.getAttribute('aria-valuenow')-damage);
-      meter.firstElementChild.style.width=(100*next/+meter.getAttribute('aria-valuemax'))+'%';
-      meter.nextElementSibling.textContent=next+'/'+meter.getAttribute('aria-valuemax')+' HP';
+    const attacker=stage.querySelector('.duelActor.'+from),defender=stage.querySelector('.duelActor.'+to);
+    const meter=stage.querySelector('.duelStatus.'+to+' [role=meter]');
+    function applyHit(){
+      if(!meter)return;
+      const next=Math.max(0,+meter.getAttribute('aria-valuenow')-damage),max=+meter.getAttribute('aria-valuemax');
+      meter.firstElementChild.style.width=(100*next/max)+'%';
+      meter.nextElementSibling.textContent=next+'/'+max+' HP';
       meter.setAttribute('aria-valuenow',next);
-      fx.replaceChildren();
-      for(let n=0;n<10;n++){
-        const spark=document.createElement('i');
-        fx.append(spark);
-        const r=(n%2?45:75),angle=n*Math.PI/5;
-        spark.animate([{transform:'scale(1)'},{transform:'translate('+Math.round(r*Math.cos(angle))+'px,'+Math.round(r*Math.sin(angle))+'px) scale(.1)',opacity:0}],{duration:260,fill:'both'});
+    }
+    if(!attacker||!defender||m.speed===2||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches){
+      applyHit();return done();
+    }
+    const element=Number.isInteger(moveType)?moveType:types.indexOf(moveType);
+    const kind=element>=0&&element<7?element:5;
+    const moveName=String(move?.name||'Strike').split(' ').pop();
+    const guard=moveName==='Shell'||moveName==='Shield',heal=moveName==='Bloom'||moveName==='Tide';
+    const heavy=moveName==='Supernova'||moveName==='Comet'||moveName==='Burst';
+    const speed=m.speed===1?.42:1;
+    const flight=(heavy?395:300)*speed,after=(heavy?355:292)*speed;
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+    if(!ctx||!window.Path2D){applyHit();return done()}
+    canvas.setAttribute('aria-hidden','true');
+    canvas.className='attackTrail';
+    canvas.dataset.move=moveName;
+    canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+    const bounds=stage.getBoundingClientRect(),w=Math.max(1,bounds.width),h=Math.max(1,bounds.height);
+    const ratio=Math.min(2,window.devicePixelRatio||1);
+    canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+    ctx.scale(ratio,ratio);ctx.lineJoin='round';ctx.lineCap='round';
+    stage.append(canvas);
+    const centre=node=>{
+      const b=node.getBoundingClientRect();
+      return [b.left-bounds.left+b.width*.5,b.top-bounds.top+b.height*.51];
+    };
+    const [sx,sy]=centre(attacker),[tx,ty]=centre(defender);
+    const step=sourceIsPlayer?1:-1,unit=Math.min(1.35,w/495),tau=Math.PI*2;
+    const tint=['#ffd44e','#b6d3ff','#56fadd','#80e2ff','#c695ff','#ff9fdb','#b2ff76'][kind];
+    const edge=['#bc5d0a','#416599','#03888c','#3f76cf','#6534b6','#c53589','#229051'][kind];
+    const icon=new Path2D([
+      'M0-11a11 11 0 1 0 .1 0M-2-6h4V6h-4Z',
+      'M-3-13H3V-9L7-7L11-8L14-2L10 1L9 6L11 9L5 13L2 10H-2L-5 13L-11 9L-9 6L-10 1L-14-2L-11-8L-7-7L-3-9ZM4 0A4 4 0 1 1 3.99 0',
+      'M-12-11H-2V-1H-12ZM2 1H12V11H2ZM3-10H10V-3H3ZM-10 3H-3V10H-10Z',
+      'M0-14L10 0L0 14L-10 0ZM0-7L4 0L0 7L-4 0Z',
+      'M6-12Q-4 3 11 6Q-2 18-11 3Q-14-9 6-12Z',
+      'M0-14L4-4L13 0L4 4L0 14L-4 4L-13 0L-4-4Z',
+      'M-4-13H8L3-3H11L-6 14L-1 3H-10Z'
+    ][kind]);
+    function stamp(x,y,size,angle=0,alpha=1){
+      ctx.save();ctx.translate(x,y);ctx.rotate(kind===2?0:angle);
+      ctx.scale(unit*size,unit*size);ctx.globalAlpha=alpha;
+      ctx.strokeStyle=edge;ctx.lineWidth=4;ctx.stroke(icon);
+      ctx.fillStyle=tint;ctx.fill(icon,'evenodd');
+      ctx.strokeStyle='white';ctx.lineWidth=1.3;ctx.stroke(icon);ctx.restore();
+    }
+    function path(points,colour,width,alpha=1){
+      ctx.beginPath();for(const [x,y] of points)ctx.lineTo(x,y);
+      ctx.strokeStyle=colour;ctx.lineWidth=width*unit;ctx.globalAlpha=alpha;ctx.stroke();ctx.globalAlpha=1;
+    }
+    function ring(x,y,r,flat=1,alpha=1,colour=tint){
+      ctx.beginPath();ctx.ellipse(x,y,r*unit,r*unit*flat,0,0,tau);
+      ctx.globalAlpha=alpha;ctx.lineWidth=3*unit;ctx.strokeStyle=colour;ctx.stroke();ctx.globalAlpha=1;
+    }
+    function halo(x,y,r,alpha){
+      const grad=ctx.createRadialGradient(x,y,0,x,y,r);
+      grad.addColorStop(0,'white');grad.addColorStop(.38,tint);grad.addColorStop(1,tint+'00');
+      ctx.globalAlpha=alpha;ctx.fillStyle=grad;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.globalAlpha=1;
+    }
+    function point(p){
+      const arch=Math.sin(Math.PI*p);
+      let x=sx+(tx-sx)*p,y=sy+(ty-sy)*p;
+      if(moveName==='Comet')y=ty-(1-p)*ty;
+      else if(moveName==='Tide')y+=Math.sin(tau*p*1.6)*arch*29*unit;
+      else if(moveName==='Bloom')y-=arch*47*unit;
+      else if(moveName==='Supernova')y-=arch*28*unit;
+      else if(moveName==='Echo')x-=step*14*unit*Math.sin(tau*p*2)*arch;
+      else if(moveName!=='Pulse')y+=unit*arch*[-26,12,0,-14,24,-36,0][kind];
+      return [x,y];
+    }
+    function cast(p){
+      const [x,y]=point(p);
+      if(guard){
+        const r=48*unit*Math.min(1,p*3),offset=sx+step*r*.38;
+        if(moveName==='Shell'){
+          for(let k=0;k<3;k++)ring(sx,sy+(k-1)*14*unit,r/unit,.65,.68);
+        }else{
+          const shield=[[0,-1],[.8,-.7],[.66,.55],[0,1.15],[-.66,.55],[-.8,-.7],[0,-1]].map(([a,b])=>[offset+a*r,sy+b*r]);
+          path(shield,tint,6);path(shield,'white',2);ctx.fillStyle=tint+'55';ctx.fill();
+        }
       }
+      if(heal){
+        for(let j=0;j<6;j++){
+          const a=j*tau/6+p*1.6;
+          stamp(sx+Math.cos(a)*40*unit,sy+Math.sin(a)*30*unit-p*20,.55,a,p);
+        }
+      }
+      if(moveName==='Pulse'){
+        path([[sx,sy],[x,y]],edge,16,.8);path([[sx,sy],[x,y]],tint,12);path([[sx,sy],[x,y]],'white',4);
+        ring(x,y,24,1,.85);
+      }else if(moveName==='Burst'||moveName==='Supernova'){
+        const rays=moveName==='Burst'?5:9;
+        for(let j=0;j<rays;j++){
+          const a=j*tau/rays+p*4,r=Math.sin(Math.PI*p)*unit*(rays===9?64:35);
+          stamp(x+r*Math.cos(a),y+r*Math.sin(a),.74,a)
+        }
+      }else if(moveName==='Echo'){
+        for(let j=0;j<4;j++){const [a,b]=point(Math.max(0,p-j*.12));ring(a,b,12+j*6,1,1-j*.2)}
+      }else if(moveName==='Tide'){
+        for(let j=0;j<6;j++){const [a,b]=point(Math.max(0,p-j*.07));ring(a,b,30-j*2,.55,1-j*.13)}
+      }else if(moveName==='Comet'){
+        path([[x-42*step*unit,y-74*unit],[x,y]],edge,22,.8);
+        path([[x-42*step*unit,y-74*unit],[x,y]],tint,12);
+        path([[x-42*step*unit,y-74*unit],[x,y]],'white',4);
+      }else{
+        const tail=Array.from({length:10},(_,j)=>point(Math.max(0,p-j*.031)));
+        path(tail,tint,8,.78);path(tail,'white',2);
+      }
+      halo(x,y,unit*(heavy?51:31),.85);
+      stamp(x,y,heavy?1.7:1.2,step*tau*p);
+    }
+    function impact(p){
+      const n=heavy?14:8,radius=heavy?97:68;
+      halo(tx,ty,unit*radius,.75*(1-p));
+      ring(tx,ty,10+radius*p,1,1-p);
+      for(let j=0;j<n;j++){
+        const a=tau*j/n+(kind===1?p*1.4:0);
+        const r=unit*(8+radius*(1-(1-p)**2))*(j%2?.7:1);
+        stamp(tx+r*Math.cos(a),ty+r*Math.sin(a)+p*p*12,.72-.39*p,a+p*2,1-p)
+      }
+      if(heal||guard)ring(sx,sy,42+12*p,.93,1-p,heal?'#62ff9c':tint);
+    }
+    const live=()=>stage.isConnected&&d.open;
+    const start=performance.now();
+    let hitAt=null;
+    function paint(t){
+      if(!live()||!canvas.isConnected)return;
+      ctx.clearRect(0,0,w,h);
+      if(hitAt==null)cast(Math.min(1,(Math.max(0,t-start)/flight)**1.35));
+      else impact(Math.min(1,Math.max(0,t-hitAt)/after));
+      requestAnimationFrame(paint);
+    }
+    requestAnimationFrame(paint);
+    attacker.animate([{transform:'none'},{transform:'translateX('+(-9*step)+'%) rotate('+(-6*step)+'deg)'},{transform:'translateX('+((guard?6:23)*step)+'%)'},{transform:'none'}],{duration:flight,easing:'ease-out'});
+    tone(62+kind*2,.21,.055,'triangle');
+    setTimeout(()=>{
+      if(!live()||!canvas.isConnected)return;
+      applyHit();hitAt=performance.now();
+      tone(heavy?40:48,.18,.065,'triangle');
+      defender.animate([{filter:'brightness(1.55)',transform:'none'},{transform:'translateX('+(13*step)+'%) rotate('+(8*step)+'deg)'},{transform:'translateX('+(-6*step)+'%)'},{filter:'brightness(1)',transform:'none'}],after*.88);
       const label=document.createElement('strong');
       label.className='duelDamage';label.textContent='−'+damage;
-      label.style.left=target[0]+'%';label.style.top=target[1]+'%';
+      label.style.left=tx+'px';label.style.top=ty+'px';label.style.animationDuration=after+'ms';
       stage.append(label);
-      setTimeout(()=>{fx.remove();label.remove();if(stage.isConnected&&d.open)done()},320);
-    },300);
+      setTimeout(()=>{canvas.remove();label.remove();if(live())done()},after);
+    },flight);
   }
 
   // Keep the palette private to the shop. Only a known entry can affect the shell.
+
   function consoleSkins(){
     return [
       ['Midnight','#394f9b',0],['Cherry soda','#be355a',15],['Lagoon','#087b86',25],
@@ -12235,7 +12900,7 @@ function enterMetro() {
         actionText='Choose vehicle';action=garage;
       }else if(basement){
         art+=repeated(8,i=>move(42+i%4*150,143+Math.floor(i/4)*115,rect(0,0,127,86,'#201e38',9)+rect(6,6,115,72,'#343357',7)+label(64,49,m.badges.includes(i)?'🏆':'🔒',38)+label(64,70,licences[i],14)+rect(-4,83,135,9,'#b67b51',4)));
-        actionText='View licences';action=badges;
+        actionText='View badges';action=badges;
       }else{
         const visible=listPets.slice(petPage*8,petPage*8+8);
         visible.forEach((id,i)=>{
@@ -12295,6 +12960,7 @@ function enterMetro() {
     render();
   }
 
+  if(m.sound&&window.AudioContext)music();
   start()
 }
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -12496,6 +13162,71 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #metro.walking .mission{font-size:14px}
 #metro .mission button{padding:6px 12px}
 #metro.walking main{margin-block:6px 10px}
+}
+
+#metro .sixKeys{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:6px}
+#metro .sixKeys button{display:flex;align-items:center;gap:14px;min-height:70px;text-align:left;background:linear-gradient(#354d87,#233866);border-color:#5076a6;box-shadow:0 3px 0 #0a1b38;font-size:clamp(15px,2vw,20px)}
+#metro .sixKeys button:hover,#metro .sixKeys button:focus-visible{border-color:#ffe780;background:#34538f}
+#metro .sixKeys svg{flex:none;width:38px;height:38px;padding:7px;border-radius:13px;background:#162a51;stroke:#ffcf74;stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#metro .sixKeys button:nth-child(3n+1) svg{stroke:#79f4d0}
+#metro .sixKeys button:nth-child(3n) svg{stroke:#c9bdff}
+#metro .questStrip{display:flex;align-items:center;justify-content:center;gap:22px;text-align:left;padding:15px 20px;background:linear-gradient(150deg,#1d4865,#1c2858);border-radius:12px;min-height:116px}
+#metro .questStrip .pet{width:110px;margin:0;flex:none}
+#metro .questStrip b{color:#ffdb79;font-size:1.3em}
+#metro .healed{display:flex;justify-content:center}
+#metro .healed svg{max-width:16%;margin:0}
+#metro .touchScreen .battleFight,#metro .touchScreen .battleBag,#metro .touchScreen .battleTeam,#metro .touchScreen .battleRun{font-size:20px;min-height:52px}
+#metro .battleBag{background:#207266;border-color:#399989}
+#metro .battleTeam{background:#59458e;border-color:#8166bb}
+#metro .rareArrival .duelActor.rival{animation:rareRise .9s ease-out}
+@keyframes rareRise{0%{filter:brightness(3);transform:scale(.4)}60%{filter:drop-shadow(0 0 20px #fff2ad);transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){#metro .rareArrival .duelActor.rival{animation:none}}
+@media(max-width:520px){#metro .sixKeys button{flex-direction:column;gap:5px;text-align:center;padding:8px 2px}#metro .questStrip{gap:8px;padding:8px}#metro .questStrip .pet{width:74px}}
+
+#metro .gyBoard{border-color:#f3c374;max-width:min(100%,82vh);box-sizing:border-box;box-shadow:0 0 0 3px #27142d}
+#metro .gyBoard .walker{filter:drop-shadow(1px 3px 2px #11071d75)}
+#metro .gyBoard .gyGlow{animation:gyPulse 1.3s ease-in-out infinite alternate}
+#metro .gyIntro{max-width:760px;margin:auto;border:2px solid #f3c374;background:radial-gradient(ellipse at 50% 115%,hsl(var(--gymHue) 90% 62%),hsl(var(--gymHue) 72% 24%) 59%,#161732)}
+#metro .gyIntro>svg:first-child{display:block;width:100%}
+#metro .gyIntro .gyWheel{animation:gyTurn 1.5s ease-out both}
+#metro .gyLeader,#metro .gyLeft,#metro .gyRight{position:absolute;bottom:0;animation:gyRise .5s ease-out both}
+#metro .gyLeader{left:33%;width:34%;animation-delay:.22s}
+#metro .gyLeft,#metro .gyRight{width:28%;bottom:5%;filter:drop-shadow(0 6px 2px #19122b80)}
+#metro .gyLeft{left:4%;animation-delay:.35s}
+#metro .gyRight{right:4%;animation-delay:.48s}
+#metro .gyIntro .pet{width:100%}
+#metro .gySpeech{margin:6px 0 12px}
+#metro .gyMedal{width:56px;display:block;margin:auto}
+#metro .gyPrize .gyMedal{width:122px;animation:gyRise .5s ease-out both}
+#metro .gyPrize{display:flex;justify-content:center;align-items:center;gap:12px}
+#metro .gyPrize .pet,#metro .gyPrize .gyMedal{margin:0}
+#metro .gyPrize .pet{width:128px}
+#metro .gyBrief{margin:4px auto}
+#metro .gyTip{display:block;font-size:13px;color:#c2defb}
+@keyframes gyPulse{from{opacity:.45}to{opacity:1}}
+@keyframes gyRise{from{opacity:0;transform:translateY(40%)}to{opacity:1;transform:translateY(0)}}
+@keyframes gyTurn{from{transform:rotate(-125deg)}to{transform:rotate(0)}}
+@media(prefers-reduced-motion:reduce){#metro .gyIntro *,#metro .gyPrize *,#metro .gyBoard .gyGlow{animation:none!important}}
+
+#metro .trainerPass{background:linear-gradient(125deg,#14264c,#17466c);border:2px solid #fddc74;color:#fff}
+#metro .trainerPortrait{display:flex;justify-content:center;align-items:center;gap:12px;overflow-wrap:anywhere}
+#metro .trainerPortrait svg{flex:none;width:85px}
+#metro .trainerBadges{display:grid;grid-template-columns:repeat(auto-fit,minmax(114px,1fr));gap:6px}
+#metro .trainerBadges span{border:1px solid #7191ab;border-radius:16px;color:#bcd5e8;font-size:14px;padding:3px}
+#metro .trainerBadges .earned{background:#ffda7a;color:#15315c;border-color:#fff1b9}
+#metro .guideBio .pet{width:142px}
+
+#metro.walking .touchScreen{display:grid;grid-template-columns:146px minmax(0,1fr);align-items:center;gap:6px}
+#metro .walkRow{display:contents}
+#metro.walking .walkPad{grid-area:1/1/4/2;display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}
+#metro .walkRow>button{grid-column:3;min-width:114px;font-size:14px;padding:4px 10px;margin:0}
+#metro .trailMap{grid-area:1/2/4/3;display:flex;align-items:center;text-align:left;gap:12px;font-size:14px;padding:4px}
+#metro .trailMap img{border:2px solid #72889f;width:43%;max-width:174px;height:auto;cursor:pointer;border-radius:10px}
+#metro .trailMap button{display:block;font-size:14px;padding:5px 8px;margin:7px 0 0}
+@media(max-width:710px){
+#metro.walking .touchScreen{grid-template-columns:1fr 1fr;justify-items:center}
+#metro .walkRow>button{grid-column:2;width:90%;min-width:0}
+#metro .trailMap{grid-area:4/1/5/3;font-size:13px}
 }
 
 </style>`);
