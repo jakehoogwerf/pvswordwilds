@@ -14,6 +14,9 @@ test('Bank ledger, purchases, reversible fusion and school mentor',async({page:p
       b.click();
     }
     click('Pennypig');click('WildPhone');click('WildBank');
+    if(!el().innerText.includes('on foot'))throw Error('Undiscovered bank opened');
+    save.metro.services=[0,1,2,3,4,5,6,7,8,9];
+    click('WildPhone');click('WildBank');
     el().querySelector('input').value='12.50';click('Deposit');
     const m=save.metro;
     click('Receipts');
@@ -69,8 +72,14 @@ test('Street doors and pizza slices work with pointer input',async ({page:p})=>{
   await city.getByRole('button',{name:'Teller'}).click();
   await expect(city.locator('#amount')).toBeVisible();
   await city.getByRole('button',{name:/City$/}).click();
-  await city.getByText('City shortcuts').click();
-  await city.getByText('💼 Career').click();
+  await city.getByText('WildPhone').click();
+  await city.getByText('🏦 WildBank',{exact:true}).click();
+  await expect(city.locator('#amount')).toBeVisible();
+  await city.getByRole('button',{name:/City$/}).click();
+  // Jobs is seven tiles east of the bank. The camera follows the player.
+  const box=await city.locator('canvas').boundingBox();
+  await city.locator('canvas').click({position:{x:box.width*.94,y:box.height*.32}});
+  await city.getByRole('button',{name:'Choose a shift'}).click({timeout:10000});
   await city.getByRole('button',{name:/Hospitality/}).click();
   await city.locator('.pizza g').first().click();
   await expect(city.locator('.pizza span')).toContainText('1 of 4');
@@ -94,9 +103,16 @@ test('Walk out of the gate, meet a wild resident and return to the same patch',a
   await p.keyboard.press('d');
   await expect.poll(pos).toEqual([18,9]);
   await city.getByRole('button',{name:'Walk right'}).click();
-  await expect(city.locator('.arena')).toBeVisible();
+  await expect(city.locator('.duelStage')).toBeVisible();
   expect(await pos()).toEqual([19,9]);
-  for(let n=0;n<2;n++)await city.locator('section button').first().click();
+  await expect(city.locator('.battleMove')).toHaveCount(4);
+  for(let n=0;n<10;n++){
+    await city.locator('.battleMove').first().click();
+    await city.locator('.battleAnswer').first().click();
+    await city.locator('.battleWin,.battleMove').first().waitFor();
+    if(await city.locator('.battleWin').count())break;
+  }
+  await city.locator('.battleWin').click();
   await expect(city).toContainText('Befriended');
   await city.getByText('Continue',{exact:true}).click();
   await expect(field).toBeFocused();
