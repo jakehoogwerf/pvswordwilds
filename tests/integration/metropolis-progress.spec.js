@@ -169,3 +169,169 @@ test('Cross Copperwood using the mini-map and hatch an egg on the way',async({pa
   await expect(city).toContainText('Hatched!');
   expect(errors).toEqual([]);
 });
+
+const stops=[
+  'Penny Lane','Bargain Boulevard','Capital Square','Foodie Street','Builder’s Borough',
+  'Central Park','Fortune Harbour','Neon Pier','Innovation District','Millionaire Heights',
+  'The Underground','Profit Tower','Skyhigh City'
+];
+
+async function graduate(p,seed){
+  await p.emulateMedia({reducedMotion:'reduce'});
+  await p.route('https://**',r=>r.abort());
+  await p.goto(require('node:url').pathToFileURL(require('node:path').resolve(__dirname,'../../index.html')).href);
+  await p.evaluate(seed=>{
+    Math.random=()=>0;
+    save=newSave();
+    save.chapters={h6:true,u6:true};
+    save.metro={chapter:16,district:0,starter:0,lead:0,pets:{0:{lv:50,v:0}},
+      caught:true,speed:2,cash:5000,badges:[0,1,2,3,4,5,6,7],...seed};
+    enterMetro();
+  },seed);
+  return p.locator('#metro');
+}
+
+async function onStreet(city,index){
+  await expect(city.locator('main > h2')).toHaveText(stops[index]);
+  await expect(city.locator('.walk canvas')).toBeVisible();
+  await expect(city.locator('.trailMap img')).toBeVisible();
+}
+
+async function train(city,index){
+  await city.getByRole('button',{name:/Travel/}).click();
+  await city.locator('.rail button').filter({hasText:stops[index]}).click();
+}
+
+test('All thirteen stops and twelve landmark conversations via the street mini-map',async({page:p})=>{
+  test.setTimeout(90000);
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  const city=await graduate(p,{chapter:20});
+  await onStreet(city,0);
+  for(let i=1;i<stops.length;i++){
+    await test.step(stops[i],async()=>{
+      await train(city,i);
+      await onStreet(city,i);
+      expect(await p.evaluate(()=>save.metro.position.district)).toBe(i);
+      // The landmark NPC stands at tile (16,7). Project the tile centre
+      // onto the actual rendered image so tablet and laptop scaling agree.
+      async function talk(){
+        const map=city.locator('.trailMap img');
+        await map.scrollIntoViewIfNeeded();
+        const b=await map.boundingBox();
+        await p.mouse.click(b.x+b.width*16.5/35,b.y+b.height*7.5/26);
+        await expect(city.locator('.touchScreen .localEvent')).toBeVisible({timeout:10000});
+      }
+      await talk();
+      expect(await p.evaluate(()=>{
+        const {x,y}=save.metro.position;
+        return Math.abs(x-16)+Math.abs(y-7);
+      })).toBe(1);
+      await city.locator('.localAnswer').first().click();
+      expect(await p.evaluate(()=>save.metro.landmarks)).toEqual(Array.from({length:i},(_,k)=>k+1));
+      await city.locator('.localBack').click();
+      await onStreet(city,i);
+      if(i===1){
+        const cash=await p.evaluate(()=>save.metro.cash);
+        await talk();
+        await city.locator('.localBack').click();
+        await onStreet(city,i);
+        expect(await p.evaluate(()=>[save.metro.cash,save.metro.landmarks])).toEqual([cash,[1]]);
+      }
+      await expect(city.locator('.localEvent')).toHaveCount(0);
+    });
+  }
+  await train(city,0);
+  await onStreet(city,0);
+  expect(await p.evaluate(()=>save.metro.visited)).toEqual(stops.map((_,i)=>i));
+  expect(errors).toEqual([]);
+});
+
+test('Profit Tower needs eight distinct badges on import, by rail and in the story',async({page:p})=>{
+  // A duplicate eighth entry in a save must not bypass the tower gate.
+  const city=await graduate(p,{district:11,badges:[0,1,2,3,4,5,6,6]});
+  await onStreet(city,0);
+  expect(await p.evaluate(()=>save.metro.badges.length)).toBe(7);
+  await train(city,11);
+  await expect(city).toContainText(/eight/i);
+  expect(await p.evaluate(()=>save.metro.district)).toBe(0);
+  await city.locator('header').getByRole('button',{name:/City$/}).click();
+  await city.getByRole('button',{name:'Continue story'}).click();
+  await expect(city.locator('main > h2')).toContainText('7/8');
+  expect(await p.evaluate(()=>save.metro.visited.includes(11))).toBe(false);
+
+  // Badge collection itself is covered by the campaign test.
+  await p.evaluate(()=>save.metro.badges.push(7));
+  await city.locator('header').getByRole('button',{name:/City$/}).click();
+  await city.getByRole('button',{name:'Continue story'}).click();
+  await onStreet(city,11);
+  await train(city,0);
+  await onStreet(city,0);
+  await train(city,11);
+  await onStreet(city,11);
+  expect(await p.evaluate(()=>save.metro.visited.includes(11))).toBe(true);
+});
+
+for(const count of [7,8]){
+  test('Walking east from the Underground with '+count+' badges',async({page:p})=>{
+    const city=await graduate(p,{
+      district:10,badges:Array.from({length:count},(_,i)=>i),
+      position:{district:10,x:33,y:12,dir:'right'}
+    });
+    await onStreet(city,10);
+    await city.locator('.walk canvas').press('ArrowRight');
+    // At chapter 16 Skyhigh City is also locked without an aircraft.
+    await onStreet(city,count===8?11:0);
+    expect(await p.evaluate(()=>save.metro.visited.includes(11))).toBe(count===8);
+  });
+}
+
+test('League checkpoints, rematches, trainer title and one Royal Orb',async({page:p})=>{
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  const city=await graduate(p,{chapter:20,orbs:[0,3,1,1]});
+  async function play(i){
+    return p.evaluate(i=>{
+      const name=['Marina','Flint','Lumi','Orion','Sunny'][i];
+      const d=document.querySelector('#metro');
+      const click=selector=>{
+        const b=d.querySelector(selector);
+        if(!b)throw Error('Missing '+selector+' '+d.innerText);
+        b.click();
+      };
+      if(!d.querySelector('.leagueStart')?.innerText.includes(name))throw Error(d.innerText);
+      click('.leagueStart');click('section button');
+      if(d.querySelectorAll('.relayRoster span').length!==[3,3,4,5,6][i])throw Error('Opponent team '+name);
+      let warned=false;
+      for(let n=0;n<100&&d.querySelector('.duelStage');n++){
+        warned=warned||!!d.querySelector('.relayBar.imminent');
+        click('.battleFight');click('.battleMove');click('.battleAnswer')
+      }
+      if(!warned)throw Error('No signature warning');
+      return [save.metro.leagueRound,save.metro.orbs[3]];
+    },i);
+  }
+  await city.getByRole('button',{name:'Skyhigh League'}).click();
+  for(let i=0;i<5;i++){
+    expect(await play(i)).toEqual([i+1,i===4?2:1]);
+    if(i===1){
+      const code=await p.evaluate(async()=>await encodeSave());
+      await city.getByRole('button',{name:/Return/}).click();
+      await expect(city).toHaveCount(0);
+      await p.evaluate(async code=>{save=(await decodeSave(code)).s;enterMetro()},code);
+      await city.getByRole('button',{name:'Skyhigh League'}).click();
+    }
+  }
+  await expect(city.locator('h2')).toHaveText('Hall of Fame');
+  await city.getByText('Friendly rematches').click();
+  await city.getByRole('button',{name:'Sunny',exact:true}).click();
+  expect(await play(4)).toEqual([5,2]);
+  await city.getByText('Champion certificate').click();
+  await expect(city.locator('h2')).toHaveText('Your certificate');
+  await expect(city.locator('.award')).toContainText('Skyhigh Champion');
+  await city.locator('header').getByRole('button',{name:/Menu/}).click();
+  await city.getByText('Adventure',{exact:true}).click();
+  await city.getByText('Trainer card',{exact:true}).click();
+  await expect(city.locator('.trainerPass')).toContainText('Skyhigh Champion');
+  expect(errors).toEqual([]);
+});
