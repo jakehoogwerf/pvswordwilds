@@ -65,6 +65,7 @@ test('Metropolis access, banking, first catch, eight badges, story and golden tr
         if(n)payPractice(n);
         else find('section button').click();
       }
+      else if(find('.profitNext,.profitAnswer'))find('.profitNext,.profitAnswer').click();
       else if(find('.gyNext'))find('.gyNext').click();
       else if(title.endsWith(' puzzle'))find('section button').click();
       else if(title==='Choose your trio')click('Start battle');
