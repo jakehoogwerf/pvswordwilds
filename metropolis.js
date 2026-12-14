@@ -970,12 +970,58 @@ function enterMetro() {
       },'gold'))+'<p>'+btn('Back to the street',streets)+'</p>')
   }
   function map(){
-    page('WildMaps · '+cars[m.car],btn('Garage',garage)+btn('Postcard · '+(m.postcards?.length||0)+' / 13',postcard)+
-      '<p>Visit each landmark to collect its stamp.</p>'+list(districts,(s,i)=>btn((lockedRoute(i)?'🔒 ':m.postcards?.includes(i)?'✓ ':'')+s+'<br><small>'+borough(i).name+'</small>',()=>{
-        const reason=lockedRoute(i);
-        if(reason)return note(reason,map);
-        travel(i)
-      },i===m.district?'gold':'')))
+    const target=route[m.chapter];
+    const stops=[[14,84],[14,56],[38,56],[38,84],[14,31],[38,31],[86,84],[62,84],[62,56],[62,31],[86,56],[86,31],[50,10]];
+    const symbols=['🏡','🛒','🏦','🍕','🏗️','🌳','⚓','🎡','🧬','💎','🚇','🏢','☁️'];
+    function ride(i){
+      const reason=lockedRoute(i);
+      if(reason)return note(reason,map);
+      travel(i)
+    }
+    const line=(ids,colour,dash='')=>'<polyline fill="none" stroke="'+colour+'" stroke-width="5" stroke-linejoin="round" stroke-dasharray="'+dash+'" points="'+ids.map(id=>stops[id][0]*6+','+stops[id][1]*4).join(' ')+'"/>';
+    const grid='<div class="rail" role="group" aria-label="Metropolis transit map">'+
+      '<svg aria-hidden="true" viewBox="0 0 600 400" preserveAspectRatio="none"><defs><pattern id="cityBlocks" width="42" height="32" patternUnits="userSpaceOnUse"><rect x="2" y="2" rx="4" width="38" height="28" fill="#294871"/></pattern></defs>'+
+      '<rect width="600" height="400" fill="url(#cityBlocks)"/><path d="M0 0H212L272 60L210 125H0Z" fill="#287268"/>'+
+      '<path d="M440 0Q400 150 482 240T360 400H600V0Z" fill="#196e98"/>'+
+
+      line([0,1,4,5,9,11],'#72e7b4')+line([0,3,7,6,10,11],'#ffb764')+line([1,2,8,10],'#bdabff')+
+      line([3,2,5],'#bdabff')+line([7,8,9],'#72e7b4')+line([5,12,9],'#fff','7 7')+'</svg>'+
+      stops.map(([x,y],i)=>{
+        const mark=lockedRoute(i)?'🔒':i===m.district?(i===target?'● ★':'●'):i===target?'★':m.postcards.includes(i)?'✓':'';
+        return '<div style="left:'+x+'%;top:'+y+'%">'+btn('<span>'+symbols[i]+' '+mark+'</span>'+districts[i],()=>ride(i),i===m.district?'gold':i===target?'nextStop':'')+'</div>'
+      }).join('')+'</div>';
+    page('WildMaps · '+cars[m.car],'<div class="railkey">● '+districts[m.district]+
+      (target!=null?' &nbsp; ★ Story · '+districts[target]:'')+' &nbsp; ✓ Stamped</div>'+grid+
+      btn('Garage',garage)+btn('Postcard · '+m.postcards.length+' / 13',postcard)+btn('Fare challenge',fareChallenge)+
+      '<p>Choose a stop to travel for free. Visit each landmark for a stamp.</p>')
+  }
+  function fareChallenge(){
+    const start=m.district;
+    const options=districts.map((_,i)=>i).filter(i=>i!==start&&!lockedRoute(i));
+    const end=options[rand(options.length)];
+    const hard=(m.skills.fares||0)>=3;
+    const fare=(2+rand(4))*100+(hard?25*rand(4):0);
+    const riders=hard?3:2,pass=fare*riders+(rand(2)?100:-100);
+    const saving=Math.abs(pass-fare*riders);
+    let tries=0;
+    function answer(single){
+      if(single===(fare*riders<pass)){
+        m.skills.fares=Math.min(8,(m.skills.fares||0)+(tries?0:1));
+        m.cash+=1000;receipt('Fare challenge',1000);
+        page('Good travelling!',explain()+'<p>You earned $10. No fare was charged.</p>'+btn('Travel to '+districts[end],()=>travel(end),'gold')+btn('Back to map',map));
+      }else{
+        tries++;m.skills.fares=Math.max(0,(m.skills.fares||0)-1);
+        if(tries===3)return note(explain(),fareChallenge);
+        draw()
+      }
+    }
+    function explain(){return riders+' × '+money(fare)+' = '+money(riders*fare)+'. The group pass costs '+money(pass)+'. '+(pass<fare*riders?'The pass saves ':'Single tickets save ')+money(saving)+'.'}
+    function draw(){
+      page('Fare challenge','<article>'+districts[start]+' → '+districts[end]+'<h3>'+riders+' friends need tickets</h3>Which costs less for everyone?'+
+        (tries===1?'<p>Try again. Everyone needs a ticket.</p>':tries===2?'<p>Add the singles first. '+Array(riders).fill(money(fare)).join(' + ')+'</p>':'')+'</article>'+
+        btn('Single tickets · '+money(fare)+' each',()=>answer(true))+btn('Group pass · '+money(pass)+' total',()=>answer(false))+'<p>Practice only. Your wallet stays safe.</p>'+btn('Back to map',map))
+    }
+    draw()
   }
   function borough(i){
     const [name,hue,tip]=[
@@ -1051,6 +1097,14 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #metro .v3{animation:shine 3s linear infinite}
 #metro .v4{filter:drop-shadow(0 0 8px #bd76f6)}
 #metro .v5{filter:drop-shadow(0 0 9px #679fff)}
+#metro .rail{position:relative;height:clamp(370px,49vh,480px);margin:10px 0;overflow:hidden;border-radius:18px;background:#193450}
+#metro .rail>svg{width:100%;height:100%}
+#metro .rail>div{position:absolute;width:23%;transform:translate(-50%,-50%)}
+#metro .rail button{width:100%;max-width:145px;margin:0;font-size:clamp(12px,1.65vw,15px);line-height:1.08;padding:5px 2px;background:#132948;border:2px solid #9fc1df}
+#metro .rail button span{display:block;font-size:18px}
+#metro .rail button.gold{background:#ffdc76;border-color:#fff2af}
+#metro .rail button.nextStop{border-color:#ffe498;color:#ffe498}
+#metro .railkey{font-size:15px;color:#fce7a0}
 #metro .inside{position:relative;overflow:hidden;border-radius:16px;cursor:pointer;touch-action:manipulation}
 #metro .inside>svg{display:block;text-anchor:middle}
 #metro .walker{position:absolute;transform:translate(-50%,-100%);width:9%;pointer-events:none}
